@@ -104,16 +104,6 @@ export default function ConfigPanel({ config, onConfigChange, onCapture }: Confi
                 />
               </div>
               <div className="space-y-2">
-                <Label>Focal Distance</Label>
-                 <Slider
-                  value={[config.global.cameraZoom]}
-                  onValueChange={([val]) => handleGlobalChange('cameraZoom', val)}
-                  min={0.1}
-                  max={10}
-                  step={0.1}
-                />
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="bg-color">Background Color 1</Label>
                 <Input
                   id="bg-color"

@@ -599,7 +599,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     camera.top = frustumSize / 2;
     camera.bottom = frustumSize / -2;
     camera.far = Math.max(2000, maxExtent * 4);
-    camera.zoom = config.global.cameraZoom;
     camera.updateProjectionMatrix();
 
     if (gridRef.current) {
