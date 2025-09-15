@@ -108,7 +108,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     rendererRef.current = renderer;
 
     // === Camera ===
-    const frustumSize = 400;
+    const frustumSize = 2000;
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
       frustumSize * aspect / -2,
@@ -116,7 +116,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       frustumSize / 2,
       frustumSize / -2,
       0.1,
-      100
+      1000
     );
     camera.position.set(10, 10, 10);
     camera.lookAt(scene.position);
@@ -205,12 +205,17 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = sceneRef.current;
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
-    if (!scene || !objectGroup || !renderer) return;
+    const camera = cameraRef.current;
+    if (!scene || !objectGroup || !renderer || !camera) return;
 
     // Update global settings
     const ambientLight = scene.children.find(c => c instanceof THREE.AmbientLight) as THREE.AmbientLight;
     if (ambientLight) ambientLight.intensity = config.global.ambientLightIntensity;
     renderer.setClearColor(config.global.backgroundColor, 1);
+
+    // Update camera helper
+    const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
+    if (cameraHelper) cameraHelper.update();
 
     // Clear old objects
     while(objectGroup.children.length > 0){
@@ -248,7 +253,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       const size = level.clusterRadius * 2;
       // Generate more points to ensure we can fill the circle
-      const points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 5);
+      const points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 3);
       
       let createdCount = 0;
       for (const point of points) {
