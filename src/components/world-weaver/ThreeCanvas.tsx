@@ -16,7 +16,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
   const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
-  const directionalLightRef = useRef<THREE.DirectionalLight | null>(null);
   const objectGroupRef = useRef<THREE.Group | null>(null);
 
   // Initial setup effect, runs once
@@ -54,11 +53,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
     ambientLightRef.current = ambientLight;
     scene.add(ambientLight);
-    
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-    directionalLight.position.set(5, 5, 5);
-    directionalLightRef.current = directionalLight;
-    scene.add(directionalLight);
     
     // Group for objects
     const objectGroup = new THREE.Group();
