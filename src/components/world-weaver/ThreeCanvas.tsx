@@ -152,7 +152,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     rendererRef.current = renderer;
 
     // === Camera ===
-    const frustumSize = 20;
+    const frustumSize = 40;
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
       frustumSize * aspect / -2,
@@ -356,11 +356,17 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       }
       const existingObjects = objectsByLevelRef.current.get(level.id)!;
       const lastLevel = lastConfig?.levels.find(l => l.id === level.id);
+      const lastGlobal = lastConfig?.global;
+
+      // Check if cluster separation has changed
+      const clusterSeparationChanged = lastGlobal?.clusterSeparation !== config.global.clusterSeparation;
+
+      const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
+      const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
+      const clusterCenter = new THREE.Vector3(clusterX, 0, clusterZ);
 
       // Only recalculate positions if layout-related properties have changed
-      if (hasLayoutChanged(level, lastLevel) || existingObjects.length !== level.objectCount) {
-        const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
-        const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
+      if (hasLayoutChanged(level, lastLevel) || existingObjects.length !== level.objectCount || clusterSeparationChanged) {
 
         let effectiveRadius;
         const maxObjectScale = level.objectConfig.scale * 1.2;
@@ -387,10 +393,10 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
           for (let i = 0; i < count; i++) {
             for (let j = 0; j < count; j++) {
               if (targetPositions.length >= level.objectCount) break;
-              const x = clusterX - size / 2 + i * step;
-              const z = clusterZ - size / 2 + j * step;
+              const x = - size / 2 + i * step;
+              const z = - size / 2 + j * step;
 
-              const distFromCenter = Math.sqrt(Math.pow(x - clusterX, 2) + Math.pow(z - clusterZ, 2));
+              const distFromCenter = Math.sqrt(x*x + z*z);
               if (distFromCenter <= effectiveRadius) {
                 const y = (Math.random() - 0.5) * 2 * level.verticalScatter;
                 targetPositions.push(new THREE.Vector3(x, y, z));
@@ -405,9 +411,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
           const radius = Math.sqrt(Math.random()) * effectiveRadius;
 
           const targetPos = new THREE.Vector3(
-              clusterX + radius * Math.cos(angle),
+              radius * Math.cos(angle),
               (Math.random() - 0.5) * 2 * level.verticalScatter,
-              clusterZ + radius * Math.sin(angle)
+              radius * Math.sin(angle)
           );
           targetPositions.push(targetPos);
         }
@@ -424,7 +430,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             mesh.receiveShadow = true;
             
             const lastObj = existingObjects[existingObjects.length - 1];
-            const startPos = lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ);
+            const startPos = lastObj ? lastObj.position : clusterCenter;
             mesh.position.copy(startPos);
             mesh.userData.basePosition = startPos.clone();
             mesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
@@ -454,7 +460,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         
         existingObjects.forEach((mesh, i) => {
             if (targetPositions[i]) {
-                const newBasePosition = targetPositions[i];
+                const newBasePosition = targetPositions[i].clone().add(clusterCenter);
                 mesh.userData.basePosition.copy(newBasePosition);
     
                 if (level.shakeIntensity === 0) {
@@ -585,7 +591,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         maxExtent = 10;
     }
     
-    const frustumSize = Math.max(20, maxExtent * 2.0);
+    const frustumSize = Math.max(40, maxExtent * 2.5);
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
@@ -595,10 +601,12 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     camera.updateProjectionMatrix();
 
     if (gridRef.current) {
-        gridRef.current.scale.set(maxExtent, maxExtent, maxExtent);
+        const gridScale = Math.max(1, maxExtent / 50);
+        gridRef.current.scale.set(gridScale, gridScale, gridScale);
     }
     if (axesRef.current) {
-        axesRef.current.scale.set(maxExtent * 0.1, maxExtent * 0.1, maxExtent * 0.1);
+        const axesScale = Math.max(0.5, maxExtent / 20);
+        axesRef.current.scale.set(axesScale, axesScale, axesScale);
     }
 
 
@@ -612,4 +620,6 @@ ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
 
     
+    
+
     
