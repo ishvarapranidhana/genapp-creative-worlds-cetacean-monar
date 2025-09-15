@@ -137,6 +137,8 @@ class Reflector extends Mesh {
 			projectionMatrix.elements[ 14 ] = clipPlane.w;
 
 			// Render
+			const currentBackground = scene.background;
+			scene.background = null;
 
 			renderer.setRenderTarget( renderTarget );
 
@@ -145,6 +147,7 @@ class Reflector extends Mesh {
 			if ( renderer.autoClear === false ) renderer.clear();
 			renderer.render( scene, virtualCamera );
 
+			scene.background = currentBackground;
 			renderer.setRenderTarget( null );
 
 		};
@@ -194,11 +197,11 @@ Reflector.ReflectorShader = {
 	vertexShader: /* glsl */`
 		uniform mat4 textureMatrix;
 		varying vec4 vUv;
-        varying vec2 vUvTexture;
+    varying vec2 vUvTexture;
 
 		void main() {
 			vUv = textureMatrix * vec4( position, 1.0 );
-            vUvTexture = uv;
+      vUvTexture = uv;
 			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 
 		}`,
@@ -206,33 +209,27 @@ Reflector.ReflectorShader = {
 	fragmentShader: /* glsl */`
 		uniform vec3 color;
 		uniform sampler2D tDiffuse;
-        uniform sampler2D tReflectionTexture;
+    uniform sampler2D tReflectionTexture;
 		varying vec4 vUv;
-        varying vec2 vUvTexture;
-        uniform float opacity;
+    varying vec2 vUvTexture;
+    uniform float opacity;
 
 		float blendOverlay( float base, float blend ) {
-
 			return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
-
 		}
 
 		vec3 blendOverlay( vec3 base, vec3 blend ) {
-
 			return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
-
 		}
 
 		void main() {
-
 			vec4 base = texture2DProj( tDiffuse, vUv );
-            vec4 reflectionTexture = texture2D(tReflectionTexture, vUvTexture);
-            
-            // Mix the reflection with the texture
-            vec3 mixedColor = mix(base.rgb, reflectionTexture.rgb, 0.5);
+      vec4 reflectionTexture = texture2D( tReflectionTexture, vUvTexture );
 
-			gl_FragColor = vec4( blendOverlay( mixedColor, color ), opacity * base.a );
+      vec3 blended = blendOverlay( base.rgb, color );
+      vec3 finalColor = mix( blended, reflectionTexture.rgb, 1.0 - opacity );
 
+			gl_FragColor = vec4( finalColor, 1.0 );
 		}`
 };
 

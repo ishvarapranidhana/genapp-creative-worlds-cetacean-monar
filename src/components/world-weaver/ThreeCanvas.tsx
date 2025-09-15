@@ -121,8 +121,8 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         multisample: 4,
     });
     groundMirror.material.transparent = true;
-    groundMirror.material.uniforms.opacity.value = 0.7;
-    groundMirror.material.uniforms.tReflectionTexture = { value: reflectionTexture };
+    groundMirror.material.uniforms.opacity.value = 0.3;
+    groundMirror.material.uniforms.tReflectionTexture.value = reflectionTexture;
     groundMirror.position.y = -0.01;
     groundMirror.rotateX(-Math.PI / 2);
     scene.add(groundMirror);
