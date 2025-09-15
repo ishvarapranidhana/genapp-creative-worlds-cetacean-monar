@@ -29,7 +29,7 @@ function generateInitialConfig(): WorldConfig {
     objectSeparation: 0.2 + Math.random() * 0.8,
     objectConfig: {
       ...level.objectConfig,
-      color: randomColors[i],
+      color: randomColors[i] || '#FFFFFF',
     },
   }));
 
@@ -37,9 +37,6 @@ function generateInitialConfig(): WorldConfig {
     ...DEFAULT_WORLD_CONFIG,
     global: {
       ...DEFAULT_WORLD_CONFIG.global,
-      grid: { 
-        ...DEFAULT_WORLD_CONFIG.global.grid,
-      }
     },
     levels: randomizedLevels,
   };

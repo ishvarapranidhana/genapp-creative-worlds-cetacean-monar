@@ -10,14 +10,13 @@ import { Reflector } from "@/lib/three/Reflector.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
-  onObjectsUpdate?: (objects: Map<number, THREE.Mesh[]>) => void;
 }
 
 export interface ThreeCanvasHandle {
   capture: () => void;
 }
 
-const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config, onObjectsUpdate }, ref) => {
+const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer>();
   const sceneRef = useRef<THREE.Scene>();
@@ -121,7 +120,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config, o
     
     // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
-    axesHelper.position.y = 0.01; // Prevent z-fighting with the grid
+    axesHelper.position.y = 0.01; // Prevent z-fighting with the reflector
     scene.add( axesHelper );
     axesRef.current = axesHelper;
     
@@ -467,11 +466,15 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config, o
         newFrustumSize = config.global.cameraFrustum; // Default if no objects
     }
 
-    const aspect = mount.clientWidth / mount.clientHeight;
-    camera.left = newFrustumSize * aspect / -2;
-    camera.right = newFrustumSize * aspect / 2;
-    camera.top = newFrustumSize / 2;
-    camera.bottom = newFrustumSize / -2;
+    if (camera.top * 2 !== newFrustumSize) {
+        const aspect = mount.clientWidth / mount.clientHeight;
+        camera.left = newFrustumSize * aspect / -2;
+        camera.right = newFrustumSize * aspect / 2;
+        camera.top = newFrustumSize / 2;
+        camera.bottom = newFrustumSize / -2;
+        camera.updateProjectionMatrix();
+    }
+    
     camera.near = config.global.cameraNear;
     camera.far = config.global.cameraFar;
     camera.updateProjectionMatrix();
@@ -496,15 +499,13 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config, o
     // Dispose unused geometries
     Object.values(geometries).forEach(g => g.dispose());
 
-    if (onObjectsUpdate) {
-      onObjectsUpdate(new Map(objectsByLevelRef.current));
-    }
-
     lastConfigRef.current = JSON.parse(JSON.stringify(config));
 
-  }, [config, onObjectsUpdate]);
+  }, [config]);
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
+    
