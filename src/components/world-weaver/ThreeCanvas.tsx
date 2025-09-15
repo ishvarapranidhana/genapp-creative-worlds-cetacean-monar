@@ -112,6 +112,15 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     // === Floor ===
     const floorGeometry = new THREE.PlaneGeometry(300, 300);
+    // Use a placeholder material first
+    const placeholderMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const floor = new THREE.Mesh(floorGeometry, placeholderMaterial);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -12;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    floorRef.current = floor;
+
     const textureLoader = new THREE.TextureLoader();
     textureLoader.load(
       'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Chapada_Diamantina_Panorama.jpg/1280px-Chapada_Diamantina_Panorama.jpg',
@@ -126,12 +135,10 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             metalness: 0.8,
         });
 
-        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -12;
-        floor.receiveShadow = true;
-        scene.add(floor);
-        floorRef.current = floor;
+        // Assign the new material to the existing mesh
+        if (floorRef.current) {
+          floorRef.current.material = floorMaterial;
+        }
       }
     );
     
@@ -158,10 +165,12 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             rendererRef.current.setSize(width, height);
             
             const aspect = width / height;
-            const frustumSize = cameraRef.current.top * 2;
+            const frustumSize = config.global.cameraFrustum; // Use config value
             
             cameraRef.current.left = frustumSize * aspect / -2;
             cameraRef.current.right = frustumSize * aspect / 2;
+            cameraRef.current.top = frustumSize / 2;
+            cameraRef.current.bottom = frustumSize / -2;
             cameraRef.current.updateProjectionMatrix();
         }
     };
@@ -492,28 +501,14 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         }
     }
     
-    // Update camera frustum after positions might have changed
-    let newFrustumSize = config.global.cameraFrustum;
-    if (hasVisibleObjects && !allObjectsBoundingBox.isEmpty()) {
-        const size = new THREE.Vector3();
-        allObjectsBoundingBox.getSize(size);
-        const maxDim = Math.max(size.x, size.y, size.z);
-        newFrustumSize = maxDim * 1.5; // Add some padding
-    } else {
-        newFrustumSize = config.global.cameraFrustum; // Default if no objects
-    }
-
-    if (camera.top * 2 !== newFrustumSize) {
-        const aspect = mount.clientWidth / mount.clientHeight;
-        camera.left = newFrustumSize * aspect / -2;
-        camera.right = newFrustumSize * aspect / 2;
-        camera.top = newFrustumSize / 2;
-        camera.bottom = newFrustumSize / -2;
-        camera.updateProjectionMatrix();
-    }
-    
     camera.near = config.global.cameraNear;
     camera.far = config.global.cameraFar;
+    const frustumSize = config.global.cameraFrustum;
+    const aspect = mount.clientWidth / mount.clientHeight;
+    camera.left = frustumSize * aspect / -2;
+    camera.right = frustumSize * aspect / 2;
+    camera.top = frustumSize / 2;
+    camera.bottom = frustumSize / -2;
     camera.updateProjectionMatrix();
     
     cameraHelper.update();
@@ -529,6 +524,5 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 ThreeCanvas.displayName = "ThreeCanvas";
 
 export default ThreeCanvas;
-
 
     
