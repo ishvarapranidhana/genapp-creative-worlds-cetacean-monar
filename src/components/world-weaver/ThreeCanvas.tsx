@@ -587,6 +587,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     camera.right = frustumSize * aspect / 2;
     camera.top = frustumSize / 2;
     camera.bottom = frustumSize / -2;
+    camera.far = Math.max(2000, maxExtent * 4);
     camera.updateProjectionMatrix();
 
     lastConfigRef.current = JSON.parse(JSON.stringify(config));
@@ -598,4 +599,5 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
 
+    
     
