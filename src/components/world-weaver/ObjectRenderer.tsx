@@ -1,5 +1,5 @@
 
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { InkexObject, Shape, LLMBasedImage, ShapeType, SurfaceType } from '../../lib/world-types';
@@ -8,15 +8,17 @@ import { useWorldState } from '@/stores/useWorldState';
 
 interface ObjectRendererProps {
   object: InkexObject;
-  onClick?: () => void;
+  onClick?: (event: any) => void;
   levelIndex: number;
 }
 
-const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
+const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { configuration } = useWorldState();
+  const { configuration, selectedObject } = useWorldState();
   const level = configuration?.extension.levels[levelIndex];
   
+  const isSelected = selectedObject === shape.uuid;
+
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.y += 0.01;
@@ -41,32 +43,51 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void; levelIndex: 
     }
   }, [shape.shapeType]);
 
-  const color = `rgb(${Math.floor(shape.colorRGBA[0] * 255)}, ${Math.floor(shape.colorRGBA[1] * 255)}, ${Math.floor(shape.colorRGBA[2] * 255)})`;
+  const color = new THREE.Color(`rgb(${Math.floor(shape.colorRGBA[0] * 255)}, ${Math.floor(shape.colorRGBA[1] * 255)}, ${Math.floor(shape.colorRGBA[2] * 255)})`);
   
   const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
 
   const material = useMemo(() => {
     switch (surfaceType) {
       case 'mirror':
-        return <meshPhysicalMaterial
-          color={color}
-          metalness={1.0}
-          roughness={0.05}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-          reflectivity={0.9}
-        />;
+        return new THREE.MeshPhysicalMaterial({
+          color: color,
+          metalness: 1.0,
+          roughness: 0.05,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.1,
+          reflectivity: 0.9,
+        });
       case 'wireframe':
-        return <meshBasicMaterial color={color} wireframe />;
+        return new THREE.MeshBasicMaterial({ color: color, wireframe: true });
       case 'liquidPlastic':
       default:
-        return <LiquidPlasticMaterial 
-          color={color} 
-          opacity={shape.colorRGBA[3]}
-          animated={true}
-        />;
+        // We can't use the component directly because we need to modify its properties
+        return new THREE.MeshPhysicalMaterial({
+            color: color,
+            transparent: shape.colorRGBA[3] < 1,
+            opacity: shape.colorRGBA[3],
+            roughness: 0.1,
+            metalness: 0.0,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.1,
+            transmission: 0.1,
+            thickness: 0.5,
+            ior: 1.4,
+            reflectivity: 0.8,
+            side: THREE.DoubleSide,
+        });
     }
   }, [surfaceType, color, shape.colorRGBA]);
+
+  useEffect(() => {
+    if (meshRef.current) {
+        const mat = meshRef.current.material as THREE.MeshStandardMaterial;
+        mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
+        mat.emissiveIntensity = isSelected ? 0.5 : 0;
+    }
+  }, [isSelected]);
+
 
   return (
     <mesh
@@ -76,15 +97,17 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void; levelIndex: 
       scale={shape.scale}
       geometry={geometry}
       onClick={onClick}
+      material={material}
     >
-      {material}
     </mesh>
   );
 };
 
-const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: () => void }> = ({ llmImage, onClick }) => {
+const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: any) => void }> = ({ llmImage, onClick }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const [texture, setTexture] = React.useState<THREE.Texture | null>(null);
+  const { selectedObject } = useWorldState();
+  const isSelected = selectedObject === llmImage.uuid;
 
   React.useEffect(() => {
     if (llmImage.generatedImageUrl) {
@@ -94,6 +117,15 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: () => void
       });
     }
   }, [llmImage.generatedImageUrl]);
+  
+  useEffect(() => {
+    if (meshRef.current) {
+        const mat = meshRef.current.material as THREE.MeshStandardMaterial;
+        mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
+        mat.emissiveIntensity = isSelected ? 0.5 : 0;
+    }
+  }, [isSelected]);
+
 
   useFrame((state) => {
     if (meshRef.current) {

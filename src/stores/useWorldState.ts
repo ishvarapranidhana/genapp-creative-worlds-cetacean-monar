@@ -1,7 +1,7 @@
 
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters } from '../lib/world-types';
+import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
 
 interface WorldState {
@@ -9,6 +9,7 @@ interface WorldState {
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
+  selectedObject: string | null;
   isGenerating: boolean;
   clusterSeparation: number;
   animationSpeed: number;
@@ -18,6 +19,7 @@ interface WorldState {
   toggleConfigPanel: () => void;
   setSelectedLevel: (level: number) => void;
   setSelectedCluster: (clusterId: string | null) => void;
+  setSelectedObject: (objectId: string | null) => void;
   setIsGenerating: (isGenerating: boolean) => void;
   setClusterSeparation: (separation: number) => void;
   setAnimationSpeed: (speed: number) => void;
@@ -67,6 +69,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
+  selectedObject: null,
   isGenerating: false,
   clusterSeparation: 20,
   animationSpeed: 1,
@@ -74,7 +77,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setConfiguration: (config) => set({ configuration: config }),
   toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
   setSelectedLevel: (level) => set({ selectedLevel: level, selectedCluster: null }),
-  setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId }),
+  setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId, selectedObject: null }),
+  setSelectedObject: (objectId) => set({ selectedObject: objectId }),
   setIsGenerating: (isGenerating) => set({ isGenerating }),
   setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
   setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
@@ -119,9 +123,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
         },
       };
     });
-    // Do not auto-regenerate on every parameter update to avoid excessive re-renders.
-    // Let user click regenerate button.
-    // setTimeout(() => get().regenerateWithCircularClusters(), 100);
+    setTimeout(() => get().regenerateWithCircularClusters(), 100);
   },
 
   updateClusterParameters: (levelIndex, clusterId, params) => {
@@ -173,7 +175,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   generateNewWorld: () => {
     const newWorld = createDefaultWorld();
-    set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null });
+    set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null, selectedObject: null });
     get().regenerateWithCircularClusters();
   },
 

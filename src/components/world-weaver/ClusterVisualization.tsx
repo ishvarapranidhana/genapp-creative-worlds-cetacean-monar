@@ -1,3 +1,4 @@
+
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -12,7 +13,7 @@ interface ClusterVisualizationProps {
 
 export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ cluster, level }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { setSelectedCluster, selectedCluster } = useWorldState();
+  const { setSelectedCluster, selectedCluster, setSelectedObject } = useWorldState();
   
   const isSelected = selectedCluster === cluster.uuid;
 
@@ -23,7 +24,8 @@ export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ clus
     }
   });
 
-  const handleClusterClick = () => {
+  const handleClusterClick = (e: any) => {
+    e.stopPropagation();
     setSelectedCluster(cluster.uuid);
   };
 
@@ -53,7 +55,10 @@ export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ clus
           key={object.uuid} 
           object={object}
           levelIndex={level}
-          onClick={() => console.log('Object clicked:', object.uuid)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedObject(object.uuid);
+          }}
         />
       ))}
       
