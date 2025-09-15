@@ -117,6 +117,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const directionalLightRef = useRef<THREE.DirectionalLight>();
   const gridRef = useRef<THREE.GridHelper>();
   const axesRef = useRef<THREE.AxesHelper>();
+  const cameraHelperRef = useRef<THREE.CameraHelper>();
   const lastConfigRef = useRef<WorldConfig>();
 
   useImperativeHandle(ref, () => ({
@@ -159,10 +160,10 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       frustumSize * aspect / 2,
       frustumSize / 2,
       frustumSize / -2,
-      0.1,
-      2000
+      config.global.cameraNear,
+      config.global.cameraFar
     );
-    camera.position.set(10, 10, 10);
+    camera.position.set(50, 50, 50);
     camera.lookAt(scene.position);
     scene.add(camera);
     cameraRef.current = camera;
@@ -206,6 +207,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     axesHelper.position.y = 0.01; // Prevent z-fighting with the grid
     scene.add( axesHelper );
     axesRef.current = axesHelper;
+    
+    const cameraHelper = new THREE.CameraHelper(camera);
+    cameraHelper.visible = false;
+    scene.add(cameraHelper);
+    cameraHelperRef.current = cameraHelper;
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
@@ -311,8 +317,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const camera = cameraRef.current;
     const mount = mountRef.current;
     const grid = gridRef.current;
+    const cameraHelper = cameraHelperRef.current;
 
-    if (!scene || !objectGroup || !renderer || !camera || !mount || !grid) return;
+    if (!scene || !objectGroup || !renderer || !camera || !mount || !grid || !cameraHelper) return;
     
     const lastConfig = lastConfigRef.current;
 
@@ -562,54 +569,42 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     }
     
     // Update camera frustum after positions might have changed
-    let maxExtent = 0;
-    if (enabledLevels.length > 0) {
-        maxExtent = Math.max(...enabledLevels.map((l, i) => {
-            const angle = i * angleStep;
-            const clusterX = mainRadius * Math.cos(angle);
-            const clusterZ = mainRadius * Math.sin(angle);
-            
-            let effectiveRadius;
-            const maxObjectScale = l.objectConfig.scale * 1.2;
-
-            if (l.separationMode === 'linear') {
-                const count = Math.ceil(Math.sqrt(l.objectCount));
-                const size = (count - 1) * l.objectSeparation;
-                const gridRadius = size / 2;
-                effectiveRadius = Math.max(l.clusterRadius, gridRadius) + maxObjectScale;
-            } else { // random
-                const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
-                const totalArea = l.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
-                const randomRadius = Math.sqrt(totalArea / Math.PI);
-                effectiveRadius = Math.max(l.clusterRadius, randomRadius) + maxObjectScale;
-            }
-            
-            const horizontalExtent = Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius;
-            const verticalExtent = l.verticalScatter + maxObjectScale;
-            return Math.max(horizontalExtent, verticalExtent);
-        }));
-    } else {
-        maxExtent = 10;
-    }
-    
     const frustumSize = config.global.cameraFrustum;
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
     camera.top = frustumSize / 2;
     camera.bottom = frustumSize / -2;
-    camera.far = Math.max(2000, maxExtent * 4);
+    camera.near = config.global.cameraNear;
+    camera.far = config.global.cameraFar;
     camera.updateProjectionMatrix();
 
     if (gridRef.current) {
+        let maxExtent = 0;
+        if (enabledLevels.length > 0) {
+            maxExtent = Math.max(...enabledLevels.map((l) => l.clusterRadius));
+        } else {
+            maxExtent = 10;
+        }
         const gridScale = Math.max(1, maxExtent / 50);
         gridRef.current.scale.set(gridScale, gridScale, gridScale);
     }
     if (axesRef.current) {
+        let maxExtent = 0;
+        if (enabledLevels.length > 0) {
+            maxExtent = Math.max(...enabledLevels.map((l) => l.clusterRadius));
+        } else {
+            maxExtent = 10;
+        }
         const axesScale = Math.max(0.5, maxExtent / 20);
         axesRef.current.scale.set(axesScale, axesScale, axesScale);
     }
-
+    
+    // Update camera helper
+    cameraHelper.visible = config.global.debugCamera;
+    if (config.global.debugCamera) {
+      cameraHelper.update();
+    }
 
     lastConfigRef.current = JSON.parse(JSON.stringify(config));
 
@@ -619,3 +614,5 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
+    

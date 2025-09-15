@@ -104,6 +104,35 @@ export default function ConfigPanel({ config, onConfigChange, onCapture }: Confi
                 />
               </div>
               <div className="space-y-2">
+                <Label>Camera Near</Label>
+                 <Slider
+                  value={[config.global.cameraNear]}
+                  onValueChange={([val]) => handleGlobalChange('cameraNear', val)}
+                  min={0.1}
+                  max={50}
+                  step={0.1}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Camera Far</Label>
+                 <Slider
+                  value={[config.global.cameraFar]}
+                  onValueChange={([val]) => handleGlobalChange('cameraFar', val)}
+                  min={50}
+                  max={4000}
+                  step={10}
+                />
+              </div>
+               <div className="flex items-center justify-between">
+                <Label htmlFor="debug-camera">Debug Camera</Label>
+                <Switch
+                  id="debug-camera"
+                  checked={config.global.debugCamera}
+                  onCheckedChange={(checked) => handleGlobalChange('debugCamera', checked)}
+                />
+              </div>
+              <Separator />
+              <div className="space-y-2">
                 <Label htmlFor="bg-color">Background Color 1</Label>
                 <Input
                   id="bg-color"
@@ -206,3 +235,5 @@ export default function ConfigPanel({ config, onConfigChange, onCapture }: Confi
     </>
   );
 }
+
+    
