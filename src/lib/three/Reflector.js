@@ -237,5 +237,3 @@ Reflector.ReflectorShader = {
 };
 
 export { Reflector };
-
-    
