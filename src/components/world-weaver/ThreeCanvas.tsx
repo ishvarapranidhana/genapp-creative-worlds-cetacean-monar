@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
+import { Reflector } from "@/lib/three/Reflector.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
@@ -30,7 +31,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const lastConfigRef = useRef<WorldConfig>();
   const animationFrameIdRef = useRef<number>();
   
-  const floorRef = useRef<THREE.Mesh>();
+  const floorRef = useRef<Reflector>();
 
   useImperativeHandle(ref, () => ({
     capture() {
@@ -111,31 +112,58 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     scene.add(ambientLight);
     
     // === Floor ===
-    const floorTexture = new THREE.TextureLoader().load('https://upload.wikimedia.org/wikipedia/commons/2/2c/Chapada_Diamantina_Panorama.jpg');
-    floorTexture.wrapS = THREE.RepeatWrapping;
-    floorTexture.wrapT = THREE.RepeatWrapping;
-    floorTexture.repeat.set(10, 10);
-
     const floorGeometry = new THREE.PlaneGeometry(300, 300);
-    const floorMaterial = new THREE.MeshPhysicalMaterial({
-        map: floorTexture,
-        color: 0xffffff,
-        metalness: 0.9,
-        roughness: 0.1,
-        transparent: true,
-        opacity: 0.8,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        reflectivity: 0.9,
-        ior: 1.8,
+    const floorTexture = new THREE.TextureLoader().load(
+      'https://upload.wikimedia.org/wikipedia/commons/2/2c/Chapada_Diamantina_Panorama.jpg',
+      (texture) => {
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(10, 10);
+      }
+    );
+
+    const floor = new Reflector(floorGeometry, {
+        clipBias: 0.003,
+        textureWidth: window.innerWidth * window.devicePixelRatio,
+        textureHeight: window.innerHeight * window.devicePixelRatio,
+        color: 0x889999,
     });
-    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -12;
-    floor.receiveShadow = true;
-    floor.name = "floor";
     scene.add(floor);
     floorRef.current = floor;
+
+    // --- Shader modification to add texture ---
+    floor.onBeforeRender = (renderer, scene, camera, geometry, material) => {
+      // @ts-ignore
+      if (material.uniforms) {
+          // @ts-ignore
+          material.uniforms.tDiffuse2 = { value: floorTexture };
+          // @ts-ignore
+          material.fragmentShader = `
+              uniform vec3 color;
+              uniform sampler2D tDiffuse;
+              uniform sampler2D tDiffuse2; // Our texture
+              varying vec4 vUv;
+              float blendOverlay( float base, float blend ) {
+                  return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
+              }
+              vec3 blendOverlay( vec3 base, vec3 blend ) {
+                  return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
+              }
+              void main() {
+                  vec4 base = texture2DProj( tDiffuse, vUv );
+                  vec4 blend = texture2D(tDiffuse2, vUv.xy/vUv.w * 0.5 + 0.25);
+                  
+                  // Blend the reflection with the texture
+                  vec3 blended = blendOverlay(base.rgb, blend.rgb);
+
+                  gl_FragColor = vec4( blended, 1.0 );
+              }
+          `;
+      }
+    };
     
     // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
@@ -165,6 +193,10 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             cameraRef.current.left = frustumSize * aspect / -2;
             cameraRef.current.right = frustumSize * aspect / 2;
             cameraRef.current.updateProjectionMatrix();
+
+            if (floorRef.current) {
+                floorRef.current.getRenderTarget().setSize(width * window.devicePixelRatio, height * window.devicePixelRatio);
+            }
         }
     };
     window.addEventListener("resize", handleResize);
