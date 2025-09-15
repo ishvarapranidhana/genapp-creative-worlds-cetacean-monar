@@ -49,7 +49,7 @@ const LiquidPlasticLighting: React.FC = () => {
       
       {/* Accent lights for brilliant plastic reflections */}
       <pointLight position={[-20, 15, -15]} intensity={0.8} color="#4f46e5" />
-      <pointLight position={[20, -8, 15]} intensity={0.8} color="#06b6d4" />
+      <pointLight position={[20, 10, 15]} intensity={0.8} color="#06b6d4" />
       <pointLight position={[0, 25, 0]} intensity={0.6} color="#f59e0b" />
       
       {/* Rim lighting for depth - no shadows for performance */}
@@ -92,6 +92,7 @@ const Scene: React.FC = () => {
       {/* Spatial reference grid */}
       <Grid
         infiniteGrid
+        position={[0, 0.01, 0]}
         cellSize={clusterSeparation / 3}
         cellThickness={0.6}
         cellColor="#ffffff"
@@ -104,7 +105,7 @@ const Scene: React.FC = () => {
       />
       
       {/* World origin indicator */}
-      <mesh position={[0, 0, 0]}>
+      <mesh position={[0, 0.5, 0]}>
         <sphereGeometry args={[0.3, 32, 32]} />
         <meshPhysicalMaterial
           color="#ffffff"
@@ -120,7 +121,7 @@ const Scene: React.FC = () => {
       {/* Render levels with circular cluster arrangement */}
       {configuration.extension.levels.map((level, levelIndex) => 
         level.levelParameters.enabled && (
-          <group key={level.uuid} position={[0, level.levelParameters.verticalScatter * 2 * (levelIndex - (configuration.extension.levels.length-1)/2), 0]}>
+          <group key={level.uuid} position={[0, level.levelParameters.verticalScatter * (levelIndex + 0.5), 0]}>
             {level.clusters.map((cluster) => (
               <ClusterVisualization 
                 key={cluster.uuid} 
@@ -140,7 +141,7 @@ const Scene: React.FC = () => {
       )}
       
       {/* Premium ground plane */}
-      <mesh position={[0, -12, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[300, 300]} />
         <meshPhysicalMaterial 
           color="#0f1419"
@@ -206,7 +207,7 @@ export const Scene3D: React.FC = () => {
           dampingFactor={0.06}
           autoRotate={false}
           autoRotateSpeed={0.3}
-          target={[0, 0, 0]}
+          target={[0, 5, 0]}
         />
         
         {/* Performance stats */}

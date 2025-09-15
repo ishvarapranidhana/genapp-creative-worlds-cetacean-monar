@@ -15,7 +15,7 @@ const createRandomObject = (params: any, levelParams: Level['levelParameters']):
     shapeType: levelParams.shapeType,
     position: [
         randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
-        randomInRange(0, verticalScatter) + randomInRange(-params.maxProximityBetweenInkexObjects / 2, params.maxProximityBetweenInkexObjects / 2),
+        randomInRange(0, verticalScatter) + randomInRange(0, params.maxProximityBetweenInkexObjects / 2),
         randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects)
     ],
     rotation: params.isRotationHomogeneous ? [0, 0, 0] : [randomInRange(0, Math.PI), randomInRange(0, Math.PI), randomInRange(0, Math.PI)],
@@ -36,7 +36,7 @@ const generateCluster = (params: any, levelParams: Level['levelParameters'], dep
       const subCluster = generateCluster(params, levelParams, depth + 1);
       const radius = randomInRange(params.minProximityBetweenClusters, params.maxProximityBetweenClusters);
       const angle = randomInRange(0, 2 * Math.PI);
-      const yPos = randomInRange(-levelParams.verticalScatter / 2, levelParams.verticalScatter / 2);
+      const yPos = randomInRange(0, levelParams.verticalScatter / 2);
       subCluster.position = [radius * Math.cos(angle), yPos, radius * Math.sin(angle)];
       return subCluster;
     });
@@ -69,7 +69,7 @@ const generateClustersForLevel = (
     const z = radius * Math.sin(angle);
     
     const cluster = generateCluster(params, levelParams);
-    const yPos = randomInRange(-levelParams.verticalScatter, levelParams.verticalScatter);
+    const yPos = randomInRange(1, levelParams.verticalScatter);
     cluster.position = [x, yPos, z];
     return cluster;
   });
