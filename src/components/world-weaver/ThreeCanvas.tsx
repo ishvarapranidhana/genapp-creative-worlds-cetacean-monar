@@ -111,7 +111,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     scene.add(ambientLight);
     
     // === Floor ===
-    const floorTexture = new THREE.TextureLoader().load('https://i.imgur.com/g6tV2D5.png');
+    const floorTexture = new THREE.TextureLoader().load('https://upload.wikimedia.org/wikipedia/commons/2/2c/Chapada_Diamantina_Panorama.jpg');
     floorTexture.wrapS = THREE.RepeatWrapping;
     floorTexture.wrapT = THREE.RepeatWrapping;
     floorTexture.repeat.set(10, 10);
@@ -252,6 +252,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       cancelAnimationFrame(animationFrameIdRef.current);
     }
     animate(0);
+
   }, [config]); // Re-run effect if config changes to update background color logic
   
   // Effect for updating scene based on config changes
