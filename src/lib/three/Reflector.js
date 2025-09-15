@@ -53,12 +53,15 @@ class Reflector extends Mesh {
 		const material = new ShaderMaterial( {
 			uniforms: UniformsUtils.clone( shader.uniforms ),
 			fragmentShader: shader.fragmentShader,
-			vertexShader: shader.vertexShader
+			vertexShader: shader.vertexShader,
+      transparent: true,
 		} );
 
 		material.uniforms[ 'tDiffuse' ].value = renderTarget.texture;
 		material.uniforms[ 'color' ].value = color;
 		material.uniforms[ 'textureMatrix' ].value = textureMatrix;
+    material.uniforms[ 'opacity' ].value = options.opacity !== undefined ? options.opacity : 1;
+
 
 		this.material = material;
 
@@ -180,7 +183,10 @@ Reflector.ReflectorShader = {
 
 		'textureMatrix': {
 			value: null
-		}
+		},
+    'opacity': {
+      value: 1.0
+    }
 
 	},
 
@@ -200,6 +206,7 @@ Reflector.ReflectorShader = {
 		uniform vec3 color;
 		uniform sampler2D tDiffuse;
 		varying vec4 vUv;
+    uniform float opacity;
 
 		float blendOverlay( float base, float blend ) {
 
@@ -216,7 +223,7 @@ Reflector.ReflectorShader = {
 		void main() {
 
 			vec4 base = texture2DProj( tDiffuse, vUv );
-			gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );
+			gl_FragColor = vec4( blendOverlay( base.rgb, color ), opacity * base.a );
 
 		}`
 };

@@ -113,7 +113,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         textureWidth: window.innerWidth * window.devicePixelRatio,
         textureHeight: window.innerHeight * window.devicePixelRatio,
         color: 0x889999,
+        opacity: 0.3,
     });
+    groundMirror.material.transparent = true;
     groundMirror.position.y = -0.01;
     groundMirror.rotateX(-Math.PI / 2);
     scene.add(groundMirror);
@@ -507,5 +509,3 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
-
-    
