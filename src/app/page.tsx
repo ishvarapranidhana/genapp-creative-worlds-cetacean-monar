@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -21,17 +22,16 @@ export default function Home() {
 
   return (
     <SidebarProvider defaultOpen={!isMobile}>
-      <div className="relative min-h-screen w-full bg-background">
+      <div className="relative flex min-h-screen w-full bg-background">
         <Sidebar side="right" collapsible="icon" className="border-l bg-card/95 backdrop-blur-lg">
           <ConfigPanel config={config} onConfigChange={setConfig} />
           {!isMobile && <SidebarRail />}
         </Sidebar>
 
-        <SidebarInset>
+        <SidebarInset className="flex-1">
           <div className="absolute top-4 right-4 z-20">
             <SidebarTrigger variant="outline" size="icon" className="shadow-md">
               <PanelRight />
-              <span className="sr-only">Toggle Panel</span>
             </SidebarTrigger>
           </div>
           <ThreeCanvas config={config} />
