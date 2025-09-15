@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  ChevronDown,
+  ChevronLeft,
   Settings,
   Snowflake,
   Shuffle,
@@ -142,8 +142,8 @@ export const ConfigPanel: React.FC = () => {
 
   return (
     <div
-      className={`fixed top-4 right-4 z-50 transition-all duration-300 ${
-        isConfigPanelOpen ? 'translate-x-0' : 'translate-x-full w-96'
+      className={`fixed top-4 left-4 z-50 transition-all duration-300 ${
+        isConfigPanelOpen ? 'translate-x-0' : '-translate-x-full w-96'
       }`}
     >
       <Card className="max-h-[90vh] overflow-y-auto bg-black/20 backdrop-blur-sm border-white/20 text-white">
@@ -159,7 +159,7 @@ export const ConfigPanel: React.FC = () => {
               onClick={toggleConfigPanel}
               className="text-white hover:bg-white/10"
             >
-              <ChevronDown
+              <ChevronLeft
                 className={`w-4 h-4 transition-transform ${
                   isConfigPanelOpen ? '' : 'rotate-180'
                 }`}
@@ -211,7 +211,7 @@ export const ConfigPanel: React.FC = () => {
               <AccordionTrigger>
                 <Palette className="w-4 h-4 mr-2" /> Scene
               </AccordionTrigger>
-              <AccordionContent className="space-y-4 px-1">
+              <AccordionContent className="space-y-6 px-1 pt-4">
                 <div>
                   <Label>World Scale (%)</Label>
                   <Slider
@@ -225,7 +225,7 @@ export const ConfigPanel: React.FC = () => {
                     min={0}
                     max={50}
                     step={1}
-                    className="mt-2"
+                    className="mt-2 large-slider"
                   />
                   <span className="text-xs text-gray-400">
                     Controls overall padding from viewport edge.
@@ -242,7 +242,7 @@ export const ConfigPanel: React.FC = () => {
                     min={5}
                     max={50}
                     step={1}
-                    className="mt-2"
+                    className="mt-2 large-slider"
                   />
                   <span className="text-xs text-gray-400">
                     Distance between cluster centers.
@@ -256,7 +256,7 @@ export const ConfigPanel: React.FC = () => {
                     min={0.1}
                     max={3}
                     step={0.1}
-                    className="mt-2"
+                    className="mt-2 large-slider"
                   />
                   <span className="text-xs text-gray-400">
                     Speed of the liquid plastic material effect.
@@ -310,7 +310,7 @@ export const ConfigPanel: React.FC = () => {
                             />
                           </div>
                         </div>
-                        <AccordionContent className="p-4 bg-black/20 rounded-b-md space-y-4">
+                        <AccordionContent className="p-4 bg-black/20 rounded-b-md space-y-6">
                           <div className="grid grid-cols-2 gap-4">
                             <div>
                               <Label>Object Shape</Label>
@@ -361,7 +361,7 @@ export const ConfigPanel: React.FC = () => {
                               min={0}
                               max={20}
                               step={0.5}
-                              className="mt-2"
+                              className="mt-2 large-slider"
                             />
                           </div>
                           <div>
@@ -378,85 +378,85 @@ export const ConfigPanel: React.FC = () => {
                             />
                           </div>
                           {clusterParams && (
-                            <div className="space-y-4 pt-2">
+                            <div className="space-y-6 pt-2">
                               <Label className="flex items-center gap-2">
                                 <Sparkles className="w-4 h-4 text-amber-400" />
                                 Randomness & Clustering
                               </Label>
-                              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                                <div>Objects/Cluster</div>
-                                <div className="flex items-center gap-2">
-                                  <span>{clusterParams.minObjectsPerCluster}</span>
-                                  <Slider
-                                    value={[
-                                      clusterParams.minObjectsPerCluster,
-                                      clusterParams.maxObjectsPerCluster,
-                                    ]}
-                                    onValueChange={([min, max]) =>
-                                      updateClusterParameters(
-                                        index,
-                                        level.clusters[0].uuid,
-                                        {
-                                          minObjectsPerCluster: min,
-                                          maxObjectsPerCluster: max,
-                                        }
-                                      )
-                                    }
-                                    min={1}
-                                    max={20}
-                                    step={1}
-                                  />
-                                  <span>{clusterParams.maxObjectsPerCluster}</span>
+                              <div className="grid grid-cols-1 gap-y-6 text-xs">
+                                <div>
+                                    <div>Objects/Cluster: {clusterParams.minObjectsPerCluster} - {clusterParams.maxObjectsPerCluster}</div>
+                                    <Slider
+                                      value={[
+                                        clusterParams.minObjectsPerCluster,
+                                        clusterParams.maxObjectsPerCluster,
+                                      ]}
+                                      onValueChange={([min, max]) =>
+                                        updateClusterParameters(
+                                          index,
+                                          level.clusters[0].uuid,
+                                          {
+                                            minObjectsPerCluster: min,
+                                            maxObjectsPerCluster: max,
+                                          }
+                                        )
+                                      }
+                                      min={1}
+                                      max={20}
+                                      step={1}
+                                      className="mt-2 large-slider"
+                                    />
                                 </div>
-                                <div>Sub-Cluster Objects</div>
-                                <div className="flex items-center gap-2">
-                                  <span>{clusterParams.minObjectsPerSubCluster}</span>
-                                  <Slider
-                                    value={[
-                                      clusterParams.minObjectsPerSubCluster,
-                                      clusterParams.maxObjectsPerSubCluster,
-                                    ]}
-                                    onValueChange={([min, max]) =>
-                                      updateClusterParameters(
-                                        index,
-                                        level.clusters[0].uuid,
-                                        {
-                                          minObjectsPerSubCluster: min,
-                                          maxObjectsPerSubCluster: max,
-                                        }
-                                      )
-                                    }
-                                    min={0}
-                                    max={10}
-                                    step={1}
-                                  />
-                                  <span>{clusterParams.maxObjectsPerSubCluster}</span>
+                                
+                                <div>
+                                    <div>Sub-Cluster Objects: {clusterParams.minObjectsPerSubCluster} - {clusterParams.maxObjectsPerSubCluster}</div>
+                                    <Slider
+                                      value={[
+                                        clusterParams.minObjectsPerSubCluster,
+                                        clusterParams.maxObjectsPerSubCluster,
+                                      ]}
+                                      onValueChange={([min, max]) =>
+                                        updateClusterParameters(
+                                          index,
+                                          level.clusters[0].uuid,
+                                          {
+                                            minObjectsPerSubCluster: min,
+                                            maxObjectsPerSubCluster: max,
+                                          }
+                                        )
+                                      }
+                                      min={0}
+                                      max={10}
+                                      step={1}
+                                      className="mt-2 large-slider"
+                                    />
                                 </div>
-                                <div>Object Proximity</div>
-                                <div className="flex items-center gap-2">
-                                  <span>{clusterParams.minProximityBetweenInkexObjects}</span>
-                                  <Slider
-                                    value={[
-                                      clusterParams.minProximityBetweenInkexObjects,
-                                      clusterParams.maxProximityBetweenInkexObjects,
-                                    ]}
-                                    onValueChange={([min, max]) =>
-                                      updateClusterParameters(
-                                        index,
-                                        level.clusters[0].uuid,
-                                        {
-                                          minProximityBetweenInkexObjects: min,
-                                          maxProximityBetweenInkexObjects: max,
-                                        }
-                                      )
-                                    }
-                                    min={1}
-                                    max={10}
-                                    step={1}
-                                  />
-                                  <span>{clusterParams.maxProximityBetweenInkexObjects}</span>
+
+                                <div>
+                                    <div>Object Proximity: {clusterParams.minProximityBetweenInkexObjects} - {clusterParams.maxProximityBetweenInkexObjects}</div>
+                                    <Slider
+                                      value={[
+                                        clusterParams.minProximityBetweenInkexObjects,
+                                        clusterParams.maxProximityBetweenInkexObjects,
+                                      ]}
+                                      onValueChange={([min, max]) =>
+                                        updateClusterParameters(
+                                          index,
+                                          level.clusters[0].uuid,
+                                          {
+                                            minProximityBetweenInkexObjects: min,
+                                            maxProximityBetweenInkexObjects: max,
+                                          }
+                                        )
+                                      }
+                                      min={1}
+                                      max={10}
+                                      step={1}
+                                      className="mt-2 large-slider"
+                                    />
                                 </div>
-                                <div className="flex items-center col-span-2 justify-between">
+                                
+                                <div className="flex items-center col-span-2 justify-between pt-2">
                                   <span>Homogeneous Rotation</span>
                                   <Switch
                                     checked={clusterParams.isRotationHomogeneous}

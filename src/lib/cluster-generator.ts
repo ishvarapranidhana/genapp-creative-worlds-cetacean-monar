@@ -8,13 +8,14 @@ const randomInRange = (min: number, max: number) => Math.random() * (max - min) 
 // Function to create a single random object
 const createRandomObject = (params: any, levelParams: Level['levelParameters']): Shape => {
   const size = randomInRange(0.3, 0.8);
+  const verticalScatter = levelParams.verticalScatter || 0;
   return {
     uuid: uuidv4(),
     type: 'shape',
     shapeType: levelParams.shapeType,
     position: [
         randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
-        randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
+        randomInRange(0, verticalScatter) + randomInRange(-params.maxProximityBetweenInkexObjects / 2, params.maxProximityBetweenInkexObjects / 2),
         randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects)
     ],
     rotation: params.isRotationHomogeneous ? [0, 0, 0] : [randomInRange(0, Math.PI), randomInRange(0, Math.PI), randomInRange(0, Math.PI)],
@@ -35,7 +36,8 @@ const generateCluster = (params: any, levelParams: Level['levelParameters'], dep
       const subCluster = generateCluster(params, levelParams, depth + 1);
       const radius = randomInRange(params.minProximityBetweenClusters, params.maxProximityBetweenClusters);
       const angle = randomInRange(0, 2 * Math.PI);
-      subCluster.position = [radius * Math.cos(angle), randomInRange(-3, 3), radius * Math.sin(angle)];
+      const yPos = randomInRange(-levelParams.verticalScatter / 2, levelParams.verticalScatter / 2);
+      subCluster.position = [radius * Math.cos(angle), yPos, radius * Math.sin(angle)];
       return subCluster;
     });
   }
@@ -67,7 +69,8 @@ const generateClustersForLevel = (
     const z = radius * Math.sin(angle);
     
     const cluster = generateCluster(params, levelParams);
-    cluster.position = [x, 0, z];
+    const yPos = randomInRange(-levelParams.verticalScatter, levelParams.verticalScatter);
+    cluster.position = [x, yPos, z];
     return cluster;
   });
 };

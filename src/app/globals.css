@@ -81,3 +81,10 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  .large-slider {
+    transform: scale(1.25);
+    transform-origin: center;
+  }
+}
