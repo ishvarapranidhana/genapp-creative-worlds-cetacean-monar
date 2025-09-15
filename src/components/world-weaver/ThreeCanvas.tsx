@@ -241,9 +241,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
       const size = level.clusterRadius * 2;
-      const points = poissonDiscSampler(size, size, level.objectSeparation, 20, level.objectCount);
+      const points = poissonDiscSampler(size, size, level.objectSeparation, 20, level.objectCount * 3);
 
-      for (const point of points) {
+      for (let i = 0; i < level.objectCount; i++) {
+        if (!points[i]) continue;
+        const point = points[i];
         const mesh = new THREE.Mesh(geometry, material);
 
         mesh.position.x = clusterX + point.x - level.clusterRadius;
@@ -267,3 +269,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
