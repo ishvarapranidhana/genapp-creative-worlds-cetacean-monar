@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef } from "react";
@@ -11,6 +12,7 @@ interface ThreeCanvasProps {
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const zoomLevel = useRef(1);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -87,22 +89,39 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       }
     });
 
-    // === Resize Handler ===
-    const handleResize = () => {
-      if (renderer && camera && currentMount) {
-        const width = currentMount.clientWidth;
-        const height = currentMount.clientHeight;
-        renderer.setSize(width, height);
-
-        const newAspect = width / height;
-        camera.left = (frustumSize * newAspect) / -2;
-        camera.right = (frustumSize * newAspect) / 2;
-        camera.top = frustumSize / 2;
-        camera.bottom = frustumSize / -2;
+    // === Update Camera Projection ===
+    const updateCameraProjection = () => {
+      if (camera) {
+        const aspect = currentMount.clientWidth / currentMount.clientHeight;
+        const zoomedFrustum = frustumSize / zoomLevel.current;
+        camera.left = (zoomedFrustum * aspect) / -2;
+        camera.right = (zoomedFrustum * aspect) / 2;
+        camera.top = zoomedFrustum / 2;
+        camera.bottom = zoomedFrustum / -2;
         camera.updateProjectionMatrix();
       }
     };
+
+    // === Resize Handler ===
+    const handleResize = () => {
+      if (renderer && currentMount) {
+        const width = currentMount.clientWidth;
+        const height = currentMount.clientHeight;
+        renderer.setSize(width, height);
+        updateCameraProjection();
+      }
+    };
+    
+    // === Zoom Handler ===
+    const handleWheel = (event: WheelEvent) => {
+        event.preventDefault();
+        zoomLevel.current -= event.deltaY * 0.001;
+        zoomLevel.current = Math.max(0.1, Math.min(zoomLevel.current, 5)); // Clamp zoom
+        updateCameraProjection();
+    };
+
     window.addEventListener("resize", handleResize);
+    currentMount.addEventListener("wheel", handleWheel);
     handleResize(); // Initial call
 
     // === Animation Loop ===
@@ -116,6 +135,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // === Cleanup ===
     return () => {
       window.removeEventListener("resize", handleResize);
+      if (currentMount) {
+        currentMount.removeEventListener("wheel", handleWheel);
+      }
       cancelAnimationFrame(animationFrameId);
 
       // Dispose of all objects in the group
