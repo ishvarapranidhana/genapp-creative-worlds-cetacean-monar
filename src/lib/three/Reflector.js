@@ -73,7 +73,7 @@ class Reflector extends Mesh {
 		let isRendering = false;
 		let isVisible = false;
 
-		this.onBeforeRender = function ( renderer, scene, camera ) {
+		const onBeforeRender = function ( renderer, scene, camera ) {
 
 			// Render calls are wrapped in order to remove themselves from previous renderTargets
 			// This is necessary to prevent infinite render loops and other issues
@@ -191,6 +191,8 @@ class Reflector extends Mesh {
 			isRendering = false;
 
 		};
+
+		this.onBeforeRender = onBeforeRender;
 
 	}
 
