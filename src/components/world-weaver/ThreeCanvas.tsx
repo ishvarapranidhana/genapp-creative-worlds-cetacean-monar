@@ -112,27 +112,28 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     // === Floor ===
     const floorGeometry = new THREE.PlaneGeometry(300, 300);
-    const floorTexture = new THREE.TextureLoader().load(
+    const textureLoader = new THREE.TextureLoader();
+    textureLoader.load(
       'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Chapada_Diamantina_Panorama.jpg/1280px-Chapada_Diamantina_Panorama.jpg',
-      (texture) => {
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set(10, 10);
+      (floorTexture) => {
+        floorTexture.wrapS = THREE.RepeatWrapping;
+        floorTexture.wrapT = THREE.RepeatWrapping;
+        floorTexture.repeat.set(10, 10);
+
+        const floorMaterial = new THREE.MeshStandardMaterial({
+            map: floorTexture,
+            roughness: 0.2,
+            metalness: 0.8,
+        });
+
+        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -12;
+        floor.receiveShadow = true;
+        scene.add(floor);
+        floorRef.current = floor;
       }
     );
-    
-    const floorMaterial = new THREE.MeshStandardMaterial({
-        map: floorTexture,
-        roughness: 0.2,
-        metalness: 0.8,
-    });
-
-    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -12;
-    floor.receiveShadow = true;
-    scene.add(floor);
-    floorRef.current = floor;
     
     // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
@@ -529,3 +530,5 @@ ThreeCanvas.displayName = "ThreeCanvas";
 
 export default ThreeCanvas;
 
+
+    
