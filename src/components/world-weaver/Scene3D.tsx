@@ -1,12 +1,13 @@
 
 "use client";
 
-import React, { Suspense, useRef } from 'react';
+import React, { Suspense, useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Environment, PerspectiveCamera, Grid, Stats } from '@react-three/drei';
 import * as THREE from 'three';
 import { useWorldState } from '../../stores/useWorldState';
 import { ClusterVisualization } from './ClusterVisualization';
+import { getRandomTexture } from '@/lib/texture-store';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -65,6 +66,14 @@ const LiquidPlasticLighting: React.FC = () => {
 
 const Scene: React.FC = () => {
   const { configuration, clusterSeparation } = useWorldState();
+  const floorTexture = useMemo(() => {
+    const textureUrl = getRandomTexture();
+    if (textureUrl) {
+      const loader = new THREE.TextureLoader();
+      return loader.load(textureUrl);
+    }
+    return null;
+  }, []);
 
   if (!configuration) return null;
 
@@ -143,6 +152,9 @@ const Scene: React.FC = () => {
           clearcoatRoughness={0.05}
           reflectivity={0.9}
           ior={1.8}
+          roughnessMap={floorTexture}
+          metalnessMap={floorTexture}
+          aoMap={floorTexture}
         />
       </mesh>
     </>
