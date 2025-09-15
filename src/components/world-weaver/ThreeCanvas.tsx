@@ -126,7 +126,7 @@ const gridFragmentShader = `
 `;
 
 // Poisson-disc sampling algorithm
-function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
+function poissonDiscSampler(width: number, height: number, radius: number, count: number, k: number) {
     const n = 2; // 2D
     const cellSize = radius / Math.sqrt(n);
     const gridWidth = Math.ceil(width / cellSize);
@@ -151,7 +151,7 @@ function poissonDiscSampler(width: number, height: number, radius: number, k: nu
       addSample(new THREE.Vector2(Math.random() * width, Math.random() * height));
     }
 
-    while (active.length > 0 && samples.length < maxAttempts) {
+    while (active.length > 0 && samples.length < count) {
         const randIndex = Math.floor(Math.random() * active.length);
         const pos = active[randIndex];
         let found = false;
@@ -165,8 +165,8 @@ function poissonDiscSampler(width: number, height: number, radius: number, k: nu
                 const gridPos = toGridCoords(newPos);
                 let tooClose = false;
                 // Check neighbors
-                for (let y = -1; y <= 1; y++) {
-                    for (let x = -1; x <= 1; x++) {
+                for (let y = -2; y <= 2; y++) {
+                    for (let x = -2; x <= 2; x++) {
                         const neighborGridPos = new THREE.Vector2(gridPos.x + x, gridPos.y + y);
                         if (
                             neighborGridPos.x >= 0 && neighborGridPos.x < gridWidth &&
@@ -184,16 +184,35 @@ function poissonDiscSampler(width: number, height: number, radius: number, k: nu
                 if (!tooClose) {
                     addSample(newPos);
                     found = true;
-                    break;
+                    if (samples.length >= count) break;
                 }
             }
         }
+        if (samples.length >= count) break;
 
         if (!found) {
             active.splice(randIndex, 1);
         }
     }
-    return samples;
+    
+    // Fallback for when Poisson Disc fails to generate enough points
+    let safetyNet = 1000; // Prevent infinite loops
+    while (samples.length < count && safetyNet > 0) {
+        const newPos = new THREE.Vector2(Math.random() * width, Math.random() * height);
+        let tooClose = false;
+        for (const p of samples) {
+            if (p.distanceTo(newPos) < radius) {
+                tooClose = true;
+                break;
+            }
+        }
+        if (!tooClose) {
+            addSample(newPos);
+        }
+        safetyNet--;
+    }
+
+    return samples.slice(0, count);
 }
 
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
@@ -456,10 +475,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
       
-      let points: THREE.Vector2[];
+      let points: THREE.Vector2[] = [];
 
       if (level.separationMode === 'linear') {
-          points = [];
           const count = level.objectCount;
           const radius = level.clusterRadius;
           const numPerSide = Math.ceil(Math.sqrt(count));
@@ -470,15 +488,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                   if (points.length >= count) break;
                   const x = i * step - radius;
                   const y = j * step - radius;
-                  if (x * x + y * y <= radius * radius) {
+                   if (x * x + y * y <= radius * radius) {
                       points.push(new THREE.Vector2(x, y));
                   }
               }
               if (points.length >= count) break;
           }
+          points = points.slice(0, count);
       } else { // 'random'
           const size = level.clusterRadius * 2;
-          points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 2);
+          points = poissonDiscSampler(size, size, level.objectSeparation, level.objectCount, 30);
       }
 
 
