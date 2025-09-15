@@ -27,31 +27,17 @@ const rgbLedFragmentShader = `
   uniform float u_time;
   uniform float u_rand;
 
-  // 2D Random function
-  float random(vec2 st) {
-    return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
-  }
-
   void main() {
     float time = u_time * 0.5 + u_rand;
 
-    // Time-varying colors for the RGB effect
     float r = sin(time * 0.8 + 0.0) * 0.5 + 0.5;
     float g = sin(time * 0.7 + 2.0) * 0.5 + 0.5;
     float b = sin(time * 0.9 + 4.0) * 0.5 + 0.5;
     vec3 color = vec3(r, g, b);
 
-    // Calculate a glowing aura (bloom) using the fresnel effect
-    float fresnel = 1.0 - dot(vNormal, normalize(-vPosition));
-    fresnel = pow(fresnel, 2.0); // Power to control the glow falloff
-
-    // Combine the core color with the fresnel glow
-    vec3 finalColor = color * (0.2 + fresnel); // Base brightness + glow
-
-    gl_FragColor = vec4(finalColor, fresnel); // Alpha is based on the glow
+    gl_FragColor = vec4(color, 1.0);
   }
 `;
-
 
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
@@ -133,7 +119,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const objectGroupRef = useRef<THREE.Group>();
   const shaderMaterialsRef = useRef<THREE.ShaderMaterial[]>([]);
   const clockRef = useRef<THREE.Clock>();
-  const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
+  const objectsByLevelRef = useRef<Map<number, THREE.Group[]>>(new Map());
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -332,7 +318,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
         for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
-          
+          const ballGroup = new THREE.Group();
+
           const rgbLedMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
@@ -340,18 +327,35 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             },
             vertexShader: rgbLedVertexShader,
             fragmentShader: rgbLedFragmentShader,
-            transparent: true,
-            blending: THREE.NormalBlending, // Normal blending for layered glow
+            blending: THREE.NormalBlending,
           });
 
-          const ledBall = new THREE.Mesh(geometry, rgbLedMaterial);
-          ledBall.userData.material = rgbLedMaterial;
+          const glassMaterial = new THREE.MeshPhysicalMaterial({
+            metalness: 0.1,
+            roughness: 0,
+            transmission: 1.0,
+            ior: 1.5,
+            thickness: 0.2
+          });
+          
+          const ledCore = new THREE.Mesh(geometry, rgbLedMaterial);
+          ledCore.scale.set(0.9, 0.9, 0.9);
+          ledCore.castShadow = false;
+          ledCore.receiveShadow = false;
+          
+          const glassShell = new THREE.Mesh(geometry, glassMaterial);
+          glassShell.castShadow = true;
+          glassShell.receiveShadow = true;
+
+          ballGroup.add(ledCore);
+          ballGroup.add(glassShell);
+          ballGroup.userData.shaderMaterial = rgbLedMaterial;
           
           const lastObj = existingObjects[existingObjects.length - 1];
-          ledBall.position.copy(lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ));
+          ballGroup.position.copy(lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ));
 
-          objectGroup.add(ledBall);
-          existingObjects.push(ledBall);
+          objectGroup.add(ballGroup);
+          existingObjects.push(ballGroup);
         }
       } else if (newObjectCount < oldObjectCount) {
         const objectsToRemove = existingObjects.splice(newObjectCount);
@@ -361,15 +365,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             .easing(TWEEN.Easing.Back.In)
             .onComplete(() => {
                 objectGroup.remove(obj);
-                (obj.material as THREE.Material).dispose();
+                (obj.children[0] as THREE.Mesh).material.dispose();
+                (obj.children[1] as THREE.Mesh).material.dispose();
             })
             .start();
         });
       }
       
       // Update materials and animate positions
-      existingObjects.forEach((ledBall, i) => {
-        const material = ledBall.userData.material as THREE.ShaderMaterial;
+      existingObjects.forEach((ballGroup, i) => {
+        const material = ballGroup.userData.shaderMaterial as THREE.ShaderMaterial;
 
         if (!shaderMaterialsRef.current.includes(material)) {
             shaderMaterialsRef.current.push(material);
@@ -379,20 +384,17 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         
         // Animate position
         if (targetPositions[i]) {
-            new TWEEN.Tween(ledBall.position)
+            new TWEEN.Tween(ballGroup.position)
             .to(targetPositions[i], 1000)
             .easing(TWEEN.Easing.Quadratic.Out)
             .start();
         }
           
         // Animate scale
-        new TWEEN.Tween(ledBall.scale)
+        new TWEEN.Tween(ballGroup.scale)
           .to({ x: scale, y: scale, z: scale }, 1000)
           .easing(TWEEN.Easing.Quadratic.Out)
           .start();
-
-        ledBall.castShadow = true;
-        ledBall.receiveShadow = true;
       });
     });
 
@@ -406,7 +408,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                     .easing(TWEEN.Easing.Back.In)
                     .onComplete(() => {
                         objectGroup.remove(obj);
-                        (obj.material as THREE.Material).dispose();
+                        (obj.children[0] as THREE.Mesh).material.dispose();
+                        (obj.children[1] as THREE.Mesh).material.dispose();
                     })
                     .start();
             });
@@ -418,6 +421,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
-
-
-    
