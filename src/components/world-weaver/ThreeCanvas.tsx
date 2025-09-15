@@ -28,6 +28,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const axesRef = useRef<THREE.AxesHelper>();
   const cameraHelperRef = useRef<THREE.CameraHelper>();
   const lastConfigRef = useRef<WorldConfig>();
+  
+  const floorRef = useRef<THREE.Mesh>();
+  const cubeCameraRef = useRef<THREE.CubeCamera>();
+  const cubeRenderTargetRef = useRef<THREE.WebGLCubeRenderTarget>();
+
 
   useImperativeHandle(ref, () => ({
     capture() {
@@ -105,18 +110,29 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
 
+    // === Reflection Camera ===
+    cubeRenderTargetRef.current = new THREE.WebGLCubeRenderTarget( 256, {
+      format: THREE.RGBFormat,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter
+    } );
+
+    cubeCameraRef.current = new THREE.CubeCamera( 1, 1000, cubeRenderTargetRef.current );
+    
     // === Floor ===
     const floorGeometry = new THREE.PlaneGeometry(1000, 1000);
     const floorMaterial = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
+        color: 0xeeeeee,
         metalness: 1.0,
-        roughness: 0.1,
+        roughness: 0.2,
+        envMap: cubeRenderTargetRef.current.texture,
     });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     floor.name = "floor";
     scene.add(floor);
+    floorRef.current = floor;
     
     // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
@@ -132,8 +148,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
     objectGroupRef.current = objectGroup;
-
-    lastConfigRef.current = JSON.parse(JSON.stringify(config));
 
     // === Resize Handler ===
     const handleResize = () => {
@@ -160,9 +174,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       const scene = sceneRef.current;
       const camera = cameraRef.current;
       const controls = controlsRef.current;
+      const floor = floorRef.current;
+      const cubeCamera = cubeCameraRef.current;
       const latestConfig = config;
 
-      if (!renderer || !scene || !camera || !controls || !latestConfig) return;
+      if (!renderer || !scene || !camera || !controls || !latestConfig || !floor || !cubeCamera) return;
 
       TWEEN.update(time);
       controls.update();
@@ -181,7 +197,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         renderer.setClearColor(bgColor);
         scene.background = bgColor;
       }
-      scene.environment = scene.background;
       
       objectGroupRef.current?.children.forEach(obj => {
           const mesh = obj as THREE.Mesh;
@@ -204,6 +219,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             mesh.position.copy(mesh.userData.basePosition).add(new THREE.Vector3(shakeX, shakeY, shakeZ));
           }
       });
+      
+      // Update reflection
+      floor.visible = false;
+      cubeCamera.update( renderer, scene );
+      floor.visible = true;
       
       renderer.render(scene, camera);
     };
