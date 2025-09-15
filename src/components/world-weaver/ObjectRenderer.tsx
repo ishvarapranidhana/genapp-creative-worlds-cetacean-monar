@@ -3,7 +3,6 @@ import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { InkexObject, Shape, LLMBasedImage, ShapeType, SurfaceType } from '../../lib/world-types';
-import { LiquidPlasticMaterial } from './materials/LiquidPlasticMaterial';
 import { useWorldState } from '@/stores/useWorldState';
 
 interface ObjectRendererProps {
@@ -62,7 +61,6 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
         return new THREE.MeshBasicMaterial({ color: color, wireframe: true });
       case 'liquidPlastic':
       default:
-        // We can't use the component directly because we need to modify its properties
         return new THREE.MeshPhysicalMaterial({
             color: color,
             transparent: shape.colorRGBA[3] < 1,
@@ -71,7 +69,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
             metalness: 0.0,
             clearcoat: 1.0,
             clearcoatRoughness: 0.1,
-            transmission: 0.1,
+            transmission: 0.5,
             thickness: 0.5,
             ior: 1.4,
             reflectivity: 0.8,
@@ -81,10 +79,11 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
   }, [surfaceType, color, shape.colorRGBA]);
 
   useEffect(() => {
-    if (meshRef.current) {
+    if (meshRef.current && meshRef.current.material) {
         const mat = meshRef.current.material as THREE.MeshStandardMaterial;
         mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
         mat.emissiveIntensity = isSelected ? 0.5 : 0;
+        mat.needsUpdate = true;
     }
   }, [isSelected]);
 
@@ -119,10 +118,11 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: an
   }, [llmImage.generatedImageUrl]);
   
   useEffect(() => {
-    if (meshRef.current) {
+    if (meshRef.current && meshRef.current.material) {
         const mat = meshRef.current.material as THREE.MeshStandardMaterial;
         mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
         mat.emissiveIntensity = isSelected ? 0.5 : 0;
+        mat.needsUpdate = true;
     }
   }, [isSelected]);
 
@@ -154,11 +154,7 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: an
           ior={1.4}
         />
       ) : (
-        <LiquidPlasticMaterial 
-          color="#6366f1" 
-          opacity={0.7}
-          animated={true}
-        />
+        <meshStandardMaterial color="#6366f1" transparent opacity={0.7} />
       )}
     </mesh>
   );
@@ -169,7 +165,7 @@ export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick,
     case 'shape':
       return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
     case 'llmBasedImage':
-      return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
+      return <LLMImagegeRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
     default:
       return null;
   }
