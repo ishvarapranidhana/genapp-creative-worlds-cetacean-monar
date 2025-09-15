@@ -219,11 +219,12 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             rendererRef.current.setSize(width, height);
             
             const aspect = width / height;
-            const frustumSize = cameraRef.current.top - cameraRef.current.bottom;
-            const currentFrustumWidth = frustumSize * aspect;
-
-            cameraRef.current.left = -currentFrustumWidth / 2;
-            cameraRef.current.right = currentFrustumWidth / 2;
+            const frustumSize = config.global.cameraFrustum;
+            
+            cameraRef.current.left = frustumSize * aspect / -2;
+            cameraRef.current.right = frustumSize * aspect / 2;
+            cameraRef.current.top = frustumSize / 2;
+            cameraRef.current.bottom = frustumSize / -2;
             cameraRef.current.updateProjectionMatrix();
         }
     };
@@ -598,6 +599,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     camera.top = frustumSize / 2;
     camera.bottom = frustumSize / -2;
     camera.far = Math.max(2000, maxExtent * 4);
+    camera.zoom = config.global.cameraZoom;
     camera.updateProjectionMatrix();
 
     if (gridRef.current) {
