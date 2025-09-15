@@ -144,9 +144,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     controlsRef.current = controls;
 
     // === Lights ===
-    const ambientLight = new THREE.AmbientLight(0xffffff);
-    scene.add(ambientLight);
-
     const directionalLight = new THREE.DirectionalLight(0xffffff, 3.5);
     directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
@@ -223,9 +220,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!scene || !objectGroup || !renderer || !camera) return;
 
     // Update global settings
-    const ambientLight = scene.children.find(c => c instanceof THREE.AmbientLight) as THREE.AmbientLight;
-    if (ambientLight) ambientLight.intensity = config.global.ambientLightIntensity;
-    
     // The background is now a texture, but we can set a clear color if needed as a fallback.
     // renderer.setClearColor(config.global.backgroundColor, 1);
 
@@ -308,4 +302,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
 
-    
