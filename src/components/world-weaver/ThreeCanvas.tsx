@@ -440,7 +440,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     } else {
       maxExtent = 10;
     }
-    const frustumSize = Math.max(20, maxExtent * 2.5);
+    const frustumSize = Math.max(20, maxExtent * 2.2);
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
