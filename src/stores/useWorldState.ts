@@ -115,18 +115,27 @@ export const useWorldState = create<WorldState>((set, get) => ({
     if (!state.configuration) return {};
     const newLevels = [...state.configuration.extension.levels];
     const level = newLevels[levelIndex];
-    if (level) {
-      const clusterIndex = level.clusters.findIndex(c => c.uuid === clusterId);
-      if (clusterIndex !== -1) {
-        level.clusters[clusterIndex] = {
-          ...level.clusters[clusterIndex],
+
+    const updateClusterRecursively = (cluster: Cluster): Cluster => {
+      if (cluster.uuid === clusterId) {
+        return {
+          ...cluster,
           clusterParameters: {
-            ...level.clusters[clusterIndex].clusterParameters,
+            ...cluster.clusterParameters,
             ...params,
           },
         };
       }
+      return {
+        ...cluster,
+        clusters: cluster.clusters.map(updateClusterRecursively),
+      };
+    };
+    
+    if (level) {
+      level.clusters = level.clusters.map(updateClusterRecursively);
     }
+    
     return {
       configuration: {
         ...state.configuration,
@@ -164,8 +173,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
         return { ...level, clusters: [] };
       }
 
-      // Define default cluster parameters
-      const defaultClusterParams = {
+      // Use existing cluster parameters if available, otherwise use defaults
+      const clusterParams = level.clusters[0]?.clusterParameters || {
         minProximityBetweenInkexObjects: 2,
         maxProximityBetweenInkexObjects: 5,
         minProximityBetweenClusters: 8,
@@ -180,7 +189,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
       const numClusters = 3; // Example: generate 3 top-level clusters per level
 
       const newClusters = clusterGenerator.generateClustersForLevel(
-        defaultClusterParams,
+        clusterParams,
         numClusters,
         levelIndex,
         clusterSeparation

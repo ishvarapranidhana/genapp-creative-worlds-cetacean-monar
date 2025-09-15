@@ -5,14 +5,19 @@ import { Cluster, InkexObject, Shape } from './world-types';
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 
 // Function to create a single random object
-const createRandomObject = (): Shape => {
+const createRandomObject = (params: any): Shape => {
+  const size = randomInRange(0.3, 0.8);
   return {
     uuid: uuidv4(),
     type: 'shape',
     shapeType: ['circle', 'square', 'triangle'][Math.floor(Math.random() * 3)] as 'circle' | 'square' | 'triangle',
-    position: [randomInRange(-2, 2), randomInRange(-2, 2), randomInRange(-2, 2)],
-    rotation: [0, 0, 0],
-    scale: [0.5, 0.5, 0.5],
+    position: [
+        randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
+        randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
+        randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects)
+    ],
+    rotation: params.isRotationHomogeneous ? [0, 0, 0] : [randomInRange(0, Math.PI), randomInRange(0, Math.PI), randomInRange(0, Math.PI)],
+    scale: [size, size, size],
     colorRGBA: [Math.random(), Math.random(), Math.random(), 1.0],
   };
 };
@@ -20,17 +25,23 @@ const createRandomObject = (): Shape => {
 // Function to generate a single cluster
 const generateCluster = (params: any, depth: number = 0): Cluster => {
   const numObjects = Math.floor(randomInRange(params.minObjectsPerCluster, params.maxObjectsPerCluster));
-  const objects: InkexObject[] = Array.from({ length: numObjects }, createRandomObject);
+  const objects: InkexObject[] = Array.from({ length: numObjects }, () => createRandomObject(params));
 
   let subClusters: Cluster[] = [];
   if (depth < 2) { // Limit recursion depth
-    const numSubClusters = Math.floor(randomInRange(0, 3));
-    subClusters = Array.from({ length: numSubClusters }, () => generateCluster(params, depth + 1));
+    const numSubClusters = Math.floor(randomInRange(params.minObjectsPerSubCluster, params.maxObjectsPerSubCluster));
+    subClusters = Array.from({ length: numSubClusters }, () => {
+      const subCluster = generateCluster(params, depth + 1);
+      const radius = randomInRange(params.minProximityBetweenClusters, params.maxProximityBetweenClusters);
+      const angle = randomInRange(0, 2 * Math.PI);
+      subCluster.position = [radius * Math.cos(angle), randomInRange(-3, 3), radius * Math.sin(angle)];
+      return subCluster;
+    });
   }
 
   return {
     uuid: uuidv4(),
-    position: [randomInRange(-10, 10), randomInRange(-5, 5), randomInRange(-10, 10)],
+    position: [0, 0, 0], // Position will be set by the level generator
     rotation: [0, 0, 0],
     scale: [1, 1, 1],
     clusterParameters: params,
