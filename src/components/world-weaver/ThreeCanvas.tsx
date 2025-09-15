@@ -99,18 +99,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     
-    // Add skybox for reflections and background
-    const loader = new THREE.CubeTextureLoader();
-    const skyTexture = loader.load([
-      'https://threejs.org/examples/textures/cube/skyboxsun25deg/px.jpg',
-      'https://threejs.org/examples/textures/cube/skyboxsun25deg/nx.jpg',
-      'https://threejs.org/examples/textures/cube/skyboxsun25deg/py.jpg',
-      'https://threejs.org/examples/textures/cube/skyboxsun25deg/ny.jpg',
-      'https://threejs.org/examples/textures/cube/skyboxsun25deg/pz.jpg',
-      'https://threejs.org/examples/textures/cube/skyboxsun25deg/nz.jpg',
-    ]);
-    scene.background = skyTexture;
-
     // Create a custom environment map for reflections
     const canvas = document.createElement('canvas');
     canvas.width = 128;
@@ -139,6 +127,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       grassCubeTexture.needsUpdate = true;
       scene.environment = grassCubeTexture;
     } else {
+      // Fallback to skybox if canvas fails
+      const loader = new THREE.CubeTextureLoader();
+      const skyTexture = loader.load([
+        'https://threejs.org/examples/textures/cube/skyboxsun25deg/px.jpg',
+        'https://threejs.org/examples/textures/cube/skyboxsun25deg/nx.jpg',
+        'https://threejs.org/examples/textures/cube/skyboxsun25deg/py.jpg',
+        'https://threejs.org/examples/textures/cube/skyboxsun25deg/ny.jpg',
+        'https://threejs.org/examples/textures/cube/skyboxsun25deg/pz.jpg',
+        'https://threejs.org/examples/textures/cube/skyboxsun25deg/nz.jpg',
+      ]);
       scene.environment = skyTexture;
     }
 
@@ -250,11 +248,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!scene || !objectGroup || !renderer || !camera) return;
 
     // Update global settings
-    if (scene.background instanceof THREE.Color) {
-        scene.background.set(config.global.backgroundColor);
-    } else if (!(scene.background instanceof THREE.CubeTexture)) {
-        renderer.setClearColor(config.global.backgroundColor, 1);
-    }
+    renderer.setClearColor(config.global.backgroundColor, 1);
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
