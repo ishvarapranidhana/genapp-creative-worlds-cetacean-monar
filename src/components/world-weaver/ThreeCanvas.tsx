@@ -6,7 +6,6 @@ import * as THREE from "three";
 import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
-import { Reflector } from "@/lib/three/Reflector.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
@@ -15,51 +14,6 @@ interface ThreeCanvasProps {
 export interface ThreeCanvasHandle {
   capture: () => void;
 }
-
-// Custom shader to blend reflection with a texture
-const TexturedReflectorShader = {
-  uniforms: {
-    'color': { value: null },
-    'tDiffuse': { value: null }, // Reflection texture
-    'tDiffuse2': { value: null }, // Image texture
-    'textureMatrix': { value: null }
-  },
-  vertexShader: `
-    uniform mat4 textureMatrix;
-    varying vec4 vUv;
-    varying vec2 vUv2;
-
-    void main() {
-      vUv = textureMatrix * vec4( position, 1.0 );
-      vUv2 = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-    }`,
-  fragmentShader: `
-    uniform vec3 color;
-    uniform sampler2D tDiffuse;
-    uniform sampler2D tDiffuse2;
-    varying vec4 vUv;
-    varying vec2 vUv2;
-
-    float blendOverlay( float base, float blend ) {
-      return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
-    }
-
-    vec3 blendOverlay( vec3 base, vec3 blend ) {
-      return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
-    }
-
-    void main() {
-      vec4 base = texture2DProj( tDiffuse, vUv );
-      vec4 blend = texture2D( tDiffuse2, vUv2 );
-      
-      // Blend the reflection with the texture
-      vec3 blended = blendOverlay(base.rgb, blend.rgb);
-
-      gl_FragColor = vec4( blended, 1.0 );
-    }`
-};
-
 
 const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -76,7 +30,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const lastConfigRef = useRef<WorldConfig>();
   const animationFrameIdRef = useRef<number>();
   
-  const floorRef = useRef<Reflector>();
+  const floorRef = useRef<THREE.Mesh>();
 
   useImperativeHandle(ref, () => ({
     capture() {
@@ -164,23 +118,16 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.set(10, 10);
-        if (floorRef.current) {
-            // @ts-ignore
-            floorRef.current.material.uniforms.tDiffuse2.value = texture;
-        }
       }
     );
-
-    const floor = new Reflector(floorGeometry, {
-        shader: TexturedReflectorShader,
-        clipBias: 0.003,
-        textureWidth: window.innerWidth * window.devicePixelRatio,
-        textureHeight: window.innerHeight * window.devicePixelRatio,
-        color: 0x889999,
-    });
-    // @ts-ignore
-    floor.material.uniforms.tDiffuse2.value = floorTexture;
     
+    const floorMaterial = new THREE.MeshStandardMaterial({
+        map: floorTexture,
+        roughness: 0.2,
+        metalness: 0.8,
+    });
+
+    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -12;
     floor.receiveShadow = true;
@@ -215,10 +162,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             cameraRef.current.left = frustumSize * aspect / -2;
             cameraRef.current.right = frustumSize * aspect / 2;
             cameraRef.current.updateProjectionMatrix();
-
-            if (floorRef.current) {
-                floorRef.current.getRenderTarget().setSize(width * window.devicePixelRatio, height * window.devicePixelRatio);
-            }
         }
     };
     window.addEventListener("resize", handleResize);
