@@ -11,6 +11,64 @@ interface ThreeCanvasProps {
   config: WorldConfig;
 }
 
+// Shader for the flame effect
+const flameVertexShader = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const flameFragmentShader = `
+  varying vec2 vUv;
+  uniform float u_time;
+  uniform vec3 u_color;
+
+  // 2D Random function
+  float random(vec2 st) {
+    return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+  }
+
+  // 2D Noise function
+  float noise(vec2 st) {
+    vec2 i = floor(st);
+    vec2 f = fract(st);
+
+    float a = random(i);
+    float b = random(i + vec2(1.0, 0.0));
+    float c = random(i + vec2(0.0, 1.0));
+    float d = random(i + vec2(1.0, 1.0));
+
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.y * u.x;
+  }
+
+  void main() {
+    vec2 uv = vUv;
+    float t = u_time * 0.5;
+    
+    // Deform UV coordinates over time to create movement
+    uv.y += t * 0.3;
+    uv.x += sin(uv.y * 2.0 + t) * 0.1;
+    
+    // Generate noise pattern
+    float n = noise(uv * 5.0);
+    
+    // Shape the noise to look more like flames
+    float flame = pow(n * (1.0 - vUv.y), 2.0);
+    
+    // Add some flickering
+    flame += smoothstep(0.4, 1.0, random(vec2(t))) * 0.2;
+    
+    // Final color
+    vec3 color = u_color * flame;
+    
+    gl_FragColor = vec4(color, flame);
+  }
+`;
+
+
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
     const n = 2; // 2D
@@ -89,7 +147,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const cameraRef = useRef<THREE.OrthographicCamera>();
   const controlsRef = useRef<OrbitControls>();
   const objectGroupRef = useRef<THREE.Group>();
-  const pulsingObjectsRef = useRef<THREE.Mesh[]>([]);
+  const flameMaterialsRef = useRef<THREE.ShaderMaterial[]>([]);
   const clockRef = useRef<THREE.Clock>();
   const objectsByLevelRef = useRef<Map<number, THREE.Group[]>>(new Map());
 
@@ -104,30 +162,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     
-    // Custom "grass band" environment map for reflections
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
-    const context = canvas.getContext('2d');
-    const canvases = [canvas, canvas, canvas, canvas, canvas, canvas].map((c, i) => {
-        const newCanvas = c.cloneNode() as HTMLCanvasElement;
-        const newCtx = newCanvas.getContext('2d')!;
-        newCtx.fillStyle = '#888'; // Top and bottom color
-        if (i >= 0 && i <= 3) { // Left, Right, Front, Back
-            newCtx.fillStyle = '#444'; // Side colors
-        }
-        newCtx.fillRect(0, 0, 128, 128);
-
-        if (i >= 0 && i <= 3) {
-          newCtx.fillStyle = 'green';
-          newCtx.fillRect(0, 50, 128, 28); // horizontal green band
-        }
-        return newCanvas;
-    });
-    const grassEnvMap = new THREE.CubeTexture(canvases);
-    grassEnvMap.needsUpdate = true;
-    scene.environment = grassEnvMap;
-
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
@@ -198,10 +232,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       if (clockRef.current) {
         const elapsedTime = clockRef.current.getElapsedTime();
-        const pulse = (Math.sin(elapsedTime * 2) + 1) / 2; // Oscillates between 0 and 1
-        
-        pulsingObjectsRef.current.forEach(obj => {
-          (obj.material as THREE.MeshStandardMaterial).emissiveIntensity = 1 + pulse * 2; // Pulse from 1 to 3
+        flameMaterialsRef.current.forEach(material => {
+          material.uniforms.u_time.value = elapsedTime;
         });
       }
 
@@ -242,8 +274,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
     const mainRadius = config.global.clusterSeparation;
 
-    // Clear pulsing objects array for repopulation
-    pulsingObjectsRef.current = [];
+    // Clear flame materials array for repopulation
+    flameMaterialsRef.current = [];
 
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== "circle") return;
@@ -284,22 +316,31 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
           const glassMaterial = new THREE.MeshPhysicalMaterial({
             metalness: 0,
-            roughness: 0.1,
+            roughness: 0,
             transmission: 1.0,
-            thickness: 0.8,
-            reflectivity: 0.9,
+            thickness: 1.0,
+            reflectivity: 0.1,
           });
-          const neonCoreMaterial = new THREE.MeshStandardMaterial({
-            emissiveIntensity: 1,
+          
+          const flameMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+              u_time: { value: 0 },
+              u_color: { value: new THREE.Color(level.objectConfig.color) }
+            },
+            vertexShader: flameVertexShader,
+            fragmentShader: flameFragmentShader,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
           });
+
           const outerShell = new THREE.Mesh(geometry, glassMaterial);
-          const innerCore = new THREE.Mesh(geometry, neonCoreMaterial);
+          const innerCore = new THREE.Mesh(geometry, flameMaterial);
           innerCore.scale.set(0.9, 0.9, 0.9);
           
           const ballGroup = new THREE.Group();
           ballGroup.add(outerShell);
           ballGroup.add(innerCore);
-          ballGroup.userData.materials = { glassMaterial, neonCoreMaterial };
+          ballGroup.userData.materials = { glassMaterial, flameMaterial };
           
           const lastObj = existingObjects[existingObjects.length - 1] || new THREE.Group();
           ballGroup.position.copy(lastObj.position); // Start at last known position
@@ -320,16 +361,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       
       // Update materials and animate positions
       existingObjects.forEach((ballGroup, i) => {
-        const { glassMaterial, neonCoreMaterial } = ballGroup.userData.materials;
+        const { glassMaterial, flameMaterial } = ballGroup.userData.materials;
         
         glassMaterial.color.set(level.objectConfig.color);
-        neonCoreMaterial.color.set(level.objectConfig.color);
-        neonCoreMaterial.emissive.set(level.objectConfig.color);
-        
-        const innerCore = ballGroup.children.find(c => c instanceof THREE.Mesh && c.material === neonCoreMaterial) as THREE.Mesh;
-        if (innerCore) {
-            pulsingObjectsRef.current.push(innerCore);
-        }
+        flameMaterial.uniforms.u_color.value.set(level.objectConfig.color);
+
+        flameMaterialsRef.current.push(flameMaterial);
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
         
@@ -369,3 +406,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
