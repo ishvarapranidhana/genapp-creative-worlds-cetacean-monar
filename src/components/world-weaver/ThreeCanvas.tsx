@@ -404,6 +404,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     }
     
     // Update grid
+    grid.visible = config.global.grid.enabled;
     const gridMaterial = grid.material as THREE.ShaderMaterial;
     gridMaterial.uniforms.u_color1.value.set(config.global.grid.color1);
     gridMaterial.uniforms.u_color2.value.set(config.global.grid.color2);

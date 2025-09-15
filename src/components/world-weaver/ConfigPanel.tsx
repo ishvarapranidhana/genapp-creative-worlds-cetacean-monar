@@ -107,34 +107,44 @@ export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps
 
               <div className="space-y-4">
                 <h4 className="text-sm font-medium">Grid Settings</h4>
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="grid-animated">Animate Color</Label>
+                 <div className="flex items-center justify-between">
+                  <Label htmlFor="grid-enabled">Enable Grid</Label>
                    <Switch
-                    id="grid-animated"
-                    checked={config.global.grid.animated}
-                    onCheckedChange={(checked) => handleGridChange('animated', checked)}
+                    id="grid-enabled"
+                    checked={config.global.grid.enabled}
+                    onCheckedChange={(checked) => handleGridChange('enabled', checked)}
                   />
                 </div>
-                 <div className="space-y-2">
-                  <Label htmlFor="grid-color-1">Color 1</Label>
-                  <Input
-                    id="grid-color-1"
-                    type="color"
-                    value={config.global.grid.color1}
-                    onChange={(e) => handleGridChange('color1', e.target.value)}
-                    className="w-full"
-                  />
-                </div>
-                 <div className="space-y-2">
-                  <Label htmlFor="grid-color-2">Color 2</Label>
-                  <Input
-                    id="grid-color-2"
-                    type="color"
-                    value={config.global.grid.color2}
-                    onChange={(e) => handleGridChange('color2', e.target.value)}
-                    className="w-full"
-                    disabled={!config.global.grid.animated}
-                  />
+                <div className={`space-y-4 transition-opacity ${!config.global.grid.enabled ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="grid-animated">Animate Color</Label>
+                    <Switch
+                      id="grid-animated"
+                      checked={config.global.grid.animated}
+                      onCheckedChange={(checked) => handleGridChange('animated', checked)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="grid-color-1">Color 1</Label>
+                    <Input
+                      id="grid-color-1"
+                      type="color"
+                      value={config.global.grid.color1}
+                      onChange={(e) => handleGridChange('color1', e.target.value)}
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="grid-color-2">Color 2</Label>
+                    <Input
+                      id="grid-color-2"
+                      type="color"
+                      value={config.global.grid.color2}
+                      onChange={(e) => handleGridChange('color2', e.target.value)}
+                      className="w-full"
+                      disabled={!config.global.grid.animated}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
