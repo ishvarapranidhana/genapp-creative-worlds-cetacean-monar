@@ -126,18 +126,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const grassCubeTexture = new THREE.CubeTexture(canvases);
       grassCubeTexture.needsUpdate = true;
       scene.environment = grassCubeTexture;
-    } else {
-      // Fallback to skybox if canvas fails
-      const loader = new THREE.CubeTextureLoader();
-      const skyTexture = loader.load([
-        'https://threejs.org/examples/textures/cube/skyboxsun25deg/px.jpg',
-        'https://threejs.org/examples/textures/cube/skyboxsun25deg/nx.jpg',
-        'https://threejs.org/examples/textures/cube/skyboxsun25deg/py.jpg',
-        'https://threejs.org/examples/textures/cube/skyboxsun25deg/ny.jpg',
-        'https://threejs.org/examples/textures/cube/skyboxsun25deg/pz.jpg',
-        'https://threejs.org/examples/textures/cube/skyboxsun25deg/nz.jpg',
-      ]);
-      scene.environment = skyTexture;
     }
 
 
@@ -172,6 +160,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     controlsRef.current = controls;
 
     // === Lights ===
+    const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
+    scene.add(ambientLight);
+
     const directionalLight = new THREE.DirectionalLight(0xffffff, 3.5);
     directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
@@ -249,6 +240,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
+    const ambientLight = scene.children.find(c => c instanceof THREE.AmbientLight) as THREE.AmbientLight;
+    if (ambientLight) ambientLight.intensity = config.global.ambientLightIntensity;
+
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
@@ -280,11 +274,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       if (level.objectConfig.type !== "circle") return;
 
       const material = new THREE.MeshPhysicalMaterial({
-        metalness: 0.0,
-        roughness: 0.0,
-        transmission: 1.0,
-        reflectivity: 1.0,
-        thickness: 0.5,
+        color: level.objectConfig.color,
+        metalness: 1.0,
+        roughness: 0.0
       });
 
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
@@ -330,3 +322,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
