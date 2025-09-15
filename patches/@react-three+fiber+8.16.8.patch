@@ -1,0 +1,44 @@
+diff --git a/node_modules/@react-three/fiber/package.json b/node_modules/@react-three/fiber/package.json
+index 28a1599..3a31e13 100644
+--- a/node_modules/@react-three/fiber/package.json
++++ b/node_modules/@react-three/fiber/package.json
+@@ -67,11 +67,11 @@
+   "peerDependencies": {
+     "@types/react": ">=18.0",
+     "@types/three": ">=0.159.0",
+-    "react": ">=18.0",
+-    "react-dom": ">=18.0",
++    "react": "^18.3.1",
++    "react-dom": "^18.3.1",
+     "three": ">=0.159.0"
+   },
+   "peerDependenciesMeta": {
+     "@types/react": {
+       "optional": true
+     },
+diff --git a/node_modules/@react-three/fiber/dist/index.js b/node_modules/@react-three/fiber/dist/index.js
+index 99a416b..c63013d 100644
+--- a/node_modules/@react-three/fiber/dist/index.js
++++ b/node_modules/@react-three/fiber/dist/index's
+@@ -1023,7 +1023,7 @@ const createStore = (props) => {
+   const {
+     gl,
+     events,
+-    shadows = false,
++    shadows = true,
+     linear = false,
+     flat = false,
+     legacy = false,
+diff --git a/node_modules/@react-three/fiber/dist/react-three-fiber.esm.js b/node_modules/@react-three/fiber/dist/react-three-fiber.esm.js
+index 25b1ff8..6e84d43 100644
+--- a/node_modules/@react-three/fiber/dist/react-three-fiber.esm.js
++++ b/node_modules/@react-three/fiber/dist/react-three-fiber.esm.js
+@@ -1023,7 +1023,7 @@ const createStore = (props) => {
+   const {
+     gl,
+     events,
+-    shadows = false,
++    shadows = true,
+     linear = false,
+     flat = false,
+     legacy = false,
