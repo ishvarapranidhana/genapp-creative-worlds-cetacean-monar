@@ -1,12 +1,11 @@
 
 "use client";
 
-import { useEffect, useRef, forwardRef, useImperativeHandle, useState } from "react";
+import { useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import * as THREE from "three";
 import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
-import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
@@ -65,11 +64,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     currentMount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
     
-    new RGBELoader().load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/industrial_sunset_02_puresky_1k.hdr', (texture) => {
-      texture.mapping = THREE.EquirectangularReflectionMapping;
-      scene.background = texture;
-      scene.environment = texture;
-    });
+    scene.background = new THREE.Color(config.global.backgroundColor);
 
     // === Camera ===
     const frustumSize = config.global.cameraFrustum;
@@ -116,7 +111,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     scene.add(ambientLight);
     
     // === Floor ===
-    const floorTexture = new THREE.TextureLoader().load('https://i.imgur.com/g6tV2D5.jpeg');
+    const floorTexture = new THREE.TextureLoader().load('https://i.imgur.com/g6tV2D5.png');
     floorTexture.wrapS = THREE.RepeatWrapping;
     floorTexture.wrapT = THREE.RepeatWrapping;
     floorTexture.repeat.set(10, 10);
@@ -207,13 +202,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
       const elapsedTime = clockRef.current.getElapsedTime();
       
-      const currentConfig = lastConfigRef.current || config;
+      const bgColor1 = new THREE.Color(config.global.backgroundColor);
+      const bgColor2 = new THREE.Color(config.global.backgroundColor2);
       
-      const bgColor1 = new THREE.Color(currentConfig.global.backgroundColor);
-      const bgColor2 = new THREE.Color(currentConfig.global.backgroundColor2);
-      
-      if (scene.background instanceof RGBELoader) {
-        if (currentConfig.global.backgroundAnimated) {
+      if (scene.background) {
+        if (config.global.backgroundAnimated) {
           const t = (1 + Math.sin(elapsedTime * 0.5)) / 2;
           const bgColor = bgColor1.clone().lerp(bgColor2, t);
            if (scene.background instanceof THREE.Color) {
@@ -259,7 +252,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       cancelAnimationFrame(animationFrameIdRef.current);
     }
     animate(0);
-  }, []);
+  }, [config]); // Re-run effect if config changes to update background color logic
   
   // Effect for updating scene based on config changes
   useEffect(() => {
