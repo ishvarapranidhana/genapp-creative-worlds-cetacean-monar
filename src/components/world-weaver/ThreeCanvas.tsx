@@ -10,6 +10,76 @@ interface ThreeCanvasProps {
   config: WorldConfig;
 }
 
+// Poisson-disc sampling algorithm
+function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
+    const n = 2; // 2D
+    const cellSize = radius / Math.sqrt(n);
+    const gridWidth = Math.ceil(width / cellSize);
+    const gridHeight = Math.ceil(height / cellSize);
+    const grid = new Array(gridWidth * gridHeight).fill(null);
+    const active = [];
+    const samples = [];
+
+    function toGridCoords(p: THREE.Vector2) {
+        return new THREE.Vector2(Math.floor(p.x / cellSize), Math.floor(p.y / cellSize));
+    }
+
+    function addSample(p: THREE.Vector2) {
+        samples.push(p);
+        active.push(p);
+        const gridPos = toGridCoords(p);
+        grid[gridPos.y * gridWidth + gridPos.x] = p;
+    }
+
+    // Initial sample
+    addSample(new THREE.Vector2(Math.random() * width, Math.random() * height));
+
+    while (active.length > 0 && samples.length < maxAttempts) {
+        const randIndex = Math.floor(Math.random() * active.length);
+        const pos = active[randIndex];
+        let found = false;
+
+        for (let i = 0; i < k; i++) {
+            const angle = Math.random() * 2 * Math.PI;
+            const r = Math.random() * radius + radius; // Start check from radius to 2*radius
+            const newPos = new THREE.Vector2(pos.x + r * Math.cos(angle), pos.y + r * Math.sin(angle));
+
+            if (newPos.x >= 0 && newPos.x < width && newPos.y >= 0 && newPos.y < height) {
+                const gridPos = toGridCoords(newPos);
+                let tooClose = false;
+                // Check neighbors
+                for (let y = -1; y <= 1; y++) {
+                    for (let x = -1; x <= 1; x++) {
+                        const neighborGridPos = new THREE.Vector2(gridPos.x + x, gridPos.y + y);
+                        if (
+                            neighborGridPos.x >= 0 && neighborGridPos.x < gridWidth &&
+                            neighborGridPos.y >= 0 && neighborGridPos.y < gridHeight
+                        ) {
+                            const neighbor = grid[neighborGridPos.y * gridWidth + neighborGridPos.x];
+                            if (neighbor && neighbor.distanceTo(newPos) < radius) {
+                                tooClose = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (tooClose) break;
+                }
+                if (!tooClose) {
+                    addSample(newPos);
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        if (!found) {
+            active.splice(randIndex, 1);
+        }
+    }
+    return samples;
+}
+
+
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -93,13 +163,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
-      for (let i = 0; i < level.objectCount; i++) {
-        const mesh = new THREE.Mesh(geometry, material);
-        const angle = Math.random() * 2 * Math.PI;
-        const radius = Math.sqrt(Math.random()) * level.clusterRadius;
+      const size = level.clusterRadius * 2;
+      const points = poissonDiscSampler(size, size, level.objectSeparation, 20, level.objectCount);
 
-        mesh.position.x = clusterX + radius * Math.cos(angle);
-        mesh.position.z = clusterZ + radius * Math.sin(angle);
+      for (const point of points) {
+        const mesh = new THREE.Mesh(geometry, material);
+
+        mesh.position.x = clusterX + point.x - level.clusterRadius;
+        mesh.position.z = clusterZ + point.y - level.clusterRadius;
         mesh.position.y = Math.random() * 0.2;
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
@@ -172,5 +243,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     };
   }, [config]);
 
-  return <div ref={mountRef} className="w-full h-full outline-none" />;
+  return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }

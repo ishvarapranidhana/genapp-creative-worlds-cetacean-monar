@@ -1,4 +1,3 @@
-
 "use client";
 
 import { LevelConfig, LevelObjectConfig, ObjectType } from "@/lib/world-config";
@@ -27,6 +26,10 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
 
   const handleClusterRadiusChange = (value: number) => {
     onLevelChange({ ...level, clusterRadius: value });
+  };
+
+  const handleObjectSeparationChange = (value: number) => {
+    onLevelChange({ ...level, objectSeparation: value });
   };
 
   const handleObjectTypeChange = (type: ObjectType) => {
@@ -86,6 +89,17 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               min={0}
               max={10}
               step={0.1}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Object Separation: {level.objectSeparation.toFixed(2)}</Label>
+            <Slider
+              value={[level.objectSeparation]}
+              onValueChange={([val]) => handleObjectSeparationChange(val)}
+              min={0.1}
+              max={5}
+              step={0.05}
             />
           </div>
 
