@@ -24,15 +24,17 @@ const plasmaFragmentShader = `
   varying vec2 vUv;
   uniform float u_time;
   uniform vec3 u_color;
+  uniform float u_rand;
   
   float PI = 3.14159265359;
 
   float plasma(vec2 pos) {
     float c = 0.0;
-    c += sin(pos.x * 4.0 + u_time);
-    c += sin(pos.y * 4.0 + u_time);
-    c += sin((pos.x + pos.y) * 4.0 + u_time);
-    c += sin(sqrt(pos.x * pos.x + pos.y * pos.y) * 4.0 + u_time);
+    float time = u_time + u_rand;
+    c += sin(pos.x * 4.0 + time);
+    c += sin(pos.y * 4.0 + time);
+    c += sin((pos.x + pos.y) * 4.0 + time);
+    c += sin(sqrt(pos.x * pos.x + pos.y * pos.y) * 4.0 + time);
     return c / 4.0;
   }
 
@@ -199,9 +201,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             const height = currentMount.clientHeight;
             rendererRef.current.setSize(width, height);
             
-            // The aspect ratio update is now handled in the config useEffect
-            // to ensure it's in sync with frustum size changes.
-            // We just need to update the projection matrix here.
+            const aspect = width / height;
+            const currentFrustumHeight = cameraRef.current.top - cameraRef.current.bottom;
+            const currentFrustumWidth = currentFrustumHeight * aspect;
+
+            cameraRef.current.left = -currentFrustumWidth / 2;
+            cameraRef.current.right = currentFrustumWidth / 2;
             cameraRef.current.updateProjectionMatrix();
         }
     };
@@ -328,7 +333,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           const plasmaMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
-              u_color: { value: new THREE.Color(level.objectConfig.type === 'circle' ? level.objectConfig.color : '#FFFFFF') }
+              u_color: { value: new THREE.Color(level.objectConfig.type === 'circle' ? level.objectConfig.color : '#FFFFFF') },
+              u_rand: { value: Math.random() * 100.0 }
             },
             vertexShader: plasmaVertexShader,
             fragmentShader: plasmaFragmentShader,
@@ -412,6 +418,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
-
-
-    
