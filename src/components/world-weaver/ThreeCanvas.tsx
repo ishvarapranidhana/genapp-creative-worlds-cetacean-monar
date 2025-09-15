@@ -15,7 +15,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
-  const lightRef = useRef<THREE.AmbientLight | null>(null);
+  const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
+  const directionalLightRef = useRef<THREE.DirectionalLight | null>(null);
   const objectGroupRef = useRef<THREE.Group | null>(null);
 
   // Initial setup effect, runs once
@@ -49,10 +50,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     rendererRef.current = renderer;
     currentMount.appendChild(renderer.domElement);
 
-    // Light
+    // Lights
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
-    lightRef.current = ambientLight;
+    ambientLightRef.current = ambientLight;
     scene.add(ambientLight);
+    
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+    directionalLight.position.set(5, 5, 5);
+    directionalLightRef.current = directionalLight;
+    scene.add(directionalLight);
     
     // Group for objects
     const objectGroup = new THREE.Group();
@@ -61,8 +67,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // Animation loop
     const animate = () => {
+      if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return;
       requestAnimationFrame(animate);
-      renderer.render(scene, camera);
+      rendererRef.current.render(sceneRef.current, cameraRef.current);
     };
     animate();
 
@@ -94,10 +101,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   // Effect to update scene based on config changes
   useEffect(() => {
-    if (!sceneRef.current || !objectGroupRef.current || !lightRef.current || !rendererRef.current) return;
+    if (!sceneRef.current || !objectGroupRef.current || !ambientLightRef.current || !rendererRef.current) return;
 
     // Update global settings
-    lightRef.current.intensity = config.global.ambientLightIntensity;
+    ambientLightRef.current.intensity = config.global.ambientLightIntensity;
     rendererRef.current.setClearColor(config.global.backgroundColor, 1);
     
     // Clear existing objects
@@ -116,7 +123,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== 'circle') return;
 
-      const material = new THREE.MeshStandardMaterial({ 
+      const material = new THREE.MeshBasicMaterial({ 
           color: level.objectConfig.color,
           side: THREE.DoubleSide
       });
