@@ -370,7 +370,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         maxExtent = 10;
     }
 
-    const frustumSize = Math.max(20, maxExtent * 2.2) * 1.33;
+    const frustumSize = Math.max(20, maxExtent * 2.2) * 2.0;
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
@@ -387,7 +387,13 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
       
       const targetPositions: THREE.Vector3[] = [];
-      for (let i = 0; i < level.objectCount; i++) {
+      const placedPositions: THREE.Vector3[] = [];
+
+      const attempts = 10000;
+      let count = 0;
+      
+      // Ensure all objects are placed
+      while (targetPositions.length < level.objectCount) {
         const angle = Math.random() * 2 * Math.PI;
         const radius = Math.sqrt(Math.random()) * level.clusterRadius;
 
