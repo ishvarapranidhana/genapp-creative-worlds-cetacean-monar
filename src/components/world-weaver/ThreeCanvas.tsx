@@ -43,7 +43,7 @@ const reflectorShader = {
     }
 
     void main() {
-      vec4 reflectColor = texture2DProj(vUvReflect, tDiffuse);
+      vec4 reflectColor = texture2D(tDiffuse, vUvReflect.xy / vUvReflect.w);
       vec4 staticTextureColor = texture2D(tReflectionTexture, vUv);
       
       vec3 blended = blendOverlay(reflectColor.rgb, staticTextureColor.rgb);
