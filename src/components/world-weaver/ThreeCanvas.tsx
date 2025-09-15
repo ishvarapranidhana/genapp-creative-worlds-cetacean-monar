@@ -372,20 +372,19 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                 const gridRadius = size / Math.sqrt(2);
                 effectiveRadius = Math.max(l.clusterRadius, gridRadius);
             } else { // random
-                // Estimate radius needed for random distribution
-                // This is an approximation based on packing density
                 const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
                 const totalArea = l.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
                 const randomRadius = Math.sqrt(totalArea / Math.PI);
                 effectiveRadius = Math.max(l.clusterRadius, randomRadius);
             }
-
-            return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius;
+            
+            const maxObjectScale = l.objectConfig.scale * 1.2; // Use max possible random scale
+            return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius + maxObjectScale;
         }));
     } else {
         maxExtent = 10;
     }
-
+    
     const frustumSize = Math.max(20, maxExtent * 2.2) * 2.0;
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
@@ -580,3 +579,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
+
+    
