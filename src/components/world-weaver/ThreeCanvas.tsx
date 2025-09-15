@@ -369,8 +369,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             if (l.separationMode === 'linear') {
                 const count = Math.ceil(Math.sqrt(l.objectCount));
                 const size = (count - 1) * l.objectSeparation;
-                const gridRadius = size / 2 * Math.sqrt(2); // Diagonal of the square grid
+                const gridRadius = size / Math.sqrt(2);
                 effectiveRadius = Math.max(l.clusterRadius, gridRadius);
+            } else { // random
+                // Estimate radius needed for random distribution
+                // This is an approximation based on packing density
+                const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
+                const totalArea = l.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
+                const randomRadius = Math.sqrt(totalArea / Math.PI);
+                effectiveRadius = Math.max(l.clusterRadius, randomRadius);
             }
 
             return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius;
@@ -395,23 +402,37 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
       
-      const targetPositions: THREE.Vector3[] = [];
       let effectiveRadius = level.clusterRadius;
+       if (level.separationMode === 'linear') {
+          const count = Math.ceil(Math.sqrt(level.objectCount));
+          const size = (count - 1) * level.objectSeparation;
+          const gridRadius = size / Math.sqrt(2); // Diagonal of the square grid
+          effectiveRadius = Math.max(level.clusterRadius, gridRadius);
+      } else { // random
+          const areaPerObject = Math.PI * Math.pow(level.objectSeparation, 2);
+          const totalArea = level.objectCount * areaPerObject / 0.5;
+          const randomRadius = Math.sqrt(totalArea / Math.PI);
+          effectiveRadius = Math.max(level.clusterRadius, randomRadius);
+      }
+
+      const targetPositions: THREE.Vector3[] = [];
 
       if (level.separationMode === 'linear') {
         const count = Math.ceil(Math.sqrt(level.objectCount));
         const step = level.objectSeparation;
         const size = (count - 1) * step;
-        const gridRadius = size / 2 * Math.sqrt(2);
-        effectiveRadius = Math.max(level.clusterRadius, gridRadius);
-
+        
         for (let i = 0; i < count; i++) {
           for (let j = 0; j < count; j++) {
             if (targetPositions.length >= level.objectCount) break;
             const x = clusterX - size / 2 + i * step;
             const z = clusterZ - size / 2 + j * step;
-            const y = (Math.random() - 0.5) * 2 * level.verticalScatter;
-            targetPositions.push(new THREE.Vector3(x, y, z));
+
+            const distFromCenter = Math.sqrt(Math.pow(x - clusterX, 2) + Math.pow(z - clusterZ, 2));
+            if (distFromCenter <= effectiveRadius) {
+              const y = (Math.random() - 0.5) * 2 * level.verticalScatter;
+              targetPositions.push(new THREE.Vector3(x, y, z));
+            }
           }
         }
       }
@@ -559,3 +580,4 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
+
