@@ -30,6 +30,7 @@ const planetFragmentShader = `
   uniform float u_time;
   uniform float u_rand;
   uniform vec3 u_light_direction;
+  uniform vec3 u_color;
 
   // 3D simplex noise
   vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -100,8 +101,8 @@ const planetFragmentShader = `
     
     // Planet surface
     float land = fbm(pos + u_rand);
-    vec3 landColor = vec3(0.1, 0.2, 0.05) * (1.0 + u_rand);
-    vec3 waterColor = vec3(0.1, 0.2, 0.4) * (1.0 + u_rand);
+    vec3 landColor = u_color * 0.5 * (1.0 + u_rand);
+    vec3 waterColor = u_color * (1.0 + u_rand);
     vec3 planetColor = mix(waterColor, landColor, smoothstep(0.45, 0.5, land));
     
     // Clouds
@@ -116,7 +117,7 @@ const planetFragmentShader = `
     // Atmospheric glow (Fresnel effect)
     float fresnel = 1.0 - dot(vNormal, vec3(0.0, 0.0, 1.0));
     fresnel = pow(fresnel, 2.0);
-    vec3 glowColor = vec3(0.5, 0.7, 1.0) * (0.5 + u_rand*0.5);
+    vec3 glowColor = u_color * 0.7;
     finalColor += fresnel * glowColor * 0.4;
     
     gl_FragColor = vec4(finalColor, 1.0);
@@ -413,7 +414,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             uniforms: {
               u_time: { value: 0 },
               u_rand: { value: Math.random() * 10.0 },
-              u_light_direction: { value: light.position.clone().normalize() }
+              u_light_direction: { value: light.position.clone().normalize() },
+              u_color: { value: new THREE.Color(0xffffff) },
             },
             vertexShader: planetVertexShader,
             fragmentShader: planetFragmentShader,
@@ -448,6 +450,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Update materials and animate positions
       existingObjects.forEach((planetMesh, i) => {
         const material = planetMesh.material as THREE.ShaderMaterial;
+
+        if (level.objectConfig.type === 'circle') {
+          material.uniforms.u_color.value.set(level.objectConfig.color);
+        }
 
         if (!shaderMaterialsRef.current.includes(material)) {
             shaderMaterialsRef.current.push(material);
