@@ -19,7 +19,7 @@ import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { saveWorldConfiguration } from "@/app/actions";
-import { WandSparkles, HardDriveDownload } from "lucide-react";
+import { WandSparkles, HardDriveDownload, Camera } from "lucide-react";
 import LevelConfigControl from "./LevelConfigControl";
 import { ScrollArea } from "../ui/scroll-area";
 import { Separator } from "../ui/separator";
@@ -28,9 +28,10 @@ import { Switch } from "../ui/switch";
 interface ConfigPanelProps {
   config: WorldConfig;
   onConfigChange: (config: WorldConfig) => void;
+  onCapture: () => void;
 }
 
-export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps) {
+export default function ConfigPanel({ config, onConfigChange, onCapture }: ConfigPanelProps) {
   const { toast } = useToast();
 
   const handleGlobalChange = <K extends keyof WorldConfig['global']>(key: K, value: WorldConfig['global'][K]) => {
@@ -181,10 +182,16 @@ export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps
       </ScrollArea>
 
       <SidebarFooter>
-        <Button onClick={handleFreeze}>
-          <HardDriveDownload />
-          Freeze World
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button onClick={onCapture} variant="outline">
+            <Camera />
+            Capture
+          </Button>
+          <Button onClick={handleFreeze}>
+            <HardDriveDownload />
+            Freeze World
+          </Button>
+        </div>
       </SidebarFooter>
     </>
   );

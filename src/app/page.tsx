@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { WorldConfig, DEFAULT_WORLD_CONFIG } from "@/lib/world-config";
 import ConfigPanel from "@/components/world-weaver/ConfigPanel";
-import ThreeCanvas from "@/components/world-weaver/ThreeCanvas";
+import ThreeCanvas, { ThreeCanvasHandle } from "@/components/world-weaver/ThreeCanvas";
 import {
   SidebarProvider,
   Sidebar,
@@ -12,7 +12,6 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
 import { PanelRight } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -44,16 +43,25 @@ function generateInitialConfig(): WorldConfig {
 export default function Home() {
   const [config, setConfig] = useState<WorldConfig>(DEFAULT_WORLD_CONFIG);
   const isMobile = useIsMobile();
+  const canvasRef = useRef<ThreeCanvasHandle>(null);
 
   useEffect(() => {
     setConfig(generateInitialConfig());
   }, []);
+  
+  const handleCapture = () => {
+    canvasRef.current?.capture();
+  };
 
   return (
     <SidebarProvider defaultOpen={!isMobile}>
       <div className="relative flex min-h-screen w-full bg-background">
         <Sidebar side="right" collapsible="icon" className="border-l bg-card/95 backdrop-blur-lg">
-          <ConfigPanel config={config} onConfigChange={setConfig} />
+          <ConfigPanel
+            config={config}
+            onConfigChange={setConfig}
+            onCapture={handleCapture}
+          />
           {!isMobile && <SidebarRail />}
         </Sidebar>
 
@@ -63,11 +71,9 @@ export default function Home() {
               <PanelRight />
             </SidebarTrigger>
           </div>
-          <ThreeCanvas config={config} />
+          <ThreeCanvas ref={canvasRef} config={config} />
         </SidebarInset>
       </div>
     </SidebarProvider>
   );
 }
-
-    

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import * as THREE from "three";
 import { WorldConfig } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -9,6 +9,10 @@ import TWEEN from "@tweenjs/tween.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
+}
+
+export interface ThreeCanvasHandle {
+  capture: () => void;
 }
 
 // Shader for the planet effect
@@ -126,7 +130,7 @@ const gridFragmentShader = `
 `;
 
 
-export default function ThreeCanvas({ config }: ThreeCanvasProps) {
+const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer>();
   const sceneRef = useRef<THREE.Scene>();
@@ -139,6 +143,19 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const gridRef = useRef<THREE.LineSegments>();
   const lastConfigRef = useRef<WorldConfig>();
 
+  useImperativeHandle(ref, () => ({
+    capture() {
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+      
+      const dataURL = renderer.domElement.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = 'world-weaver-capture.png';
+      link.href = dataURL;
+      link.click();
+    }
+  }));
+
   // Effect for initial setup, runs only once
   useEffect(() => {
     if (!mountRef.current) return;
@@ -150,7 +167,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -619,4 +636,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
-}
+});
+ThreeCanvas.displayName = 'ThreeCanvas';
+export default ThreeCanvas;
