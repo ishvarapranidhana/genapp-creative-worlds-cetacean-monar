@@ -62,7 +62,7 @@ const createDefaultWorld = (): WorldConfiguration => {
 };
 
 export const useWorldState = create<WorldState>((set, get) => ({
-  configuration: createDefaultWorld(),
+  configuration: null, // Start with null to avoid hydration errors
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -78,26 +78,25 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
   setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
 
-  updateGeneralParameters: (params) => set((state) => {
-    if (!state.configuration) return {};
-    const needsRegen = 'pagePaddingPercent' in params;
-    const newState = {
-      configuration: {
-        ...state.configuration,
-        extension: {
-          ...state.configuration.extension,
-          generalParameters: {
-            ...state.configuration.extension.generalParameters,
-            ...params,
+  updateGeneralParameters: (params) => {
+    set((state) => {
+      if (!state.configuration) return {};
+      const newState = {
+        configuration: {
+          ...state.configuration,
+          extension: {
+            ...state.configuration.extension,
+            generalParameters: {
+              ...state.configuration.extension.generalParameters,
+              ...params,
+            },
           },
         },
-      },
-    };
-    if (needsRegen) {
-        setTimeout(() => get().regenerateWithCircularClusters(), 100);
-    }
-    return newState;
-  }),
+      };
+      return newState;
+    });
+    setTimeout(() => get().regenerateWithCircularClusters(), 100);
+  },
   
   updateLevelParameters: (levelIndex, params) => {
     set((state) => {
@@ -222,6 +221,3 @@ export const useWorldState = create<WorldState>((set, get) => ({
     };
   }),
 }));
-
-// Initial generation
-useWorldState.getState().regenerateWithCircularClusters();

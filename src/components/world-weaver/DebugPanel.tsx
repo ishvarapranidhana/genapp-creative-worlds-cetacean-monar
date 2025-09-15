@@ -121,7 +121,6 @@ export const DebugPanel: React.FC = () => {
                           checked={level.levelParameters.enabled}
                           onCheckedChange={(enabled) => {
                             updateLevelParameters(index, { enabled });
-                            setTimeout(() => regenerateWithCircularClusters(), 100);
                           }}
                         />
                         {level.levelParameters.enabled ? (
