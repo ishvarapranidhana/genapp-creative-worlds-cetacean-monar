@@ -241,15 +241,25 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
       const size = level.clusterRadius * 2;
-      const points = poissonDiscSampler(size, size, level.objectSeparation, 20, level.objectCount * 3);
+      // Generate more points to ensure we can fill the circle
+      const points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 5);
+      
+      let createdCount = 0;
+      for (const point of points) {
+        if (createdCount >= level.objectCount) break;
 
-      for (let i = 0; i < level.objectCount; i++) {
-        if (!points[i]) continue;
-        const point = points[i];
+        const localX = point.x - level.clusterRadius;
+        const localZ = point.y - level.clusterRadius;
+        
+        // Check if the point is within the circular radius
+        if (Math.sqrt(localX * localX + localZ * localZ) > level.clusterRadius) {
+          continue;
+        }
+
         const mesh = new THREE.Mesh(geometry, material);
 
-        mesh.position.x = clusterX + point.x - level.clusterRadius;
-        mesh.position.z = clusterZ + point.y - level.clusterRadius;
+        mesh.position.x = clusterX + localX;
+        mesh.position.z = clusterZ + localZ;
         // Apply vertical scatter
         mesh.position.y = (Math.random() - 0.5) * 2 * level.verticalScatter;
 
@@ -262,6 +272,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         mesh.castShadow = true;
         mesh.receiveShadow = true; 
         objectGroup.add(mesh);
+        createdCount++;
       }
     });
 
