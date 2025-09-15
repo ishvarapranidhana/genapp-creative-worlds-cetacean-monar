@@ -52,6 +52,7 @@ export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ clus
         <ObjectRenderer 
           key={object.uuid} 
           object={object}
+          levelIndex={level}
           onClick={() => console.log('Object clicked:', object.uuid)}
         />
       ))}

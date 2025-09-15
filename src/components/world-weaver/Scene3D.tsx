@@ -111,7 +111,7 @@ const Scene: React.FC = () => {
       {/* Render levels with circular cluster arrangement */}
       {configuration.extension.levels.map((level, levelIndex) => 
         level.levelParameters.enabled && (
-          <group key={level.uuid} position={[0, level.levelParameters.verticalScatter * (levelIndex - (configuration.extension.levels.length-1)/2), 0]}>
+          <group key={level.uuid} position={[0, level.levelParameters.verticalScatter * 2 * (levelIndex - (configuration.extension.levels.length-1)/2), 0]}>
             {level.clusters.map((cluster) => (
               <ClusterVisualization 
                 key={cluster.uuid} 
@@ -207,5 +207,3 @@ export const Scene3D: React.FC = () => {
     </div>
   );
 };
-
-    

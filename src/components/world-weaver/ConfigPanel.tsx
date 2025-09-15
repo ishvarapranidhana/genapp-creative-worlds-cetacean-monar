@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
-import { ShapeType } from '../../lib/world-types';
+import { ShapeType, SurfaceType } from '../../lib/world-types';
 
 export const ConfigPanel: React.FC = () => {
   const {
@@ -311,25 +311,45 @@ export const ConfigPanel: React.FC = () => {
                           </div>
                         </div>
                         <AccordionContent className="p-4 bg-black/20 rounded-b-md space-y-4">
-                          <div>
-                            <Label>Object Shape</Label>
-                             <Select
-                              value={level.levelParameters.shapeType}
-                              onValueChange={(value: ShapeType) =>
-                                updateLevelParameters(index, { shapeType: value })
-                              }
-                            >
-                              <SelectTrigger className="mt-1 bg-white/10 border-white/20 text-white">
-                                <SelectValue placeholder="Select a shape" />
-                              </SelectTrigger>
-                              <SelectContent className="bg-gray-800 text-white border-gray-700">
-                                <SelectItem value="sphere">Sphere</SelectItem>
-                                <SelectItem value="box">Box</SelectItem>
-                                <SelectItem value="cylinder">Cylinder</SelectItem>
-                                <SelectItem value="icosahedron">Icosahedron</SelectItem>
-                                <SelectItem value="torus">Torus</SelectItem>
-                              </SelectContent>
-                            </Select>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <Label>Object Shape</Label>
+                              <Select
+                                value={level.levelParameters.shapeType}
+                                onValueChange={(value: ShapeType) =>
+                                  updateLevelParameters(index, { shapeType: value })
+                                }
+                              >
+                                <SelectTrigger className="mt-1 bg-white/10 border-white/20 text-white">
+                                  <SelectValue placeholder="Select a shape" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-gray-800 text-white border-gray-700">
+                                  <SelectItem value="sphere">Sphere</SelectItem>
+                                  <SelectItem value="box">Box</SelectItem>
+                                  <SelectItem value="cylinder">Cylinder</SelectItem>
+                                  <SelectItem value="icosahedron">Icosahedron</SelectItem>
+                                  <SelectItem value="torus">Torus</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                             <div>
+                              <Label>Surface Type</Label>
+                              <Select
+                                value={level.levelParameters.surfaceType}
+                                onValueChange={(value: SurfaceType) =>
+                                  updateLevelParameters(index, { surfaceType: value })
+                                }
+                              >
+                                <SelectTrigger className="mt-1 bg-white/10 border-white/20 text-white">
+                                  <SelectValue placeholder="Select a surface" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-gray-800 text-white border-gray-700">
+                                  <SelectItem value="liquidPlastic">Liquid Plastic</SelectItem>
+                                  <SelectItem value="mirror">Mirror</SelectItem>
+                                  <SelectItem value="wireframe">Wireframe</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
                           </div>
                            <div>
                             <Label>Vertical Scatter</Label>

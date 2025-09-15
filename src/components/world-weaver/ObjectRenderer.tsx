@@ -2,16 +2,20 @@
 import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { InkexObject, Shape, LLMBasedImage, ShapeType } from '../../lib/world-types';
+import { InkexObject, Shape, LLMBasedImage, ShapeType, SurfaceType } from '../../lib/world-types';
 import { LiquidPlasticMaterial } from './materials/LiquidPlasticMaterial';
+import { useWorldState } from '@/stores/useWorldState';
 
 interface ObjectRendererProps {
   object: InkexObject;
   onClick?: () => void;
+  levelIndex: number;
 }
 
-const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void }> = ({ shape, onClick }) => {
+const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
   const meshRef = useRef<THREE.Mesh>(null);
+  const { configuration } = useWorldState();
+  const level = configuration?.extension.levels[levelIndex];
   
   useFrame((state) => {
     if (meshRef.current) {
@@ -38,6 +42,31 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void }> = ({ shape
   }, [shape.shapeType]);
 
   const color = `rgb(${Math.floor(shape.colorRGBA[0] * 255)}, ${Math.floor(shape.colorRGBA[1] * 255)}, ${Math.floor(shape.colorRGBA[2] * 255)})`;
+  
+  const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
+
+  const material = useMemo(() => {
+    switch (surfaceType) {
+      case 'mirror':
+        return <meshPhysicalMaterial
+          color={color}
+          metalness={1.0}
+          roughness={0.05}
+          clearcoat={1.0}
+          clearcoatRoughness={0.1}
+          reflectivity={0.9}
+        />;
+      case 'wireframe':
+        return <meshBasicMaterial color={color} wireframe />;
+      case 'liquidPlastic':
+      default:
+        return <LiquidPlasticMaterial 
+          color={color} 
+          opacity={shape.colorRGBA[3]}
+          animated={true}
+        />;
+    }
+  }, [surfaceType, color, shape.colorRGBA]);
 
   return (
     <mesh
@@ -48,11 +77,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void }> = ({ shape
       geometry={geometry}
       onClick={onClick}
     >
-      <LiquidPlasticMaterial 
-        color={color} 
-        opacity={shape.colorRGBA[3]}
-        animated={true}
-      />
+      {material}
     </mesh>
   );
 };
@@ -107,15 +132,13 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: () => void
   );
 };
 
-export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick }) => {
+export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick, levelIndex }) => {
   switch (object.type) {
     case 'shape':
-      return <ShapeRenderer shape={object as Shape} onClick={onClick} />;
+      return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
     case 'llmBasedImage':
       return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
     default:
       return null;
   }
 };
-
-    

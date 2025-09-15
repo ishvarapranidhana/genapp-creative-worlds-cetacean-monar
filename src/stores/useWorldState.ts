@@ -43,6 +43,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       apiKey: '',
       verticalScatter: 4.0,
       shapeType: 'sphere',
+      surfaceType: 'liquidPlastic',
     },
     clusters: [],
   }));
@@ -118,7 +119,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
         },
       };
     });
-    setTimeout(() => get().regenerateWithCircularClusters(), 100);
+    // Do not auto-regenerate on every parameter update to avoid excessive re-renders.
+    // Let user click regenerate button.
+    // setTimeout(() => get().regenerateWithCircularClusters(), 100);
   },
 
   updateClusterParameters: (levelIndex, clusterId, params) => {

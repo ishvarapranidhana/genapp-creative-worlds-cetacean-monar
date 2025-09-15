@@ -9,6 +9,7 @@ export interface InkexObject {
 }
 
 export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus';
+export type SurfaceType = 'liquidPlastic' | 'mirror' | 'wireframe';
 
 // Specific object types
 export interface Shape extends InkexObject {
@@ -56,6 +57,7 @@ export interface Level {
         apiKey?: string;
         verticalScatter: number;
         shapeType: ShapeType;
+        surfaceType: SurfaceType;
     };
     clusters: Cluster[];
 }
@@ -76,5 +78,3 @@ export interface WorldConfiguration {
         backgroundLevel: Level | null;
     };
 }
-
-    
