@@ -25,7 +25,8 @@ export interface LevelConfig {
   objectCount: number;
   clusterRadius: number;
   objectSeparation: number;
-  verticalScatter: number; // New property
+  verticalScatter: number;
+  shakeIntensity: number;
   objectConfig: LevelObjectConfig;
 }
 
@@ -51,7 +52,8 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     objectCount: 20 * (i + 1),
     clusterRadius: 3.5,
     objectSeparation: 0.5,
-    verticalScatter: 0.2, // Default value
+    verticalScatter: 0.2,
+    shakeIntensity: 0, // Default to no shaking
     objectConfig: {
       type: 'circle',
       color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],

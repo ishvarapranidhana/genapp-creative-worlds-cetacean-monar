@@ -302,9 +302,27 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         shaderMaterialsRef.current.forEach(material => {
           material.uniforms.u_time.value = elapsedTime;
         });
+
         objectGroupRef.current.children.forEach(obj => {
-          const rotationSpeed = obj.userData.rotationSpeed || 0;
-          obj.rotation.y += rotationSpeed;
+          const mesh = obj as THREE.Mesh;
+          const rotationSpeed = mesh.userData.rotationSpeed || 0;
+          mesh.rotation.y += rotationSpeed;
+
+          // Shaking logic
+          if (mesh.userData.shakeIntensity > 0 && mesh.userData.basePosition) {
+            const rand = mesh.userData.rand || 0;
+            const shakeSpeed = 5;
+            const diameter = mesh.scale.x * 2;
+            const minDisplacement = (diameter * 0.09) * mesh.userData.shakeIntensity;
+            const maxDisplacement = (diameter * 0.10) * mesh.userData.shakeIntensity;
+            const displacement = minDisplacement + (maxDisplacement - minDisplacement) * 0.5 * (1 + Math.sin(elapsedTime * shakeSpeed * (1 + rand * 0.2)));
+
+            const shakeX = Math.cos(elapsedTime * shakeSpeed * (1.0 + rand)) * displacement;
+            const shakeY = Math.sin(elapsedTime * shakeSpeed * (1.1 + rand)) * displacement;
+            const shakeZ = Math.cos(elapsedTime * shakeSpeed * (1.2 + rand)) * displacement;
+
+            mesh.position.copy(mesh.userData.basePosition).add(new THREE.Vector3(shakeX, shakeY, shakeZ));
+          }
         });
       }
 
@@ -410,10 +428,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
         for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
+          const rand = Math.random() * 10.0;
           const planetMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
-              u_rand: { value: Math.random() * 10.0 },
+              u_rand: { value: rand },
               u_light_direction: { value: light.position.clone().normalize() },
               u_color: { value: new THREE.Color(0xffffff) },
             },
@@ -426,8 +445,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           planetMesh.receiveShadow = true;
           
           const lastObj = existingObjects[existingObjects.length - 1];
-          planetMesh.position.copy(lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ));
+          const startPos = lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ);
+          planetMesh.position.copy(startPos);
+          planetMesh.userData.basePosition = startPos.clone();
           planetMesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
+          planetMesh.userData.rand = rand;
 
 
           objectGroup.add(planetMesh);
@@ -455,6 +477,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           material.uniforms.u_color.value.set(level.objectConfig.color);
         }
 
+        planetMesh.userData.shakeIntensity = level.shakeIntensity;
+
         if (!shaderMaterialsRef.current.includes(material)) {
             shaderMaterialsRef.current.push(material);
         }
@@ -462,10 +486,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
         
         if (targetPositions[i]) {
-            new TWEEN.Tween(planetMesh.position)
-            .to(targetPositions[i], 1000)
-            .easing(TWEEN.Easing.Quadratic.Out)
-            .start();
+            const newBasePosition = targetPositions[i];
+            planetMesh.userData.basePosition.copy(newBasePosition);
+
+            // If not shaking, tween to the new position. If shaking, the animate loop will handle it.
+            if (level.shakeIntensity === 0) {
+              new TWEEN.Tween(planetMesh.position)
+                .to(newBasePosition, 1000)
+                .easing(TWEEN.Easing.Quadratic.Out)
+                .start();
+            }
         }
           
         new TWEEN.Tween(planetMesh.scale)

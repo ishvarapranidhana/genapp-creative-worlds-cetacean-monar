@@ -37,6 +37,10 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
     onLevelChange({ ...level, verticalScatter: value });
   };
 
+  const handleShakeIntensityChange = (value: number) => {
+    onLevelChange({ ...level, shakeIntensity: value });
+  };
+
   const handleObjectTypeChange = (type: ObjectType) => {
     let newObjectConfig: LevelObjectConfig;
     if (type === 'circle') {
@@ -120,6 +124,17 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
           </div>
 
           <div className="space-y-2">
+            <Label>Shake Intensity: {level.shakeIntensity.toFixed(2)}</Label>
+            <Slider
+              value={[level.shakeIntensity]}
+              onValueChange={([val]) => handleShakeIntensityChange(val)}
+              min={0}
+              max={1}
+              step={0.01}
+            />
+          </div>
+
+          <div className="space-y-2">
             <Label>Object Type</Label>
             <Select value={level.objectConfig.type} onValueChange={handleObjectTypeChange}>
               <SelectTrigger>
@@ -194,5 +209,3 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
     </React.Fragment>
   );
 }
-
-    
