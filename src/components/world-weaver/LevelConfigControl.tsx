@@ -150,7 +150,7 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               value={[level.verticalScatter]}
               onValueChange={([val]) => handleVerticalScatterChange(val)}
               min={0}
-              max={10}
+              max={50}
               step={0.1}
             />
           </div>
