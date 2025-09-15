@@ -75,6 +75,16 @@ export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps
                 />
               </div>
               <div className="space-y-2">
+                <Label>Cluster Separation</Label>
+                 <Slider
+                  value={[config.global.clusterSeparation]}
+                  onValueChange={([val]) => handleGlobalChange('clusterSeparation', val)}
+                  min={0}
+                  max={20}
+                  step={0.5}
+                />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="bg-color">Background Color</Label>
                 <Input
                   id="bg-color"

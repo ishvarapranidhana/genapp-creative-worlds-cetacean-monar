@@ -79,7 +79,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
-    const mainRadius = 6;
+    const mainRadius = config.global.clusterSeparation;
 
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== "circle") return;
