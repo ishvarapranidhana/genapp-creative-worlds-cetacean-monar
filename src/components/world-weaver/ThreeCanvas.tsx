@@ -89,7 +89,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const cameraRef = useRef<THREE.OrthographicCamera>();
   const controlsRef = useRef<OrbitControls>();
   const objectGroupRef = useRef<THREE.Group>();
-  const ambientLightRef = useRef<THREE.AmbientLight>();
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -144,10 +143,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     controlsRef.current = controls;
 
     // === Lights ===
-    const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
-    scene.add(ambientLight);
-    ambientLightRef.current = ambientLight;
-
     const directionalLight = new THREE.DirectionalLight(0xffffff, 3.5);
     directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
@@ -221,12 +216,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
-    const ambientLight = ambientLightRef.current;
-    if (!scene || !objectGroup || !renderer || !camera || !ambientLight) return;
+    if (!scene || !objectGroup || !renderer || !camera) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
-    ambientLight.intensity = config.global.ambientLightIntensity;
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
@@ -257,10 +250,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== "circle") return;
 
-      const material = new THREE.MeshStandardMaterial({
-        color: '#FFFFFF',
-        metalness: 1.0,
+      const material = new THREE.MeshPhysicalMaterial({
+        metalness: 0.0,
         roughness: 0.0,
+        transmission: 1.0,
+        reflectivity: 1.0,
+        thickness: 0.5,
       });
 
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
@@ -306,6 +301,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
-
 
     
