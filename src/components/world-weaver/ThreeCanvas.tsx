@@ -6,7 +6,6 @@ import * as THREE from "three";
 import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
-import { Reflector } from "@/lib/three/Reflector.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
@@ -15,6 +14,44 @@ interface ThreeCanvasProps {
 export interface ThreeCanvasHandle {
   capture: () => void;
 }
+
+const reflectorShader = {
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec4 vUvReflect;
+    uniform mat4 textureMatrix;
+    void main() {
+      vUv = uv;
+      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vUvReflect = textureMatrix * worldPosition;
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    varying vec4 vUvReflect;
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tReflectionTexture;
+    uniform float opacity;
+    
+    float blendOverlay(float base, float blend) {
+      return base < 0.5 ? (2.0 * base * blend) : (1.0 - 2.0 * (1.0 - base) * (1.0 - blend));
+    }
+
+    vec3 blendOverlay(vec3 base, vec3 blend) {
+      return vec3(blendOverlay(base.r, blend.r), blendOverlay(base.g, blend.g), blendOverlay(base.b, blend.b));
+    }
+
+    void main() {
+      vec4 reflectColor = texture2DProj(tDiffuse, vUvReflect);
+      vec4 staticTextureColor = texture2D(tReflectionTexture, vUv);
+      
+      vec3 blended = blendOverlay(reflectColor.rgb, staticTextureColor.rgb);
+      
+      gl_FragColor = vec4(blended, opacity);
+    }
+  `
+};
 
 const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -29,6 +66,12 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const axesRef = useRef<THREE.AxesHelper>();
   const cameraHelperRef = useRef<THREE.CameraHelper>();
   const lastConfigRef = useRef<WorldConfig>();
+
+  // Reflector-specific refs
+  const reflectorRef = useRef<THREE.Mesh>();
+  const reflectorRenderTargetRef = useRef<THREE.WebGLRenderTarget>();
+  const reflectorCameraRef = useRef<THREE.PerspectiveCamera>(new THREE.PerspectiveCamera());
+
 
   useImperativeHandle(ref, () => ({
     capture() {
@@ -113,19 +156,26 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     reflectionTexture.wrapS = reflectionTexture.wrapT = THREE.RepeatWrapping;
     reflectionTexture.repeat.set(2, 2);
 
-    const groundMirror = new Reflector(floorGeometry, {
-        clipBias: 0.003,
-        textureWidth: window.innerWidth * window.devicePixelRatio,
-        textureHeight: window.innerHeight * window.devicePixelRatio,
-        color: 0x889999,
-        multisample: 4,
+    const renderTarget = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight);
+    reflectorRenderTargetRef.current = renderTarget;
+    
+    const reflectorMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: renderTarget.texture },
+        tReflectionTexture: { value: reflectionTexture },
+        opacity: { value: 0.3 }, // 70% transparent
+        textureMatrix: { value: new THREE.Matrix4() }
+      },
+      vertexShader: reflectorShader.vertexShader,
+      fragmentShader: reflectorShader.fragmentShader,
+      transparent: true
     });
-    groundMirror.material.transparent = true;
-    groundMirror.material.uniforms.opacity.value = 0.3;
-    groundMirror.material.uniforms.tReflectionTexture.value = reflectionTexture;
-    groundMirror.position.y = -0.01;
-    groundMirror.rotateX(-Math.PI / 2);
-    scene.add(groundMirror);
+
+    const reflector = new THREE.Mesh(floorGeometry, reflectorMaterial);
+    reflector.position.y = -0.01;
+    reflector.rotation.x = -Math.PI / 2;
+    scene.add(reflector);
+    reflectorRef.current = reflector;
     
     // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
@@ -150,6 +200,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             const width = currentMount.clientWidth;
             const height = currentMount.clientHeight;
             rendererRef.current.setSize(width, height);
+            reflectorRenderTargetRef.current?.setSize(width, height);
             
             const aspect = width / height;
             const frustumSize = cameraRef.current.top * 2;
@@ -161,6 +212,16 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     };
     window.addEventListener("resize", handleResize);
 
+    const reflectorPlane = new THREE.Plane();
+    const normal = new THREE.Vector3();
+    const reflectorWorldPosition = new THREE.Vector3();
+    const cameraWorldPosition = new THREE.Vector3();
+    const rotationMatrix = new THREE.Matrix4();
+    const lookAtPosition = new THREE.Vector3(0, 0, -1);
+    const view = new THREE.Vector3();
+    const target = new THREE.Vector3();
+    const virtualCamera = reflectorCameraRef.current;
+
     // === Animation Loop ===
     let animationFrameId: number;
     const animate = () => {
@@ -168,12 +229,47 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       const renderer = rendererRef.current;
       const scene = sceneRef.current;
       const camera = cameraRef.current;
-      if (!renderer || !scene || !camera) return;
+      const reflector = reflectorRef.current;
+
+      if (!renderer || !scene || !camera || !reflector) return;
 
       TWEEN.update();
       controls.update();
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
+
+      // Reflector Logic
+      if (reflector.visible) {
+        reflectorWorldPosition.setFromMatrixPosition(reflector.matrixWorld);
+        cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
+        rotationMatrix.extractRotation(reflector.matrixWorld);
+        normal.set(0, 0, 1).applyMatrix4(rotationMatrix);
+        view.subVectors(reflectorWorldPosition, cameraWorldPosition);
+        if (view.dot(normal) < 0) { // Only render if visible
+            view.reflect(normal).negate();
+            view.add(reflectorWorldPosition);
+            rotationMatrix.extractRotation(camera.matrixWorld);
+            lookAtPosition.set(0, 0, -1).applyMatrix4(rotationMatrix).add(cameraWorldPosition);
+            target.subVectors(reflectorWorldPosition, lookAtPosition).reflect(normal).negate().add(reflectorWorldPosition);
+            virtualCamera.position.copy(view);
+            virtualCamera.up.set(0, 1, 0).applyMatrix4(rotationMatrix).reflect(normal);
+            virtualCamera.lookAt(target);
+            virtualCamera.far = camera.far;
+            virtualCamera.updateMatrixWorld();
+            virtualCamera.projectionMatrix.copy(camera.projectionMatrix);
+
+            const textureMatrix = (reflector.material as THREE.ShaderMaterial).uniforms.textureMatrix.value;
+            textureMatrix.set(0.5, 0.0, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0, 1.0);
+            textureMatrix.multiply(virtualCamera.projectionMatrix);
+            textureMatrix.multiply(virtualCamera.matrixWorldInverse);
+
+            reflector.visible = false;
+            renderer.setRenderTarget(reflectorRenderTargetRef.current);
+            renderer.render(scene, virtualCamera);
+            renderer.setRenderTarget(null);
+            reflector.visible = true;
+        }
+      }
       
       if (config.global.backgroundAnimated) {
         const color1 = new THREE.Color(config.global.backgroundColor);
@@ -218,6 +314,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       TWEEN.removeAll();
       controls.dispose();
       renderer.dispose();
+      reflectorRenderTargetRef.current?.dispose();
       if (currentMount && renderer.domElement) {
         if (currentMount.contains(renderer.domElement)) {
           currentMount.removeChild(renderer.domElement);
@@ -373,7 +470,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
               .easing(TWEEN.Easing.Back.In)
               .onComplete(() => {
                   objectGroup.remove(obj);
-                  obj.material.dispose();
+                  if (obj.material) {
+                    (obj.material as THREE.Material).dispose();
+                  }
                   obj.geometry.dispose();
               })
               .start();
@@ -407,7 +506,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
             if (!(mesh.material instanceof THREE.MeshStandardMaterial)) {
               if (mesh.material) {
-                  mesh.material.dispose();
+                  (mesh.material as THREE.Material).dispose();
               }
               mesh.material = new THREE.MeshStandardMaterial();
             }
@@ -455,7 +554,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
                     .easing(TWEEN.Easing.Back.In)
                     .onComplete(() => {
                         objectGroup.remove(obj);
-                        obj.material.dispose();
+                        if (obj.material) {
+                          (obj.material as THREE.Material).dispose();
+                        }
                         obj.geometry.dispose();
                     })
                     .start();
@@ -516,3 +617,5 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
+    
