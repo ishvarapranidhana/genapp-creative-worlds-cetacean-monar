@@ -82,11 +82,13 @@ export const ConfigPanel: React.FC = () => {
             minObjectsPerSubCluster: 1,
             maxObjectsPerSubCluster: 3,
           };
+        
+        const levelParams = level.levelParameters;
 
         const newClusters = clusterGenerator.generateClustersForLevel(
           clusterParams,
+          levelParams,
           3, // Number of clusters
-          levelIndex,
           clusterSeparation
         );
 
@@ -304,10 +306,6 @@ export const ConfigPanel: React.FC = () => {
                               checked={level.levelParameters.enabled}
                               onCheckedChange={(enabled) => {
                                 updateLevelParameters(index, { enabled });
-                                setTimeout(
-                                  () => regenerateWithCircularClusters(),
-                                  100
-                                );
                               }}
                             />
                           </div>
@@ -494,5 +492,3 @@ export const ConfigPanel: React.FC = () => {
     </div>
   );
 };
-
-    

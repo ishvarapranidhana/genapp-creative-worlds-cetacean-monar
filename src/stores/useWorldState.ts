@@ -80,7 +80,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   updateGeneralParameters: (params) => set((state) => {
     if (!state.configuration) return {};
-    return {
+    const needsRegen = 'pagePaddingPercent' in params;
+    const newState = {
       configuration: {
         ...state.configuration,
         extension: {
@@ -92,60 +93,67 @@ export const useWorldState = create<WorldState>((set, get) => ({
         },
       },
     };
+    if (needsRegen) {
+        setTimeout(() => get().regenerateWithCircularClusters(), 100);
+    }
+    return newState;
   }),
   
-  updateLevelParameters: (levelIndex, params) => set((state) => {
-    if (!state.configuration) return {};
-    const newLevels = [...state.configuration.extension.levels];
-    if (newLevels[levelIndex]) {
-      newLevels[levelIndex] = {
-        ...newLevels[levelIndex],
-        levelParameters: {
-          ...newLevels[levelIndex].levelParameters,
-          ...params,
-        },
-      };
-    }
-    return {
-      configuration: {
-        ...state.configuration,
-        extension: { ...state.configuration.extension, levels: newLevels },
-      },
-    };
-  }),
-
-  updateClusterParameters: (levelIndex, clusterId, params) => set((state) => {
-    if (!state.configuration) return {};
-    const newLevels = [...state.configuration.extension.levels];
-    const level = newLevels[levelIndex];
-
-    const updateClusterRecursively = (cluster: Cluster): Cluster => {
-      if (cluster.uuid === clusterId) {
-        return {
-          ...cluster,
-          clusterParameters: {
-            ...cluster.clusterParameters,
+  updateLevelParameters: (levelIndex, params) => {
+    set((state) => {
+      if (!state.configuration) return {};
+      const newLevels = [...state.configuration.extension.levels];
+      if (newLevels[levelIndex]) {
+        newLevels[levelIndex] = {
+          ...newLevels[levelIndex],
+          levelParameters: {
+            ...newLevels[levelIndex].levelParameters,
             ...params,
           },
         };
       }
       return {
-        ...cluster,
-        clusters: cluster.clusters.map(updateClusterRecursively),
+        configuration: {
+          ...state.configuration,
+          extension: { ...state.configuration.extension, levels: newLevels },
+        },
       };
-    };
-    
-    if (level) {
-      level.clusters = level.clusters.map(updateClusterRecursively);
-    }
-    
-    return {
-      configuration: {
-        ...state.configuration,
-        extension: { ...state.configuration.extension, levels: newLevels },
-      },
-    };
-  }),
+    });
+    setTimeout(() => get().regenerateWithCircularClusters(), 100);
+  },
+
+  updateClusterParameters: (levelIndex, clusterId, params) => {
+    set((state) => {
+      if (!state.configuration) return {};
+      const newLevels = [...state.configuration.extension.levels];
+      const level = newLevels[levelIndex];
+
+      const updateClusterRecursively = (cluster: Cluster): Cluster => {
+        let updatedCluster = { ...cluster };
+        if (cluster.uuid === clusterId) {
+          updatedCluster.clusterParameters = {
+            ...cluster.clusterParameters,
+            ...params,
+          };
+        }
+        updatedCluster.clusters = cluster.clusters.map(updateClusterRecursively);
+        return updatedCluster;
+      };
+      
+      if (level) {
+        level.clusters = level.clusters.map(updateClusterRecursively);
+      }
+      
+      return {
+        configuration: {
+          ...state.configuration,
+          extension: { ...state.configuration.extension, levels: newLevels },
+        },
+      };
+    });
+    setTimeout(() => get().regenerateWithCircularClusters(), 100);
+  },
+
 
   freezeWorld: () => set((state) => {
     if (!state.configuration) return {};
@@ -217,5 +225,3 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
 // Initial generation
 useWorldState.getState().regenerateWithCircularClusters();
-
-    

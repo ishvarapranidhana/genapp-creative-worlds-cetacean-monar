@@ -75,5 +75,3 @@ const generateClustersForLevel = (
 export const clusterGenerator = {
   generateClustersForLevel,
 };
-
-    
