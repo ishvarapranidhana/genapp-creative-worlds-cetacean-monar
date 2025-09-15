@@ -364,7 +364,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             const angle = i * angleStep;
             const clusterX = mainRadius * Math.cos(angle);
             const clusterZ = mainRadius * Math.sin(angle);
-            return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + l.clusterRadius;
+            
+            let effectiveRadius = l.clusterRadius;
+            if (l.separationMode === 'linear') {
+                const count = Math.ceil(Math.sqrt(l.objectCount));
+                const size = (count - 1) * l.objectSeparation;
+                const gridRadius = size / 2 * Math.sqrt(2); // Diagonal of the square grid
+                effectiveRadius = Math.max(l.clusterRadius, gridRadius);
+            }
+
+            return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius;
         }));
     } else {
         maxExtent = 10;
@@ -387,15 +396,29 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
       
       const targetPositions: THREE.Vector3[] = [];
-      const placedPositions: THREE.Vector3[] = [];
+      let effectiveRadius = level.clusterRadius;
 
-      const attempts = 10000;
-      let count = 0;
+      if (level.separationMode === 'linear') {
+        const count = Math.ceil(Math.sqrt(level.objectCount));
+        const step = level.objectSeparation;
+        const size = (count - 1) * step;
+        const gridRadius = size / 2 * Math.sqrt(2);
+        effectiveRadius = Math.max(level.clusterRadius, gridRadius);
+
+        for (let i = 0; i < count; i++) {
+          for (let j = 0; j < count; j++) {
+            if (targetPositions.length >= level.objectCount) break;
+            const x = clusterX - size / 2 + i * step;
+            const z = clusterZ - size / 2 + j * step;
+            const y = (Math.random() - 0.5) * 2 * level.verticalScatter;
+            targetPositions.push(new THREE.Vector3(x, y, z));
+          }
+        }
+      }
       
-      // Ensure all objects are placed
       while (targetPositions.length < level.objectCount) {
         const angle = Math.random() * 2 * Math.PI;
-        const radius = Math.sqrt(Math.random()) * level.clusterRadius;
+        const radius = Math.sqrt(Math.random()) * effectiveRadius;
 
         const targetPos = new THREE.Vector3(
             clusterX + radius * Math.cos(angle),
@@ -536,5 +559,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
-
-    
