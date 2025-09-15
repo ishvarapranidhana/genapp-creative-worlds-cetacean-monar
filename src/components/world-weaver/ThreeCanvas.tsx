@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef } from "react";
@@ -32,12 +33,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // Camera
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
-      (frustumSize * aspect) / -2,
-      (frustumSize * aspect) / 2,
-      frustumSize / 2,
-      frustumSize / -2,
-      0.1,
-      100
+        (frustumSize * aspect) / -2,
+        (frustumSize * aspect) / 2,
+        frustumSize / 2,
+        frustumSize / -2,
+        0.1,
+        100
     );
     camera.position.z = 10;
     cameraRef.current = camera;
@@ -65,18 +66,18 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     animate();
 
     const handleResize = () => {
-      if (rendererRef.current && cameraRef.current && mountRef.current) {
-        const width = mountRef.current.clientWidth;
-        const height = mountRef.current.clientHeight;
-        rendererRef.current.setSize(width, height);
-
-        const newAspect = width / height;
-        cameraRef.current.left = (frustumSize * newAspect) / -2;
-        cameraRef.current.right = (frustumSize * newAspect) / 2;
-        cameraRef.current.top = frustumSize / 2;
-        cameraRef.current.bottom = frustumSize / -2;
-        cameraRef.current.updateProjectionMatrix();
-      }
+        if (rendererRef.current && cameraRef.current && mountRef.current) {
+            const width = mountRef.current.clientWidth;
+            const height = mountRef.current.clientHeight;
+            rendererRef.current.setSize(width, height);
+    
+            const newAspect = width / height;
+            cameraRef.current.left = (frustumSize * newAspect) / -2;
+            cameraRef.current.right = (frustumSize * newAspect) / 2;
+            cameraRef.current.top = frustumSize / 2;
+            cameraRef.current.bottom = frustumSize / -2;
+            cameraRef.current.updateProjectionMatrix();
+        }
     };
     window.addEventListener("resize", handleResize);
 
@@ -122,7 +123,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const child = objectGroup.children[0];
       objectGroup.remove(child);
       if (child instanceof THREE.Mesh) {
-        // Only dispose material, geometry is shared
         child.material.dispose();
       }
     }
@@ -166,5 +166,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     });
   }, [config]);
 
-  return <div ref={mountRef} className="w-full h-full outline-none" tabIndex={0} />;
+  return <div ref={mountRef} className="w-full h-full outline-none" role="tabpanel" tabIndex={0} />;
 }
