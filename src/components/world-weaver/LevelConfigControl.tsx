@@ -1,7 +1,7 @@
 
 "use client";
 
-import { LevelConfig, LevelObjectConfig, ObjectType } from "@/lib/world-config";
+import { LevelConfig, LevelObjectConfig, ObjectType, SeparationMode } from "@/lib/world-config";
 import { AccordionContent, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import React from "react";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 
 interface LevelConfigControlProps {
   level: LevelConfig;
@@ -39,6 +40,10 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
 
   const handleShakeIntensityChange = (value: number) => {
     onLevelChange({ ...level, shakeIntensity: value });
+  };
+  
+  const handleSeparationModeChange = (mode: SeparationMode) => {
+    onLevelChange({ ...level, separationMode: mode });
   };
 
   const handleObjectTypeChange = (type: ObjectType) => {
@@ -119,6 +124,24 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               max={5}
               step={0.05}
             />
+          </div>
+          
+          <div className="space-y-2">
+            <Label>Separation Mode</Label>
+            <RadioGroup
+              value={level.separationMode}
+              onValueChange={(value: SeparationMode) => handleSeparationModeChange(value)}
+              className="flex gap-4"
+            >
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="random" id={`random-${level.id}`} />
+                <Label htmlFor={`random-${level.id}`} className="font-normal">Random</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="linear" id={`linear-${level.id}`} />
+                <Label htmlFor={`linear-${level.id}`} className="font-normal">Linear</Label>
+              </div>
+            </RadioGroup>
           </div>
 
           <div className="space-y-2">

@@ -1,5 +1,6 @@
 
 export type ObjectType = 'glass' | 'planet' | 'llm-image';
+export type SeparationMode = 'random' | 'linear';
 
 export interface GlassConfig {
   type: 'glass';
@@ -33,6 +34,7 @@ export interface LevelConfig {
   objectSeparation: number;
   verticalScatter: number;
   shakeIntensity: number;
+  separationMode: SeparationMode;
   objectConfig: LevelObjectConfig;
 }
 
@@ -72,6 +74,7 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     objectSeparation: 0.5,
     verticalScatter: 0.2,
     shakeIntensity: 0,
+    separationMode: 'random',
     objectConfig: {
       type: 'glass',
       color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],

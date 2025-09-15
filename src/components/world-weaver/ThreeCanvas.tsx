@@ -443,16 +443,47 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
+      
+      let points: THREE.Vector2[];
 
-      const size = level.clusterRadius * 2;
-      const points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 2);
+      if (level.separationMode === 'linear') {
+          points = [];
+          const count = level.objectCount;
+          const radius = level.clusterRadius;
+          const numPerSide = Math.ceil(Math.sqrt(count));
+          const step = (radius * 2) / (numPerSide - 1);
+          
+          for (let i = 0; i < numPerSide; i++) {
+              for (let j = 0; j < numPerSide; j++) {
+                  if (points.length >= count) break;
+                  const x = i * step - radius;
+                  const y = j * step - radius;
+                  if (x * x + y * y <= radius * radius) {
+                      points.push(new THREE.Vector2(x, y));
+                  }
+              }
+              if (points.length >= count) break;
+          }
+      } else { // 'random'
+          const size = level.clusterRadius * 2;
+          points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 2);
+      }
+
 
       const targetPositions: THREE.Vector3[] = [];
       let addedCount = 0;
       for (const point of points) {
           if (addedCount >= level.objectCount) break;
-          const localX = point.x - level.clusterRadius;
-          const localZ = point.y - level.clusterRadius;
+          
+          let localX, localZ;
+          if (level.separationMode === 'linear') {
+              localX = point.x;
+              localZ = point.y;
+          } else {
+              localX = point.x - level.clusterRadius;
+              localZ = point.y - level.clusterRadius;
+          }
+          
           if (Math.sqrt(localX * localX + localZ * localZ) <= level.clusterRadius) {
               const targetPos = new THREE.Vector3(
                   clusterX + localX,
