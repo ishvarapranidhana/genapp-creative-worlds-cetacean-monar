@@ -244,8 +244,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       const material = new THREE.MeshStandardMaterial({
         color: level.objectConfig.color,
-        roughness: 0.2,
-        metalness: 0.5
+        metalness: 0.9,
+        roughness: 0.1,
       });
 
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
