@@ -132,14 +132,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     
     renderer.setClearColor(config.global.backgroundColor, 1);
 
-    // Add surface plane
-    const planeGeometry = new THREE.PlaneGeometry(50, 50);
-    const planeMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0.2 });
-    const plane = new THREE.Mesh(planeGeometry, planeMaterial);
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.y = -0.5;
-    plane.receiveShadow = true;
-    scene.add(plane);
+    // Add grid helper
+    const gridHelper = new THREE.GridHelper(50, 50);
+    gridHelper.position.y = -0.51; // Position it slightly below the objects
+    scene.add(gridHelper);
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
