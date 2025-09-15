@@ -126,15 +126,16 @@ const gridFragmentShader = `
 `;
 
 // Poisson-disc sampling algorithm
-function poissonDiscSampler(width: number, height: number, radius: number, count: number, k: number) {
-    if (radius <= 0) radius = 0.01;
+function poissonDiscSampler(width: number, height: number, radius: number, separation: number, count: number, k: number) {
+    if (separation <= 0) separation = 0.01;
     const n = 2; // 2D
-    const cellSize = radius / Math.sqrt(n);
+    const cellSize = separation / Math.sqrt(n);
     const gridWidth = Math.ceil(width / cellSize);
     const gridHeight = Math.ceil(height / cellSize);
     const grid = new Array(gridWidth * gridHeight).fill(null);
     const active = [];
     const samples = [];
+    const center = new THREE.Vector2(width / 2, height / 2);
 
     function toGridCoords(p: THREE.Vector2) {
         return new THREE.Vector2(Math.floor(p.x / cellSize), Math.floor(p.y / cellSize));
@@ -149,7 +150,7 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
 
     // Initial sample
     if (width > 0 && height > 0) {
-      addSample(new THREE.Vector2(Math.random() * width, Math.random() * height));
+      addSample(new THREE.Vector2(width / 2, height / 2));
     }
 
     let safetyNet = 10000;
@@ -161,8 +162,10 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
 
         for (let i = 0; i < k; i++) {
             const angle = Math.random() * 2 * Math.PI;
-            const r = Math.random() * radius + radius; // Start check from radius to 2*radius
+            const r = Math.random() * separation + separation;
             const newPos = new THREE.Vector2(pos.x + r * Math.cos(angle), pos.y + r * Math.sin(angle));
+
+            if (newPos.distanceTo(center) > radius) continue;
 
             if (newPos.x >= 0 && newPos.x < width && newPos.y >= 0 && newPos.y < height) {
                 const gridPos = toGridCoords(newPos);
@@ -175,7 +178,7 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
 
                         if ( checkX >= 0 && checkX < gridWidth && checkY >= 0 && checkY < gridHeight ) {
                             const neighbor = grid[checkY * gridWidth + checkX];
-                            if (neighbor && neighbor.distanceTo(newPos) < radius) {
+                            if (neighbor && neighbor.distanceTo(newPos) < separation) {
                                 tooClose = true;
                                 break;
                             }
@@ -198,12 +201,15 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
     }
     
     // Fallback for when Poisson Disc fails to generate enough points
-    let fallbackSafetyNet = samples.length * 5; 
+    let fallbackSafetyNet = samples.length * 10; 
     while (samples.length < count && fallbackSafetyNet > 0) {
-        const newPos = new THREE.Vector2(Math.random() * width, Math.random() * height);
+        const angle = Math.random() * 2 * Math.PI;
+        const r = Math.random() * radius;
+        const newPos = new THREE.Vector2(center.x + r * Math.cos(angle), center.y + r * Math.sin(angle));
+        
         let tooClose = false;
         for (const p of samples) {
-            if (p.distanceTo(newPos) < radius) {
+            if (p.distanceTo(newPos) < separation) {
                 tooClose = true;
                 break;
             }
@@ -483,7 +489,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       if (level.separationMode === 'linear') {
           const radius = level.clusterRadius;
           const numPerSide = Math.ceil(Math.sqrt(objectCount));
-          const step = (radius * 2) / (numPerSide > 1 ? numPerSide - 1 : 1);
+          const step = numPerSide > 1 ? (radius * 2) / (numPerSide - 1) : 0;
           
           let count = 0;
           for (let i = 0; i < numPerSide; i++) {
@@ -498,9 +504,20 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
               }
               if (count >= objectCount) break;
           }
+          // If not enough points due to circular clipping, add more
+          let fallbackSafetyNet = objectCount * 2;
+          while(points.length < objectCount && fallbackSafetyNet > 0) {
+            const angle = Math.random() * 2 * Math.PI;
+            const r = Math.random() * radius;
+            points.push(new THREE.Vector2(r * Math.cos(angle), r * Math.sin(angle)));
+            fallbackSafetyNet--;
+          }
+          points = points.slice(0, objectCount);
+
+
       } else { // 'random'
           const size = level.clusterRadius * 2;
-          points = poissonDiscSampler(size, size, level.objectSeparation, objectCount, 30);
+          points = poissonDiscSampler(size, size, level.clusterRadius, level.objectSeparation, objectCount, 30);
       }
 
 
@@ -512,11 +529,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           if (level.separationMode === 'linear') {
               localX = point.x;
               localZ = point.y;
-          } else {
+          } else { // random
               localX = point.x - level.clusterRadius;
               localZ = point.y - level.clusterRadius;
           }
           
+          // This check is now mostly for the linear mode, as poisson enforces it.
           if (Math.sqrt(localX * localX + localZ * localZ) <= level.clusterRadius) {
               const targetPos = new THREE.Vector3(
                   clusterX + localX,
