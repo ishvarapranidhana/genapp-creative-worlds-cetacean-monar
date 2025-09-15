@@ -27,9 +27,11 @@ const TexturedReflectorShader = {
   vertexShader: `
     uniform mat4 textureMatrix;
     varying vec4 vUv;
+    varying vec2 vUv2;
 
     void main() {
       vUv = textureMatrix * vec4( position, 1.0 );
+      vUv2 = uv;
       gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
     }`,
   fragmentShader: `
@@ -37,6 +39,7 @@ const TexturedReflectorShader = {
     uniform sampler2D tDiffuse;
     uniform sampler2D tDiffuse2;
     varying vec4 vUv;
+    varying vec2 vUv2;
 
     float blendOverlay( float base, float blend ) {
       return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
@@ -48,7 +51,7 @@ const TexturedReflectorShader = {
 
     void main() {
       vec4 base = texture2DProj( tDiffuse, vUv );
-      vec4 blend = texture2D(tDiffuse2, vUv.xy / vUv.w * 0.5 + 0.25);
+      vec4 blend = texture2D( tDiffuse2, vUv2 );
       
       // Blend the reflection with the texture
       vec3 blended = blendOverlay(base.rgb, blend.rgb);
@@ -180,6 +183,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -12;
+    floor.receiveShadow = true;
     scene.add(floor);
     floorRef.current = floor;
     
@@ -582,4 +586,3 @@ ThreeCanvas.displayName = "ThreeCanvas";
 
 export default ThreeCanvas;
 
-    
