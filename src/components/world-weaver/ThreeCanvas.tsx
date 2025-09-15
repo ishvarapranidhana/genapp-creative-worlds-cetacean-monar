@@ -99,9 +99,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     
-    // Add skybox for reflections
+    // Add skybox for reflections and background
     const loader = new THREE.CubeTextureLoader();
-    const texture = loader.load([
+    const skyTexture = loader.load([
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/px.jpg',
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/nx.jpg',
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/py.jpg',
@@ -109,7 +109,38 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/pz.jpg',
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/nz.jpg',
     ]);
-    scene.environment = texture;
+    scene.background = skyTexture;
+
+    // Create a custom environment map for reflections
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    if (context) {
+      const canvases = [];
+      for (let i = 0; i < 6; i++) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+            ctx.fillStyle = '#888'; // Neutral gray
+            ctx.fillRect(0, 0, 128, 128);
+
+            // 0: px, 1: nx, 2: py, 3: ny, 4: pz, 5: nz
+            if (i === 0 || i === 1 || i === 4 || i === 5) { // Side faces
+                ctx.fillStyle = '#4CAF50'; // Green for grass
+                ctx.fillRect(0, c.height / 2, c.width, c.height / 2);
+            }
+        }
+        canvases.push(c);
+      }
+      const grassCubeTexture = new THREE.CubeTexture(canvases);
+      grassCubeTexture.needsUpdate = true;
+      scene.environment = grassCubeTexture;
+    } else {
+      scene.environment = skyTexture;
+    }
 
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -219,7 +250,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!scene || !objectGroup || !renderer || !camera) return;
 
     // Update global settings
-    renderer.setClearColor(config.global.backgroundColor, 1);
+    if (scene.background instanceof THREE.Color) {
+        scene.background.set(config.global.backgroundColor);
+    } else if (!(scene.background instanceof THREE.CubeTexture)) {
+        renderer.setClearColor(config.global.backgroundColor, 1);
+    }
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
@@ -301,5 +336,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
-
-    
