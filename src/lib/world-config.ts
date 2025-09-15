@@ -1,0 +1,52 @@
+export type ObjectType = 'circle' | 'llm-image';
+
+export interface CircleConfig {
+  type: 'circle';
+  color: string;
+  scale: number;
+}
+
+export interface LLMImageConfig {
+  type: 'llm-image';
+  prompt: string;
+  model: string;
+  apiKey: string;
+  scale: number;
+  imageUrl?: string;
+}
+
+export type LevelObjectConfig = CircleConfig | LLMImageConfig;
+
+export interface LevelConfig {
+  id: number;
+  label: string;
+  enabled: boolean;
+  objectCount: number;
+  objectConfig: LevelObjectConfig;
+}
+
+export interface WorldConfig {
+  global: {
+    ambientLightIntensity: number;
+    backgroundColor: string;
+  };
+  levels: LevelConfig[];
+}
+
+export const DEFAULT_WORLD_CONFIG: WorldConfig = {
+  global: {
+    ambientLightIntensity: 1.5,
+    backgroundColor: '#F0F4F8',
+  },
+  levels: Array.from({ length: 5 }, (_, i) => ({
+    id: i + 1,
+    label: `Level ${i + 1}`,
+    enabled: true,
+    objectCount: 20 * (i + 1),
+    objectConfig: {
+      type: 'circle',
+      color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],
+      scale: 1,
+    },
+  })),
+};
