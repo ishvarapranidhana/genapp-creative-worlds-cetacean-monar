@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import * as THREE from "three";
-import { WorldConfig } from "@/lib/world-config";
+import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
 
@@ -342,7 +342,19 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         (grid.material as THREE.LineBasicMaterial).color.set(color1);
     }
     
-    const geometry = new THREE.SphereGeometry(1, 64, 32);
+    const geometries = {
+        sphere: new THREE.SphereGeometry(1, 64, 32),
+        triangle: new THREE.CircleGeometry(1, 3),
+        square: new THREE.BoxGeometry(1, 1, 1),
+        rhomboid: new THREE.ShapeGeometry(
+            new THREE.Shape([
+                new THREE.Vector2(-1, 0),
+                new THREE.Vector2(0, 1.5),
+                new THREE.Vector2(1, 0),
+                new THREE.Vector2(0, -1.5),
+            ])
+        )
+    };
     
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
@@ -377,7 +389,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       if (hasLayoutChanged(level, lastLevel) || existingObjects.length !== level.objectCount || clusterSeparationChanged) {
 
         let effectiveRadius;
-        const maxObjectScale = level.objectConfig.scale * 1.2;
+        const maxObjectScale = 'scale' in level.objectConfig ? level.objectConfig.scale * 1.2 : 1.2;
 
         if (level.separationMode === 'linear') {
             const count = Math.ceil(Math.sqrt(level.objectCount));
@@ -433,7 +445,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
           for (let i = oldObjectCount; i < newObjectCount; i++) {
             const rand = Math.random();
 
-            const mesh = new THREE.Mesh(geometry);
+            const mesh = new THREE.Mesh();
             mesh.castShadow = true;
             mesh.receiveShadow = true;
             
@@ -461,6 +473,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
                   } else {
                       obj.material.dispose();
                   }
+                  obj.geometry.dispose();
               })
               .start();
           });
@@ -486,6 +499,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         const lastLevel = lastConfig?.levels.find(l => l.id === level.id);
 
         if (mesh.userData.objectType !== objectType) {
+            mesh.geometry.dispose();
+            if (['sphere', 'triangle', 'square', 'rhomboid'].includes(objectType)) {
+                mesh.geometry = geometries[objectType as ObjectShape];
+            }
+
             if (Array.isArray(mesh.material)) {
                 mesh.material.forEach(m => m.dispose());
             } else if (mesh.material) {
@@ -502,7 +520,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
                         u_color: { value: new THREE.Color() },
                     },
                 });
-            } else { // 'glass'
+            } else if (objectType === 'glass') {
                 mesh.material = new THREE.MeshPhysicalMaterial({
                     metalness: 0,
                     roughness: 0.05,
@@ -512,6 +530,8 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
                     specularIntensity: 1,
                     transparent: true,
                 });
+            } else { // shapes
+                 mesh.material = new THREE.MeshStandardMaterial();
             }
             mesh.userData.objectType = objectType;
         }
@@ -519,30 +539,32 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         const material = mesh.material as any;
         const lastObjectConfig = lastLevel?.objectConfig;
 
-        if (level.objectConfig.type === 'planet' && 'color' in level.objectConfig) {
+        if ('color' in level.objectConfig) {
             const colorChanged = !lastObjectConfig || !('color' in lastObjectConfig) || lastObjectConfig.color !== level.objectConfig.color;
             if (colorChanged) {
-                material.uniforms.u_color.value.set(level.objectConfig.color);
-            }
-        } else if (level.objectConfig.type === 'glass' && 'color' in level.objectConfig) {
-            const colorChanged = !lastObjectConfig || !('color' in lastObjectConfig) || lastObjectConfig.color !== level.objectConfig.color;
-            if (colorChanged) {
-                material.color.set(level.objectConfig.color);
+                if (material.uniforms && material.uniforms.u_color) {
+                     material.uniforms.u_color.value.set(level.objectConfig.color);
+                } else {
+                    material.color.set(level.objectConfig.color);
+                }
             }
         }
-
+       
         const shakeChanged = !lastLevel || lastLevel.shakeIntensity !== level.shakeIntensity;
         if (shakeChanged) {
             mesh.userData.shakeIntensity = level.shakeIntensity;
         }
         
-        const scaleChanged = !lastObjectConfig || lastObjectConfig.scale !== level.objectConfig.scale;
-        if (scaleChanged) {
-            const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
-            new TWEEN.Tween(mesh.scale)
-                .to({ x: scale, y: scale, z: scale }, 1000)
-                .easing(TWEEN.Easing.Quadratic.Out)
-                .start();
+        if ('scale' in level.objectConfig) {
+            const lastScale = lastObjectConfig && 'scale' in lastObjectConfig ? lastObjectConfig.scale : 0;
+            const scaleChanged = lastScale !== level.objectConfig.scale;
+            if (scaleChanged) {
+                const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
+                new TWEEN.Tween(mesh.scale)
+                    .to({ x: scale, y: scale, z: scale }, 1000)
+                    .easing(TWEEN.Easing.Quadratic.Out)
+                    .start();
+            }
         }
       });
     });
@@ -561,6 +583,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
                         } else {
                             obj.material.dispose();
                         }
+                        obj.geometry.dispose();
                     })
                     .start();
             });
@@ -614,5 +637,3 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
-
-    

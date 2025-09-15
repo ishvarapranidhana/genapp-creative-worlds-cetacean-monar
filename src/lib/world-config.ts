@@ -1,5 +1,6 @@
 
-export type ObjectType = 'glass' | 'planet' | 'llm-image';
+export type ObjectShape = 'sphere' | 'triangle' | 'square' | 'rhomboid';
+export type ObjectType = 'glass' | 'planet' | 'llm-image' | ObjectShape;
 export type SeparationMode = 'random' | 'linear';
 
 export interface GlassConfig {
@@ -23,7 +24,13 @@ export interface LLMImageConfig {
   imageUrl?: string;
 }
 
-export type LevelObjectConfig = GlassConfig | PlanetConfig | LLMImageConfig;
+export interface ShapeConfig {
+  type: ObjectShape;
+  color: string;
+  scale: number;
+}
+
+export type LevelObjectConfig = GlassConfig | PlanetConfig | LLMImageConfig | ShapeConfig;
 
 export interface LevelConfig {
   id: number;
@@ -88,11 +95,9 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     shakeIntensity: 0,
     separationMode: 'random',
     objectConfig: {
-      type: 'glass',
+      type: 'sphere',
       color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],
       scale: 1,
     },
   })),
 };
-
-    

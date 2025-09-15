@@ -1,7 +1,7 @@
 
 "use client";
 
-import { LevelConfig, LevelObjectConfig, ObjectType, SeparationMode } from "@/lib/world-config";
+import { LevelConfig, LevelObjectConfig, ObjectShape, ObjectType, SeparationMode } from "@/lib/world-config";
 import { AccordionContent, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -63,6 +63,12 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
             color: existingColor,
             scale: existingScale
         }
+    } else if (['sphere', 'triangle', 'square', 'rhomboid'].includes(type)) {
+      newObjectConfig = {
+        type: type as ObjectShape,
+        color: existingColor,
+        scale: existingScale,
+      };
     } else { // llm-image
       newObjectConfig = {
         type: 'llm-image',
@@ -173,6 +179,11 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
                 <SelectValue placeholder="Select object type" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="sphere">Sphere</SelectItem>
+                <SelectItem value="square">Square</SelectItem>
+                <SelectItem value="triangle">Triangle</SelectItem>
+                <SelectItem value="rhomboid">Rhomboid</SelectItem>
+                <Separator />
                 <SelectItem value="glass">Glass</SelectItem>
                 <SelectItem value="planet">Planet</SelectItem>
                 <SelectItem value="llm-image" disabled>LLM Image (soon)</SelectItem>
@@ -182,7 +193,7 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
           
           <Separator />
 
-          {(level.objectConfig.type === 'glass' || level.objectConfig.type === 'planet') && (
+          {('color' in level.objectConfig) && (
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Color</Label>
