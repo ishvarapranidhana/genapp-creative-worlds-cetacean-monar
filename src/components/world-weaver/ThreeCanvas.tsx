@@ -23,6 +23,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!mountRef.current) return;
 
     const currentMount = mountRef.current;
+    const frustumSize = 25;
 
     // Scene
     const scene = new THREE.Scene();
@@ -30,7 +31,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // Camera
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
-    const frustumSize = 25;
     const camera = new THREE.OrthographicCamera(
       (frustumSize * aspect) / -2,
       (frustumSize * aspect) / 2,
@@ -54,7 +54,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     objectGroupRef.current = objectGroup;
     scene.add(objectGroup);
     
-    // Geometry
+    // Geometry (shared)
     geometryRef.current = new THREE.CircleGeometry(0.5, 32);
 
     const animate = () => {
@@ -80,14 +80,18 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     };
     window.addEventListener("resize", handleResize);
 
+    // Initial resize call
+    handleResize();
+
     return () => {
       window.removeEventListener("resize", handleResize);
-      if (mountRef.current && rendererRef.current) {
+      if (mountRef.current && rendererRef.current?.domElement) {
         if (currentMount.contains(rendererRef.current.domElement)) {
           currentMount.removeChild(rendererRef.current.domElement);
         }
       }
       geometryRef.current?.dispose();
+      rendererRef.current?.dispose();
     };
   }, []);
 
@@ -102,6 +106,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
+    
+    const ambientLight = scene.getObjectByName("ambientLight") as THREE.AmbientLight;
+    if (ambientLight) {
+        ambientLight.intensity = config.global.ambientLightIntensity;
+    } else {
+        const newAmbientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
+        newAmbientLight.name = "ambientLight";
+        scene.add(newAmbientLight);
+    }
+
 
     // Clear old objects
     while (objectGroup.children.length > 0) {
