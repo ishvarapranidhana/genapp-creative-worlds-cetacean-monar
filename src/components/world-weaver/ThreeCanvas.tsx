@@ -11,7 +11,6 @@ interface ThreeCanvasProps {
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   
-  // Using refs to hold Three.js objects to prevent re-creation on re-renders
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
@@ -24,13 +23,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     const currentMount = mountRef.current;
 
-    // Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    // Camera
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
-    const frustumSize = 20;
+    const frustumSize = 25;
     const camera = new THREE.OrthographicCamera(
         frustumSize * aspect / -2, 
         frustumSize * aspect / 2, 
@@ -39,27 +36,19 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         0.1, 
         100
     );
-    camera.position.z = 50;
+    camera.position.z = 10;
     cameraRef.current = camera;
 
-    // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
     rendererRef.current = renderer;
     currentMount.appendChild(renderer.domElement);
-
-    // Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
-    ambientLightRef.current = ambientLight;
-    scene.add(ambientLight);
     
-    // Group for objects
     const objectGroup = new THREE.Group();
     objectGroupRef.current = objectGroup;
     scene.add(objectGroup);
 
-    // Animation loop
     const animate = () => {
       if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return;
       requestAnimationFrame(animate);
@@ -67,7 +56,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     };
     animate();
 
-    // Resize handler
     const handleResize = () => {
       if (rendererRef.current && cameraRef.current && mountRef.current) {
         const width = mountRef.current.clientWidth;
@@ -84,45 +72,52 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     };
     window.addEventListener('resize', handleResize);
 
-    // Cleanup
     return () => {
       window.removeEventListener('resize', handleResize);
       if (mountRef.current && rendererRef.current) {
-        mountRef.current.removeChild(rendererRef.current.domElement);
+        // Check if renderer.domElement is a child of currentMount before removing
+        if (currentMount.contains(rendererRef.current.domElement)) {
+          currentMount.removeChild(rendererRef.current.domElement);
+        }
       }
     };
   }, []);
 
   // Effect to update scene based on config changes
   useEffect(() => {
-    if (!sceneRef.current || !objectGroupRef.current || !ambientLightRef.current || !rendererRef.current) return;
+    const scene = sceneRef.current;
+    const objectGroup = objectGroupRef.current;
+    const renderer = rendererRef.current;
+
+    if (!scene || !objectGroup || !renderer) return;
 
     // Update global settings
-    ambientLightRef.current.intensity = config.global.ambientLightIntensity;
-    rendererRef.current.setClearColor(config.global.backgroundColor, 1);
+    renderer.setClearColor(config.global.backgroundColor, 1);
     
-    // Clear existing objects
-    while (objectGroupRef.current.children.length > 0) {
-      objectGroupRef.current.remove(objectGroupRef.current.children[0]);
+    while (objectGroup.children.length > 0) {
+      const child = objectGroup.children[0];
+      objectGroup.remove(child);
+      // It's good practice to dispose of geometries and materials if they are not reused
+      if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          child.material.dispose();
+      }
     }
-
-    // Add new objects
-    const geometry = new THREE.CircleGeometry(0.5, 32);
 
     const enabledLevels = config.levels.filter(l => l.enabled);
     const clusterCount = enabledLevels.length;
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
-    const mainRadius = 6; // Radius of the main circle on which clusters are placed
+    const mainRadius = 6;
 
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== 'circle') return;
 
+      const geometry = new THREE.CircleGeometry(0.5, 32);
       const material = new THREE.MeshBasicMaterial({ 
-          color: level.objectConfig.color,
-          side: THREE.DoubleSide
+          color: level.objectConfig.color
       });
       
-      const clusterRadius = 3.5; // Radius of each individual cluster
+      const clusterRadius = 3.5;
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterY = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
@@ -130,15 +125,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         const mesh = new THREE.Mesh(geometry, material);
         
         const angle = Math.random() * 2 * Math.PI;
-        // Correct way to get a uniform distribution in a circle
         const radius = Math.sqrt(Math.random()) * clusterRadius;
 
         mesh.position.x = clusterX + radius * Math.cos(angle);
         mesh.position.y = clusterY + radius * Math.sin(angle);
-        mesh.position.z = level.id * 0.1; // Small z offset per level to avoid z-fighting
+        mesh.position.z = 0;
         
         mesh.scale.set(level.objectConfig.scale, level.objectConfig.scale, 1);
-        objectGroupRef.current?.add(mesh);
+        objectGroup.add(mesh);
       }
     });
 
