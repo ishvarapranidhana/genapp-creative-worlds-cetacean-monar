@@ -133,7 +133,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const ambientLight = new THREE.AmbientLight(0xffffff);
     scene.add(ambientLight);
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 3.5);
     directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
     directionalLight.shadow.mapSize.width = 2048;
@@ -291,3 +291,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
