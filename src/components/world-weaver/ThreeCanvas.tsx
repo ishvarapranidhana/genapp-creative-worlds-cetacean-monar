@@ -108,15 +108,21 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
     // === Floor Reflector ===
     const floorGeometry = new THREE.PlaneGeometry(1000, 1000);
+    const textureLoader = new THREE.TextureLoader();
+    const reflectionTexture = textureLoader.load('https://i.imgur.com/g6tV2D5.jpeg');
+    reflectionTexture.wrapS = reflectionTexture.wrapT = THREE.RepeatWrapping;
+    reflectionTexture.repeat.set(2, 2);
+
     const groundMirror = new Reflector(floorGeometry, {
         clipBias: 0.003,
         textureWidth: window.innerWidth * window.devicePixelRatio,
         textureHeight: window.innerHeight * window.devicePixelRatio,
         color: 0x889999,
-        multisample: 4
+        multisample: 4,
     });
     groundMirror.material.transparent = true;
     groundMirror.material.uniforms.opacity.value = 0.7;
+    groundMirror.material.uniforms.tReflectionTexture = { value: reflectionTexture };
     groundMirror.position.y = -0.01;
     groundMirror.rotateX(-Math.PI / 2);
     scene.add(groundMirror);
@@ -510,5 +516,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
 
     

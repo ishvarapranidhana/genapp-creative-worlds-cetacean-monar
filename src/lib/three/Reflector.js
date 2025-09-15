@@ -184,17 +184,21 @@ Reflector.ReflectorShader = {
 
     'opacity': {
       value: 1.0
+    },
+
+    'tReflectionTexture': {
+        value: null
     }
 	},
 
 	vertexShader: /* glsl */`
 		uniform mat4 textureMatrix;
 		varying vec4 vUv;
+        varying vec2 vUvTexture;
 
 		void main() {
-
 			vUv = textureMatrix * vec4( position, 1.0 );
-
+            vUvTexture = uv;
 			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 
 		}`,
@@ -202,7 +206,9 @@ Reflector.ReflectorShader = {
 	fragmentShader: /* glsl */`
 		uniform vec3 color;
 		uniform sampler2D tDiffuse;
+        uniform sampler2D tReflectionTexture;
 		varying vec4 vUv;
+        varying vec2 vUvTexture;
         uniform float opacity;
 
 		float blendOverlay( float base, float blend ) {
@@ -220,7 +226,12 @@ Reflector.ReflectorShader = {
 		void main() {
 
 			vec4 base = texture2DProj( tDiffuse, vUv );
-			gl_FragColor = vec4( blendOverlay( base.rgb, color ), opacity * base.a );
+            vec4 reflectionTexture = texture2D(tReflectionTexture, vUvTexture);
+            
+            // Mix the reflection with the texture
+            vec3 mixedColor = mix(base.rgb, reflectionTexture.rgb, 0.5);
+
+			gl_FragColor = vec4( blendOverlay( mixedColor, color ), opacity * base.a );
 
 		}`
 };
