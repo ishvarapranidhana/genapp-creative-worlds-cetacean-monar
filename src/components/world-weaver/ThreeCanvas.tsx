@@ -235,6 +235,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     scene.add(directionalLight);
     directionalLightRef.current = directionalLight;
 
+    const directionalLight2 = new THREE.DirectionalLight(0xffffff, 1.5);
+    directionalLight2.position.set(5, 5, -5);
+    scene.add(directionalLight2);
+    
+    const directionalLight3 = new THREE.DirectionalLight(0xffffff, 1.5);
+    directionalLight3.position.set(5, 5, 5);
+    scene.add(directionalLight3);
+
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
 
@@ -443,7 +451,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         if (mesh.userData.objectType !== objectType) {
             if (Array.isArray(mesh.material)) {
                 mesh.material.forEach(m => m.dispose());
-            } else {
+            } else if (mesh.material) {
                 mesh.material.dispose();
             }
 
@@ -473,9 +481,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
         const material = mesh.material as any; // Can be ShaderMaterial or MeshPhysicalMaterial
 
-        if (objectType === 'planet') {
+        if (level.objectConfig.type === 'planet') {
             material.uniforms.u_color.value.set(level.objectConfig.color);
-        } else if (objectType === 'glass') {
+        } else if (level.objectConfig.type === 'glass') {
             material.color.set(level.objectConfig.color);
         }
 
@@ -528,3 +536,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
