@@ -35,6 +35,12 @@ function generateInitialConfig(): WorldConfig {
 
   return {
     ...DEFAULT_WORLD_CONFIG,
+    global: {
+      ...DEFAULT_WORLD_CONFIG.global,
+      grid: { // Add the missing grid configuration
+        ...DEFAULT_WORLD_CONFIG.global.grid,
+      }
+    },
     levels: randomizedLevels,
   };
 }
@@ -52,7 +58,7 @@ export default function Home() {
   const handleCapture = () => {
     canvasRef.current?.capture();
   };
-
+  
   return (
     <SidebarProvider defaultOpen={!isMobile}>
       <div className="relative flex min-h-screen w-full bg-background">

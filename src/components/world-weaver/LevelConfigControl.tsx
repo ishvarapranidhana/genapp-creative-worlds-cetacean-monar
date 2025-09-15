@@ -1,7 +1,7 @@
 
 "use client";
 
-import { LevelConfig, LevelObjectConfig, ObjectShape, ObjectType, SeparationMode } from "@/lib/world-config";
+import { LevelConfig, LevelObjectConfig, ObjectShape, SeparationMode } from "@/lib/world-config";
 import { AccordionContent, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
@@ -46,38 +46,12 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
     onLevelChange({ ...level, shakeIntensity: value });
   };
 
-  const handleObjectTypeChange = (type: ObjectType) => {
-    let newObjectConfig: LevelObjectConfig;
-    const existingColor = 'color' in level.objectConfig ? level.objectConfig.color : '#4098EE';
-    const existingScale = 'scale' in level.objectConfig ? level.objectConfig.scale : 1;
-
-    if (type === 'glass') {
-      newObjectConfig = {
-        type: 'glass',
-        color: existingColor,
-        scale: existingScale
-      };
-    } else if (type === 'planet') {
-        newObjectConfig = {
-            type: 'planet',
-            color: existingColor,
-            scale: existingScale
-        }
-    } else if (['sphere', 'triangle', 'square', 'rhomboid'].includes(type)) {
-      newObjectConfig = {
-        type: type as ObjectShape,
-        color: existingColor,
-        scale: existingScale,
-      };
-    } else { // llm-image
-      newObjectConfig = {
-        type: 'llm-image',
-        prompt: 'a beautiful landscape',
-        model: 'googleai/gemini-2.5-flash-image-preview',
-        apiKey: '',
-        scale: 1.5,
-      };
-    }
+  const handleObjectTypeChange = (type: ObjectShape) => {
+    const newObjectConfig: LevelObjectConfig = {
+        type: type,
+        color: level.objectConfig.color,
+        scale: level.objectConfig.scale,
+    };
     onLevelChange({ ...level, objectConfig: newObjectConfig });
   };
 
@@ -183,71 +157,33 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
                 <SelectItem value="square">Square</SelectItem>
                 <SelectItem value="triangle">Triangle</SelectItem>
                 <SelectItem value="rhomboid">Rhomboid</SelectItem>
-                <Separator />
-                <SelectItem value="glass">Glass</SelectItem>
-                <SelectItem value="planet">Planet</SelectItem>
-                <SelectItem value="llm-image" disabled>LLM Image (soon)</SelectItem>
               </SelectContent>
             </Select>
           </div>
           
           <Separator />
 
-          {('color' in level.objectConfig) && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Color</Label>
-                <Input
-                  type="color"
-                  value={level.objectConfig.color}
-                  onChange={(e) => handleObjectConfigChange('color', e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Scale: {level.objectConfig.scale.toFixed(2)}</Label>
-                <Slider
-                  value={[level.objectConfig.scale]}
-                  onValueChange={([val]) => handleObjectConfigChange('scale', val)}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                />
-              </div>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Color</Label>
+              <Input
+                type="color"
+                value={level.objectConfig.color}
+                onChange={(e) => handleObjectConfigChange('color', e.target.value)}
+                className="w-full"
+              />
             </div>
-          )}
-
-          {level.objectConfig.type === 'llm-image' && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Prompt</Label>
-                <Input
-                  value={level.objectConfig.prompt}
-                  onChange={(e) => handleObjectConfigChange('prompt', e.target.value)}
-                  placeholder="e.g., a vibrant alien jungle"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>API Key</Label>
-                <Input
-                  type="password"
-                  value={level.objectConfig.apiKey}
-                  onChange={(e) => handleObjectConfigChange('apiKey', e.target.value)}
-                  placeholder="Enter your API key"
-                />
-              </div>
-               <div className="space-y-2">
-                <Label>Scale: {level.objectConfig.scale.toFixed(2)}</Label>
-                <Slider
-                  value={[level.objectConfig.scale]}
-                  onValueChange={([val]) => handleObjectConfigChange('scale', val)}
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label>Scale: {level.objectConfig.scale.toFixed(2)}</Label>
+              <Slider
+                value={[level.objectConfig.scale]}
+                onValueChange={([val]) => handleObjectConfigChange('scale', val)}
+                min={0.1}
+                max={5}
+                step={0.1}
+              />
             </div>
-          )}
+          </div>
         </div>
       </AccordionContent>
     </React.Fragment>

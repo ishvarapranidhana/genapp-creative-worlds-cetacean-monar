@@ -6,106 +6,18 @@ import * as THREE from "three";
 import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
+import { Reflector } from "@/lib/three/Reflector.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
+  onObjectsUpdate?: (objects: Map<number, THREE.Mesh[]>) => void;
 }
 
 export interface ThreeCanvasHandle {
   capture: () => void;
 }
 
-// Shader for the planet effect
-const planetVertexShader = `
-    varying vec2 vUv;
-    varying vec3 vNormal;
-    varying vec3 vViewPosition;
-
-    void main() {
-        vUv = uv;
-        vNormal = normalize(normalMatrix * normal);
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        vViewPosition = -mvPosition.xyz;
-        gl_Position = projectionMatrix * mvPosition;
-    }
-`;
-
-const planetFragmentShader = `
-    uniform float u_time;
-    uniform float u_rand;
-    uniform vec3 u_color;
-
-    varying vec2 vUv;
-    varying vec3 vNormal;
-    varying vec3 vViewPosition;
-
-    // 2D Random function
-    float random(vec2 st) {
-        return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
-    }
-
-    // 2D Noise function
-    float noise(vec2 st) {
-        vec2 i = floor(st);
-        vec2 f = fract(st);
-
-        float a = random(i);
-        float b = random(i + vec2(1.0, 0.0));
-        float c = random(i + vec2(0.0, 1.0));
-        float d = random(i + vec2(1.0, 1.0));
-
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.y * u.x;
-    }
-
-    // Fractal Brownian Motion
-    float fbm(vec2 st) {
-        float value = 0.0;
-        float amplitude = 0.5;
-        float frequency = 0.0;
-        for (int i = 0; i < 6; i++) {
-            value += amplitude * noise(st);
-            st *= 2.0;
-            amplitude *= 0.5;
-        }
-        return value;
-    }
-
-    void main() {
-        vec3 norm = normalize(vNormal);
-        vec2 uv = vUv;
-        
-        float time = u_time * 0.1 + u_rand * 10.0;
-
-        // Base texture
-        vec2 uv1 = uv * 3.0;
-        float baseNoise = fbm(uv1 + vec2(time * 0.1, 0.0));
-        
-        vec3 landColor = u_color * 0.7;
-        vec3 waterColor = u_color * 0.3;
-
-        float threshold = 0.5;
-        vec3 surfaceColor = mix(waterColor, landColor, smoothstep(threshold - 0.05, threshold + 0.05, baseNoise));
-
-        // Clouds
-        vec2 uv2 = uv * 4.0;
-        float cloudNoise = fbm(uv2 + vec2(time * 0.3, time * 0.2));
-        float cloudCover = smoothstep(0.4, 0.7, cloudNoise);
-        vec3 cloudColor = vec3(1.0, 1.0, 1.0);
-        
-        vec3 finalColor = mix(surfaceColor, cloudColor, cloudCover * 0.5);
-
-        // Atmosphere (Fresnel effect)
-        float fresnel = dot(normalize(vViewPosition), norm);
-        fresnel = pow(1.0 - fresnel, 2.0);
-        vec3 atmosphereColor = u_color * 1.5;
-        finalColor += atmosphereColor * fresnel * 0.4;
-        
-        gl_FragColor = vec4(finalColor, 1.0);
-    }
-`;
-
-const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
+const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config, onObjectsUpdate }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer>();
   const sceneRef = useRef<THREE.Scene>();
@@ -115,7 +27,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const clockRef = useRef<THREE.Clock>();
   const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
   const directionalLightRef = useRef<THREE.DirectionalLight>();
-  const gridRef = useRef<THREE.GridHelper>();
   const axesRef = useRef<THREE.AxesHelper>();
   const cameraHelperRef = useRef<THREE.CameraHelper>();
   const lastConfigRef = useRef<WorldConfig>();
@@ -196,13 +107,19 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
 
-    // === Grid and Axes Helpers ===
-    const grid = new THREE.GridHelper( 100, 100 );
-    grid.material.opacity = 0.25;
-    grid.material.transparent = true;
-    scene.add(grid);
-    gridRef.current = grid;
-
+    // === Floor Reflector ===
+    const floorGeometry = new THREE.PlaneGeometry(1000, 1000);
+    const groundMirror = new Reflector(floorGeometry, {
+        clipBias: 0.003,
+        textureWidth: window.innerWidth * window.devicePixelRatio,
+        textureHeight: window.innerHeight * window.devicePixelRatio,
+        color: 0x889999,
+    });
+    groundMirror.position.y = -0.01;
+    groundMirror.rotateX(-Math.PI / 2);
+    scene.add(groundMirror);
+    
+    // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
     axesHelper.position.y = 0.01; // Prevent z-fighting with the grid
     scene.add( axesHelper );
@@ -217,6 +134,8 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     scene.add(objectGroup);
     objectGroupRef.current = objectGroup;
 
+    lastConfigRef.current = JSON.parse(JSON.stringify(config));
+
     // === Resize Handler ===
     const handleResize = () => {
         if (currentMount && rendererRef.current && cameraRef.current) {
@@ -225,12 +144,10 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             rendererRef.current.setSize(width, height);
             
             const aspect = width / height;
-            const frustumSize = config.global.cameraFrustum;
+            const frustumSize = cameraRef.current.top * 2;
             
             cameraRef.current.left = frustumSize * aspect / -2;
             cameraRef.current.right = frustumSize * aspect / 2;
-            cameraRef.current.top = frustumSize / 2;
-            cameraRef.current.bottom = frustumSize / -2;
             cameraRef.current.updateProjectionMatrix();
         }
     };
@@ -264,14 +181,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
           const mesh = obj as THREE.Mesh;
           const rotationSpeed = mesh.userData.rotationSpeed || 0;
           mesh.rotation.y += rotationSpeed;
-
-          // Shader time update
-          if (mesh.material instanceof THREE.ShaderMaterial) {
-            const material = mesh.material as THREE.ShaderMaterial;
-            if (material.uniforms && material.uniforms.u_time) {
-                material.uniforms.u_time.value = elapsedTime;
-            }
-          }
 
           // Shaking logic
           if (mesh.userData.shakeIntensity > 0 && mesh.userData.basePosition) {
@@ -316,10 +225,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
     const mount = mountRef.current;
-    const grid = gridRef.current;
     const cameraHelper = cameraHelperRef.current;
 
-    if (!scene || !objectGroup || !renderer || !camera || !mount || !grid || !cameraHelper) return;
+    if (!scene || !objectGroup || !renderer || !camera || !mount || !cameraHelper) return;
     
     const lastConfig = lastConfigRef.current;
 
@@ -329,20 +237,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         ambientLight.intensity = config.global.ambientLightIntensity;
     }
     
-    // Update grid
-    grid.visible = config.global.grid.enabled;
-    const color1 = new THREE.Color(config.global.grid.color1);
-    const color2 = new THREE.Color(config.global.grid.color2);
-    if (config.global.grid.animated) {
-        const elapsedTime = clockRef.current?.getElapsedTime() || 0;
-        const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
-        const mixedColor = color1.clone().lerp(color2, mixFactor);
-        (grid.material as THREE.LineBasicMaterial).color.set(mixedColor);
-    } else {
-        (grid.material as THREE.LineBasicMaterial).color.set(color1);
-    }
-    
-    const geometries = {
+    const geometries: Record<ObjectShape, THREE.BufferGeometry> = {
         sphere: new THREE.SphereGeometry(1, 64, 32),
         triangle: new THREE.CircleGeometry(1, 3),
         square: new THREE.BoxGeometry(1, 1, 1),
@@ -358,8 +253,11 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
-    const angleStep = (2 * Math.PI) / (clusterCount || 1);
+    const angleStep = clusterCount > 0 ? (2 * Math.PI) / clusterCount : 0;
     const mainRadius = config.global.clusterSeparation;
+
+    const allObjectsBoundingBox = new THREE.Box3();
+    let hasVisibleObjects = false;
 
     const hasLayoutChanged = (level, lastLevel) => {
         if (!lastLevel) return true;
@@ -387,9 +285,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
       // Only recalculate positions if layout-related properties have changed
       if (hasLayoutChanged(level, lastLevel) || existingObjects.length !== level.objectCount || clusterSeparationChanged) {
-
+        
         let effectiveRadius;
-        const maxObjectScale = 'scale' in level.objectConfig ? level.objectConfig.scale * 1.2 : 1.2;
+        const maxObjectScale = level.objectConfig.scale * 1.2;
 
         if (level.separationMode === 'linear') {
             const count = Math.ceil(Math.sqrt(level.objectCount));
@@ -449,8 +347,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             mesh.castShadow = true;
             mesh.receiveShadow = true;
             
-            const lastObj = existingObjects[existingObjects.length - 1];
-            const startPos = lastObj ? lastObj.position : clusterCenter;
+            const startPos = clusterCenter.clone();
             mesh.position.copy(startPos);
             mesh.userData.basePosition = startPos.clone();
             mesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
@@ -468,11 +365,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
               .easing(TWEEN.Easing.Back.In)
               .onComplete(() => {
                   objectGroup.remove(obj);
-                  if(Array.isArray(obj.material)) {
-                      obj.material.forEach(m => m.dispose());
-                  } else {
-                      obj.material.dispose();
-                  }
+                  obj.material.dispose();
                   obj.geometry.dispose();
               })
               .start();
@@ -500,54 +393,25 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
         if (mesh.userData.objectType !== objectType) {
             mesh.geometry.dispose();
-            if (['sphere', 'triangle', 'square', 'rhomboid'].includes(objectType)) {
-                mesh.geometry = geometries[objectType as ObjectShape];
+            if (geometries[objectType]) {
+                mesh.geometry = geometries[objectType];
             }
 
-            if (Array.isArray(mesh.material)) {
-                mesh.material.forEach(m => m.dispose());
-            } else if (mesh.material) {
-                mesh.material.dispose();
-            }
-
-            if (objectType === 'planet') {
-                mesh.material = new THREE.ShaderMaterial({
-                    vertexShader: planetVertexShader,
-                    fragmentShader: planetFragmentShader,
-                    uniforms: {
-                        u_time: { value: 0 },
-                        u_rand: { value: mesh.userData.rand },
-                        u_color: { value: new THREE.Color() },
-                    },
-                });
-            } else if (objectType === 'glass') {
-                mesh.material = new THREE.MeshPhysicalMaterial({
-                    metalness: 0,
-                    roughness: 0.05,
-                    transmission: 0.63,
-                    ior: 1.5,
-                    thickness: 0.5,
-                    specularIntensity: 1,
-                    transparent: true,
-                });
-            } else { // shapes
-                 mesh.material = new THREE.MeshStandardMaterial();
+            if (!(mesh.material instanceof THREE.MeshStandardMaterial)) {
+              if (mesh.material) {
+                  mesh.material.dispose();
+              }
+              mesh.material = new THREE.MeshStandardMaterial();
             }
             mesh.userData.objectType = objectType;
         }
 
-        const material = mesh.material as any;
+        const material = mesh.material as THREE.MeshStandardMaterial;
         const lastObjectConfig = lastLevel?.objectConfig;
 
-        if ('color' in level.objectConfig) {
-            const colorChanged = !lastObjectConfig || !('color' in lastObjectConfig) || lastObjectConfig.color !== level.objectConfig.color;
-            if (colorChanged) {
-                if (material.uniforms && material.uniforms.u_color) {
-                     material.uniforms.u_color.value.set(level.objectConfig.color);
-                } else {
-                    material.color.set(level.objectConfig.color);
-                }
-            }
+        const colorChanged = !lastObjectConfig || lastObjectConfig.color !== level.objectConfig.color;
+        if (colorChanged) {
+            material.color.set(level.objectConfig.color);
         }
        
         const shakeChanged = !lastLevel || lastLevel.shakeIntensity !== level.shakeIntensity;
@@ -555,17 +419,22 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             mesh.userData.shakeIntensity = level.shakeIntensity;
         }
         
-        if ('scale' in level.objectConfig) {
-            const lastScale = lastObjectConfig && 'scale' in lastObjectConfig ? lastObjectConfig.scale : 0;
-            const scaleChanged = lastScale !== level.objectConfig.scale;
-            if (scaleChanged) {
-                const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
-                new TWEEN.Tween(mesh.scale)
-                    .to({ x: scale, y: scale, z: scale }, 1000)
-                    .easing(TWEEN.Easing.Quadratic.Out)
-                    .start();
-            }
+        const lastScale = lastObjectConfig ? lastObjectConfig.scale : 0;
+        const scaleChanged = lastScale !== level.objectConfig.scale;
+        if (scaleChanged) {
+            const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
+            new TWEEN.Tween(mesh.scale)
+                .to({ x: scale, y: scale, z: scale }, 1000)
+                .easing(TWEEN.Easing.Quadratic.Out)
+                .start();
         }
+
+        // Expand bounding box
+        const worldPosition = new THREE.Vector3();
+        mesh.getWorldPosition(worldPosition);
+        const objectBoundingBox = new THREE.Box3().setFromObject(mesh);
+        allObjectsBoundingBox.union(objectBoundingBox);
+        hasVisibleObjects = true;
       });
     });
 
@@ -578,11 +447,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
                     .easing(TWEEN.Easing.Back.In)
                     .onComplete(() => {
                         objectGroup.remove(obj);
-                        if(Array.isArray(obj.material)) {
-                            obj.material.forEach(m => m.dispose());
-                        } else {
-                            obj.material.dispose();
-                        }
+                        obj.material.dispose();
                         obj.geometry.dispose();
                     })
                     .start();
@@ -592,26 +457,25 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     }
     
     // Update camera frustum after positions might have changed
-    const frustumSize = config.global.cameraFrustum;
+    let newFrustumSize = config.global.cameraFrustum;
+    if (hasVisibleObjects && !allObjectsBoundingBox.isEmpty()) {
+        const size = new THREE.Vector3();
+        allObjectsBoundingBox.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        newFrustumSize = maxDim * 1.5; // Add some padding
+    } else {
+        newFrustumSize = config.global.cameraFrustum; // Default if no objects
+    }
+
     const aspect = mount.clientWidth / mount.clientHeight;
-    camera.left = frustumSize * aspect / -2;
-    camera.right = frustumSize * aspect / 2;
-    camera.top = frustumSize / 2;
-    camera.bottom = frustumSize / -2;
+    camera.left = newFrustumSize * aspect / -2;
+    camera.right = newFrustumSize * aspect / 2;
+    camera.top = newFrustumSize / 2;
+    camera.bottom = newFrustumSize / -2;
     camera.near = config.global.cameraNear;
     camera.far = config.global.cameraFar;
     camera.updateProjectionMatrix();
 
-    if (gridRef.current) {
-        let maxExtent = 0;
-        if (enabledLevels.length > 0) {
-            maxExtent = Math.max(...enabledLevels.map((l) => l.clusterRadius));
-        } else {
-            maxExtent = 10;
-        }
-        const gridScale = Math.max(1, maxExtent / 50);
-        gridRef.current.scale.set(gridScale, gridScale, gridScale);
-    }
     if (axesRef.current) {
         let maxExtent = 0;
         if (enabledLevels.length > 0) {
@@ -628,10 +492,17 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     if (config.global.debugCamera) {
       cameraHelper.update();
     }
+    
+    // Dispose unused geometries
+    Object.values(geometries).forEach(g => g.dispose());
+
+    if (onObjectsUpdate) {
+      onObjectsUpdate(new Map(objectsByLevelRef.current));
+    }
 
     lastConfigRef.current = JSON.parse(JSON.stringify(config));
 
-  }, [config]);
+  }, [config, onObjectsUpdate]);
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 });
