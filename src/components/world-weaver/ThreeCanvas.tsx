@@ -16,6 +16,48 @@ export interface ThreeCanvasHandle {
   capture: () => void;
 }
 
+// Custom shader to blend reflection with a texture
+const TexturedReflectorShader = {
+  uniforms: {
+    'color': { value: null },
+    'tDiffuse': { value: null }, // Reflection texture
+    'tDiffuse2': { value: null }, // Image texture
+    'textureMatrix': { value: null }
+  },
+  vertexShader: `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+
+    void main() {
+      vUv = textureMatrix * vec4( position, 1.0 );
+      gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+    }`,
+  fragmentShader: `
+    uniform vec3 color;
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDiffuse2;
+    varying vec4 vUv;
+
+    float blendOverlay( float base, float blend ) {
+      return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
+    }
+
+    vec3 blendOverlay( vec3 base, vec3 blend ) {
+      return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
+    }
+
+    void main() {
+      vec4 base = texture2DProj( tDiffuse, vUv );
+      vec4 blend = texture2D(tDiffuse2, vUv.xy / vUv.w * 0.5 + 0.25);
+      
+      // Blend the reflection with the texture
+      vec3 blended = blendOverlay(base.rgb, blend.rgb);
+
+      gl_FragColor = vec4( blended, 1.0 );
+    }`
+};
+
+
 const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer>();
@@ -114,65 +156,32 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     // === Floor ===
     const floorGeometry = new THREE.PlaneGeometry(300, 300);
     const floorTexture = new THREE.TextureLoader().load(
-      'https://upload.wikimedia.org/wikipedia/commons/2/2c/Chapada_Diamantina_Panorama.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Chapada_Diamantina_Panorama.jpg/1280px-Chapada_Diamantina_Panorama.jpg',
       (texture) => {
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.set(10, 10);
+        if (floorRef.current) {
+            // @ts-ignore
+            floorRef.current.material.uniforms.tDiffuse2.value = texture;
+        }
       }
     );
 
     const floor = new Reflector(floorGeometry, {
+        shader: TexturedReflectorShader,
         clipBias: 0.003,
         textureWidth: window.innerWidth * window.devicePixelRatio,
         textureHeight: window.innerHeight * window.devicePixelRatio,
         color: 0x889999,
     });
-
+    // @ts-ignore
+    floor.material.uniforms.tDiffuse2.value = floorTexture;
+    
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -12;
     scene.add(floor);
     floorRef.current = floor;
-
-    // --- Shader modification to add texture ---
-    // Store original onBeforeRender
-    const originalOnBeforeRender = floor.onBeforeRender.bind(floor);
-    
-    // Create a flag to ensure we only modify the shader once
-    let shaderModified = false;
-
-    floor.onBeforeRender = (renderer, scene, camera) => {
-        // Call the original reflector logic first. This is crucial.
-        originalOnBeforeRender(renderer, scene, camera);
-        
-        // @ts-ignore
-        const material = floor.material as THREE.ShaderMaterial;
-        if (material.uniforms && !shaderModified) {
-            material.uniforms['tDiffuse2'] = { value: floorTexture };
-            material.fragmentShader = `
-                uniform vec3 color;
-                uniform sampler2D tDiffuse;
-                uniform sampler2D tDiffuse2; // Our texture
-                varying vec4 vUv;
-                float blendOverlay( float base, float blend ) {
-                    return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
-                }
-                vec3 blendOverlay( vec3 base, vec3 blend ) {
-                    return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
-                }
-                void main() {
-                    vec4 base = texture2DProj( tDiffuse, vUv );
-                    vec4 blend = texture2D(tDiffuse2, vUv.xy/vUv.w * 0.5 + 0.25);
-                    
-                    // Blend the reflection with the texture
-                    vec3 blended = blendOverlay(base.rgb, blend.rgb);
-
-                    gl_FragColor = vec4( blended, 1.0 );
-                }
-            `;
-            shaderModified = true; // Set flag to true
-        }
-    };
     
     // === Axes Helper ===
     const axesHelper = new THREE.AxesHelper( 5 );
