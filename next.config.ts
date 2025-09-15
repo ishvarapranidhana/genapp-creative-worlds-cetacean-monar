@@ -1,6 +1,5 @@
 
 import type {NextConfig} from 'next';
-import path from 'path';
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -44,28 +43,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  webpack: (config, { isServer }) => {
-    // Add a rule to handle .js files from three.js and its ecosystem
-    config.module.rules.push({
-      test: /\.js$/,
-      include: /node_modules\/(three|@react-three|drei|postprocessing)/,
-      use: {
-        loader: 'babel-loader',
-        options: {
-          presets: ['@babel/preset-react'],
-        },
-      },
-    });
-
-    // Force resolution of a single instance of React
-    config.resolve.alias = {
-        ...config.resolve.alias,
-        'react': path.resolve(__dirname, 'node_modules/react'),
-        'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
-    };
-    
-    return config;
-  }
 };
 
 export default nextConfig;
