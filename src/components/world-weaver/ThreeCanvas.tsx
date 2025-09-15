@@ -147,7 +147,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.autoClear = true;
     currentMount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -598,5 +597,3 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
-
-    
