@@ -37,7 +37,7 @@ function generateInitialConfig(): WorldConfig {
     ...DEFAULT_WORLD_CONFIG,
     global: {
       ...DEFAULT_WORLD_CONFIG.global,
-      grid: { // Add the missing grid configuration
+      grid: { 
         ...DEFAULT_WORLD_CONFIG.global.grid,
       }
     },
@@ -72,7 +72,7 @@ export default function Home() {
         </Sidebar>
 
         <SidebarInset>
-          <ThreeCanvas ref={canvasRef} config={config} />
+          <ThreeCanvas config={config} />
           <div className="absolute top-4 left-4 z-20">
             <SidebarTrigger variant="outline" size="icon" className="shadow-md">
               <PanelLeft />
