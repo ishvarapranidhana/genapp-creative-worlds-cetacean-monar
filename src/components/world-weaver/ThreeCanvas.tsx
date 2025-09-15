@@ -11,8 +11,7 @@ interface ThreeCanvasProps {
   config: WorldConfig;
 }
 
-// Shader for the pulsing plasma effect
-const plasmaVertexShader = `
+const rgbLedVertexShader = `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -20,34 +19,27 @@ const plasmaVertexShader = `
   }
 `;
 
-const plasmaFragmentShader = `
+const rgbLedFragmentShader = `
   varying vec2 vUv;
   uniform float u_time;
-  uniform vec3 u_color;
   uniform float u_rand;
-  
-  float PI = 3.14159265359;
-
-  float plasma(vec2 pos) {
-    float c = 0.0;
-    float time = u_time * 0.5 + u_rand;
-    c += sin(pos.x * 4.0 + time);
-    c += sin(pos.y * 4.0 + time);
-    c += sin((pos.x + pos.y + time) * 4.0);
-    c += sin(sqrt(pos.x * pos.x + pos.y * pos.y) * 4.0 + time);
-    return c / 4.0;
-  }
 
   void main() {
-    vec2 pos = vUv;
-    float p = plasma(pos);
+    float time = u_time * 0.5 + u_rand;
     
-    vec3 color = u_color * (0.5 + 0.5 * sin(PI * p));
+    float r = sin(time * 0.8 + 0.0) * 0.5 + 0.5;
+    float g = sin(time * 0.7 + 2.0) * 0.5 + 0.5;
+    float b = sin(time * 0.9 + 4.0) * 0.5 + 0.5;
+
+    vec3 color = vec3(r, g, b);
     
-    gl_FragColor = vec4(color, 1.0);
+    // Add a bright core
+    float distance = length(vUv - 0.5);
+    float glow = 1.0 - smoothstep(0.0, 0.5, distance);
+    
+    gl_FragColor = vec4(color * (glow + 0.5), 1.0);
   }
 `;
-
 
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
@@ -273,8 +265,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // Calculate maximum extent of the world to adjust camera
     let maxExtent = 0;
     if (enabledLevels.length > 0) {
-      const maxClusterRadius = Math.max(...enabledLevels.map(l => l.clusterRadius));
-      maxExtent = mainRadius + maxClusterRadius;
+      maxExtent = Math.max(...enabledLevels.map((l, i) => {
+        const angle = i * angleStep;
+        const clusterX = mainRadius * Math.cos(angle);
+        const clusterZ = mainRadius * Math.sin(angle);
+        return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + l.clusterRadius;
+      }));
+    } else {
+      maxExtent = 10;
     }
     const frustumSize = Math.max(20, maxExtent * 2.5); // Ensure a minimum size and add padding
     const aspect = mount.clientWidth / mount.clientHeight;
@@ -331,27 +329,26 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             side: THREE.FrontSide,
           });
           
-          const plasmaMaterial = new THREE.ShaderMaterial({
+          const rgbLedMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
-              u_color: { value: new THREE.Color(level.objectConfig.type === 'circle' ? level.objectConfig.color : '#FFFFFF') },
               u_rand: { value: Math.random() * 100.0 }
             },
-            vertexShader: plasmaVertexShader,
-            fragmentShader: plasmaFragmentShader,
+            vertexShader: rgbLedVertexShader,
+            fragmentShader: rgbLedFragmentShader,
             blending: THREE.AdditiveBlending,
             side: THREE.BackSide,
             transparent: true,
           });
 
           const outerShell = new THREE.Mesh(geometry, glassMaterial);
-          const innerCore = new THREE.Mesh(geometry, plasmaMaterial);
+          const innerCore = new THREE.Mesh(geometry, rgbLedMaterial);
           innerCore.scale.set(0.9, 0.9, 0.9);
           
           const ballGroup = new THREE.Group();
           ballGroup.add(outerShell);
           ballGroup.add(innerCore);
-          ballGroup.userData.materials = { glassMaterial, plasmaMaterial };
+          ballGroup.userData.materials = { glassMaterial, rgbLedMaterial };
           
           const lastObj = existingObjects[existingObjects.length - 1] || new THREE.Group();
           ballGroup.position.copy(lastObj.position); // Start at last known position
@@ -372,25 +369,23 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       
       // Update materials and animate positions
       existingObjects.forEach((ballGroup, i) => {
-        const { glassMaterial, plasmaMaterial } = ballGroup.userData.materials;
+        const { rgbLedMaterial } = ballGroup.userData.materials;
         const outerShell = ballGroup.children[0] as THREE.Mesh;
         const innerCore = ballGroup.children[1] as THREE.Mesh;
-        
-        if (level.objectConfig.type === 'circle') {
-          plasmaMaterial.uniforms.u_color.value.set(level.objectConfig.color);
+
+        if (!shaderMaterialsRef.current.includes(rgbLedMaterial)) {
+            shaderMaterialsRef.current.push(rgbLedMaterial);
         }
 
-        if (!shaderMaterialsRef.current.includes(plasmaMaterial)) {
-            shaderMaterialsRef.current.push(plasmaMaterial);
-        }
-
-        const scale = level.objectConfig.type === 'circle' ? level.objectConfig.scale * (0.8 + Math.random() * 0.4) : 1;
+        const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
         
         // Animate position
-        new TWEEN.Tween(ballGroup.position)
-          .to(targetPositions[i], 1000)
-          .easing(TWEEN.Easing.Quadratic.Out)
-          .start();
+        if (targetPositions[i]) {
+            new TWEEN.Tween(ballGroup.position)
+            .to(targetPositions[i], 1000)
+            .easing(TWEEN.Easing.Quadratic.Out)
+            .start();
+        }
           
         // Animate scale
         new TWEEN.Tween(ballGroup.scale)
