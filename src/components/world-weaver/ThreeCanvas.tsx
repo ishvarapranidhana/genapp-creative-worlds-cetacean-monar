@@ -165,7 +165,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       frustumSize * aspect / 2,
       frustumSize / 2,
       frustumSize / -2,
-      0.1,
+      -1000,
       1000
     );
     camera.position.set(10, 10, 10);
@@ -580,4 +580,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
-
