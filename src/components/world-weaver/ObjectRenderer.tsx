@@ -20,8 +20,12 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
 
   useFrame((state) => {
     if (meshRef.current) {
-      meshRef.current.rotation.y += 0.01;
-      meshRef.current.rotation.x += 0.005;
+      // Ensure wireframe materials don't get animated rotation
+      const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
+      if(surfaceType !== 'wireframe') {
+        meshRef.current.rotation.y += 0.01;
+        meshRef.current.rotation.x += 0.005;
+      }
     }
   });
 
@@ -42,50 +46,52 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
     }
   }, [shape.shapeType]);
 
-  const color = new THREE.Color(`rgb(${Math.floor(shape.colorRGBA[0] * 255)}, ${Math.floor(shape.colorRGBA[1] * 255)}, ${Math.floor(shape.colorRGBA[2] * 255)})`);
+  const color = useMemo(() => new THREE.Color(`rgb(${Math.floor(shape.colorRGBA[0] * 255)}, ${Math.floor(shape.colorRGBA[1] * 255)}, ${Math.floor(shape.colorRGBA[2] * 255)})`), [shape.colorRGBA]);
   
   const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
 
   const material = useMemo(() => {
-    switch (surfaceType) {
-      case 'mirror':
-        return new THREE.MeshPhysicalMaterial({
-          color: color,
-          metalness: 1.0,
-          roughness: 0.05,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.1,
-          reflectivity: 0.9,
-        });
-      case 'wireframe':
-        return new THREE.MeshBasicMaterial({ color: color, wireframe: true });
-      case 'liquidPlastic':
-      default:
-        return new THREE.MeshPhysicalMaterial({
-            color: color,
-            transparent: shape.colorRGBA[3] < 1,
-            opacity: shape.colorRGBA[3],
-            roughness: 0.1,
-            metalness: 0.0,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.1,
-            transmission: 0.5,
-            thickness: 0.5,
-            ior: 1.4,
-            reflectivity: 0.8,
-            side: THREE.DoubleSide,
-        });
-    }
-  }, [surfaceType, color, shape.colorRGBA]);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: color,
+      side: THREE.DoubleSide,
+    });
+    return mat;
+  }, [color]);
 
   useEffect(() => {
-    if (meshRef.current && meshRef.current.material) {
-        const mat = meshRef.current.material as THREE.MeshStandardMaterial;
-        mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
-        mat.emissiveIntensity = isSelected ? 0.5 : 0;
-        mat.needsUpdate = true;
+    if (meshRef.current) {
+      const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
+      
+      mat.wireframe = surfaceType === 'wireframe';
+
+      if (surfaceType === 'mirror') {
+        mat.metalness = 1.0;
+        mat.roughness = 0.05;
+        mat.clearcoat = 1.0;
+        mat.clearcoatRoughness = 0.1;
+        mat.transmission = 0.0;
+        mat.reflectivity = 0.9;
+      } else if (surfaceType === 'liquidPlastic') {
+        mat.metalness = 0.0;
+        mat.roughness = 0.1;
+        mat.clearcoat = 1.0;
+        mat.clearcoatRoughness = 0.1;
+        mat.transmission = 0.5;
+        mat.thickness = 0.5;
+        mat.ior = 1.4;
+        mat.reflectivity = 0.8;
+      } else { // Wireframe and other cases
+        mat.metalness = 0.0;
+        mat.roughness = 0.5;
+        mat.transmission = 0.0;
+      }
+      
+      mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
+      mat.emissiveIntensity = isSelected ? 0.5 : 0;
+      
+      mat.needsUpdate = true;
     }
-  }, [isSelected]);
+  }, [surfaceType, isSelected, material]);
 
 
   return (
@@ -143,15 +149,10 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: an
     >
       <circleGeometry args={[1.5, 32]} />
       {texture ? (
-        <meshPhysicalMaterial
+        <meshStandardMaterial
           map={texture}
           transparent
           opacity={0.9}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-          transmission={0.1}
-          thickness={0.5}
-          ior={1.4}
         />
       ) : (
         <meshStandardMaterial color="#6366f1" transparent opacity={0.7} />
@@ -165,7 +166,7 @@ export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick,
     case 'shape':
       return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
     case 'llmBasedImage':
-      return <LLMImagegeRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
+      return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
     default:
       return null;
   }
