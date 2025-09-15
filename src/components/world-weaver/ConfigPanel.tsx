@@ -1,3 +1,4 @@
+
 "use client";
 
 import { WorldConfig, LevelConfig, LevelObjectConfig } from "@/lib/world-config";
@@ -21,6 +22,8 @@ import { saveWorldConfiguration } from "@/app/actions";
 import { WandSparkles, HardDriveDownload } from "lucide-react";
 import LevelConfigControl from "./LevelConfigControl";
 import { ScrollArea } from "../ui/scroll-area";
+import { Separator } from "../ui/separator";
+import { Switch } from "../ui/switch";
 
 interface ConfigPanelProps {
   config: WorldConfig;
@@ -32,6 +35,11 @@ export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps
 
   const handleGlobalChange = <K extends keyof WorldConfig['global']>(key: K, value: WorldConfig['global'][K]) => {
     onConfigChange({ ...config, global: { ...config.global, [key]: value } });
+  };
+  
+  const handleGridChange = <K extends keyof WorldConfig['global']['grid']>(key: K, value: WorldConfig['global']['grid'][K]) => {
+    const newGrid = { ...config.global.grid, [key]: value };
+    handleGlobalChange('grid', newGrid);
   };
 
   const handleLevelChange = (updatedLevel: LevelConfig) => {
@@ -93,6 +101,41 @@ export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps
                   onChange={(e) => handleGlobalChange('backgroundColor', e.target.value)}
                   className="w-full"
                 />
+              </div>
+
+              <Separator />
+
+              <div className="space-y-4">
+                <h4 className="text-sm font-medium">Grid Settings</h4>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="grid-animated">Animate Color</Label>
+                   <Switch
+                    id="grid-animated"
+                    checked={config.global.grid.animated}
+                    onCheckedChange={(checked) => handleGridChange('animated', checked)}
+                  />
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="grid-color-1">Color 1</Label>
+                  <Input
+                    id="grid-color-1"
+                    type="color"
+                    value={config.global.grid.color1}
+                    onChange={(e) => handleGridChange('color1', e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="grid-color-2">Color 2</Label>
+                  <Input
+                    id="grid-color-2"
+                    type="color"
+                    value={config.global.grid.color2}
+                    onChange={(e) => handleGridChange('color2', e.target.value)}
+                    className="w-full"
+                    disabled={!config.global.grid.animated}
+                  />
+                </div>
               </div>
             </div>
           </SidebarGroup>

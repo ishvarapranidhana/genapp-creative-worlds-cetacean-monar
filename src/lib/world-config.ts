@@ -41,6 +41,11 @@ export interface WorldConfig {
     ambientLightIntensity: number;
     backgroundColor: string;
     clusterSeparation: number;
+    grid: {
+      animated: boolean;
+      color1: string;
+      color2: string;
+    };
   };
   levels: LevelConfig[];
 }
@@ -50,6 +55,11 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     ambientLightIntensity: 1.5,
     backgroundColor: '#F0F4F8',
     clusterSeparation: 6,
+    grid: {
+      animated: false,
+      color1: '#00ff00',
+      color2: '#004400',
+    },
   },
   levels: Array.from({ length: 5 }, (_, i) => ({
     id: i + 1,

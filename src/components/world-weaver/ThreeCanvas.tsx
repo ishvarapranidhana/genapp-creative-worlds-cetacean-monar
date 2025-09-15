@@ -101,6 +101,30 @@ const planetFragmentShader = `
     }
 `;
 
+const gridVertexShader = `
+    void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+`;
+
+const gridFragmentShader = `
+    uniform float u_time;
+    uniform vec3 u_color1;
+    uniform vec3 u_color2;
+    uniform bool u_animated;
+
+    void main() {
+        vec3 color;
+        if (u_animated) {
+            float mixFactor = 0.5 * (1.0 + sin(u_time * 2.0));
+            color = mix(u_color1, u_color2, mixFactor);
+        } else {
+            color = u_color1;
+        }
+        gl_FragColor = vec4(color, 1.0);
+    }
+`;
+
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
     const n = 2; // 2D
@@ -182,6 +206,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const clockRef = useRef<THREE.Clock>();
   const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
   const directionalLightRef = useRef<THREE.DirectionalLight>();
+  const gridRef = useRef<THREE.LineSegments>();
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -247,9 +272,32 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     scene.add(ambientLight);
 
     // === Grid Helper ===
-    const gridHelper = new THREE.GridHelper(100, 100, 0x00ff00, 0x004400);
-    gridHelper.receiveShadow = true;
-    scene.add(gridHelper);
+    const size = 100;
+    const divisions = 100;
+    const geometry = new THREE.BufferGeometry();
+    const vertices = [];
+    for (let i = -size / 2; i <= size / 2; i += size / divisions) {
+        vertices.push(i, 0, -size / 2);
+        vertices.push(i, 0, size / 2);
+        vertices.push(-size / 2, 0, i);
+        vertices.push(size / 2, 0, i);
+    }
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    const material = new THREE.ShaderMaterial({
+        vertexShader: gridVertexShader,
+        fragmentShader: gridFragmentShader,
+        uniforms: {
+            u_time: { value: 0 },
+            u_color1: { value: new THREE.Color(config.global.grid.color1) },
+            u_color2: { value: new THREE.Color(config.global.grid.color2) },
+            u_animated: { value: config.global.grid.animated },
+        },
+    });
+    const grid = new THREE.LineSegments(geometry, material);
+    grid.layers.set(1);
+    scene.add(grid);
+    gridRef.current = grid;
+
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
@@ -281,6 +329,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       TWEEN.update();
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
+      
+      if (gridRef.current) {
+          const gridMaterial = gridRef.current.material as THREE.ShaderMaterial;
+          gridMaterial.uniforms.u_time.value = elapsedTime;
+      }
         
       objectGroupRef.current?.children.forEach(obj => {
           const mesh = obj as THREE.Mesh;
@@ -288,9 +341,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           mesh.rotation.y += rotationSpeed;
 
           // Shader time update
-          const material = mesh.material as THREE.ShaderMaterial;
-          if (material.uniforms && material.uniforms.u_time) {
-              material.uniforms.u_time.value = elapsedTime;
+          if (mesh.material instanceof THREE.ShaderMaterial) {
+            const material = mesh.material as THREE.ShaderMaterial;
+            if (material.uniforms && material.uniforms.u_time) {
+                material.uniforms.u_time.value = elapsedTime;
+            }
           }
 
           // Shaking logic
@@ -337,8 +392,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
     const mount = mountRef.current;
+    const grid = gridRef.current;
 
-    if (!scene || !objectGroup || !renderer || !camera || !mount) return;
+    if (!scene || !objectGroup || !renderer || !camera || !mount || !grid) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
@@ -346,6 +402,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (ambientLight) {
         ambientLight.intensity = config.global.ambientLightIntensity;
     }
+    
+    // Update grid
+    const gridMaterial = grid.material as THREE.ShaderMaterial;
+    gridMaterial.uniforms.u_color1.value.set(config.global.grid.color1);
+    gridMaterial.uniforms.u_color2.value.set(config.global.grid.color2);
+    gridMaterial.uniforms.u_animated.value = config.global.grid.animated;
     
     const geometry = new THREE.SphereGeometry(1, 64, 32);
     
@@ -481,9 +543,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
         const material = mesh.material as any; // Can be ShaderMaterial or MeshPhysicalMaterial
 
-        if (level.objectConfig.type === 'planet') {
+        if (level.objectConfig.type === 'planet' && 'color' in level.objectConfig) {
             material.uniforms.u_color.value.set(level.objectConfig.color);
-        } else if (level.objectConfig.type === 'glass') {
+        } else if (level.objectConfig.type === 'glass' && 'color' in level.objectConfig) {
             material.color.set(level.objectConfig.color);
         }
 
@@ -536,5 +598,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
-
-    
