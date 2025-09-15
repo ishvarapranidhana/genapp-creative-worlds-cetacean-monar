@@ -129,7 +129,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         const mesh = new THREE.Mesh(geometry, material);
         
         const angle = Math.random() * 2 * Math.PI;
-        const radius = Math.random() * clusterRadius;
+        // Correct way to get a uniform distribution in a circle
+        const radius = Math.sqrt(Math.random()) * clusterRadius;
 
         mesh.position.x = clusterX + radius * Math.cos(angle);
         mesh.position.y = clusterY + radius * Math.sin(angle);
