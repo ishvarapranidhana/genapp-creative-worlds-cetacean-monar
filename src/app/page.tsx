@@ -12,7 +12,7 @@ import {
   SidebarTrigger,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { PanelRight } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 function generateInitialConfig(): WorldConfig {
@@ -56,7 +56,7 @@ export default function Home() {
   return (
     <SidebarProvider defaultOpen={!isMobile}>
       <div className="relative flex min-h-screen w-full bg-background">
-        <Sidebar side="right" collapsible="icon" className="border-l bg-card/95 backdrop-blur-lg">
+        <Sidebar side="left" collapsible="icon" className="border-r bg-card/95 backdrop-blur-lg">
           <ConfigPanel
             config={config}
             onConfigChange={setConfig}
@@ -66,12 +66,12 @@ export default function Home() {
         </Sidebar>
 
         <SidebarInset>
-          <div className="absolute top-4 right-4 z-20">
+          <ThreeCanvas ref={canvasRef} config={config} />
+          <div className="absolute top-4 left-4 z-20">
             <SidebarTrigger variant="outline" size="icon" className="shadow-md">
-              <PanelRight />
+              <PanelLeft />
             </SidebarTrigger>
           </div>
-          <ThreeCanvas ref={canvasRef} config={config} />
         </SidebarInset>
       </div>
     </SidebarProvider>
