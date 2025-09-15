@@ -33,6 +33,10 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
   const handleObjectSeparationChange = (value: number) => {
     onLevelChange({ ...level, objectSeparation: value });
   };
+  
+  const handleSeparationModeChange = (mode: SeparationMode) => {
+    onLevelChange({ ...level, separationMode: mode });
+  };
 
   const handleVerticalScatterChange = (value: number) => {
     onLevelChange({ ...level, verticalScatter: value });
@@ -40,10 +44,6 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
 
   const handleShakeIntensityChange = (value: number) => {
     onLevelChange({ ...level, shakeIntensity: value });
-  };
-  
-  const handleSeparationModeChange = (mode: SeparationMode) => {
-    onLevelChange({ ...level, separationMode: mode });
   };
 
   const handleObjectTypeChange = (type: ObjectType) => {
@@ -125,7 +125,7 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               step={0.05}
             />
           </div>
-          
+
           <div className="space-y-2">
             <Label>Separation Mode</Label>
             <RadioGroup
