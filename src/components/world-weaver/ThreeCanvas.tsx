@@ -89,45 +89,19 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const cameraRef = useRef<THREE.OrthographicCamera>();
   const controlsRef = useRef<OrbitControls>();
   const objectGroupRef = useRef<THREE.Group>();
+  const pulsingObjectsRef = useRef<THREE.Mesh[]>([]);
+  const clockRef = useRef<THREE.Clock>();
 
   // Effect for initial setup, runs only once
   useEffect(() => {
     if (!mountRef.current) return;
     const currentMount = mountRef.current;
+    
+    clockRef.current = new THREE.Clock();
 
     // === Scene and Renderer ===
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    
-    // Create a custom environment map for reflections
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
-    const context = canvas.getContext('2d');
-    if (context) {
-      const canvases = [];
-      for (let i = 0; i < 6; i++) {
-        const c = document.createElement('canvas');
-        c.width = 128;
-        c.height = 128;
-        const ctx = c.getContext('2d');
-        if (ctx) {
-            ctx.fillStyle = '#888'; // Neutral gray
-            ctx.fillRect(0, 0, 128, 128);
-
-            // 0: px, 1: nx, 2: py, 3: ny, 4: pz, 5: nz
-            if (i === 0 || i === 1 || i === 4 || i === 5) { // Side faces
-                ctx.fillStyle = '#4CAF50'; // Green for grass
-                ctx.fillRect(0, c.height / 2, c.width, c.height / 2);
-            }
-        }
-        canvases.push(c);
-      }
-      const grassCubeTexture = new THREE.CubeTexture(canvases);
-      grassCubeTexture.needsUpdate = true;
-      scene.environment = grassCubeTexture;
-    }
-
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -160,9 +134,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     controlsRef.current = controls;
 
     // === Lights ===
-    const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
-    scene.add(ambientLight);
-
     const directionalLight = new THREE.DirectionalLight(0xffffff, 3.5);
     directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
@@ -211,6 +182,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
+
+      if (clockRef.current) {
+        const elapsedTime = clockRef.current.getElapsedTime();
+        const pulse = (Math.sin(elapsedTime * 2) + 1) / 2; // Oscillates between 0 and 1
+        
+        pulsingObjectsRef.current.forEach(obj => {
+          (obj.material as THREE.MeshStandardMaterial).emissiveIntensity = 1 + pulse * 2; // Pulse from 1 to 3
+        });
+      }
+
       controls.update();
       renderer.render(scene, camera);
     };
@@ -240,30 +221,32 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
-    const ambientLight = scene.children.find(c => c instanceof THREE.AmbientLight) as THREE.AmbientLight;
-    if (ambientLight) ambientLight.intensity = config.global.ambientLightIntensity;
-
-
+    
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
     if (cameraHelper) cameraHelper.update();
 
     // Clear old objects
+    pulsingObjectsRef.current = []; // Clear the pulsing objects array
     while(objectGroup.children.length > 0){
         const obj = objectGroup.children[0];
-        if (obj instanceof THREE.Mesh) {
-            obj.geometry.dispose();
-            if (Array.isArray(obj.material)) {
-                obj.material.forEach(m => m.dispose());
-            } else {
-                obj.material.dispose();
+        if (obj instanceof THREE.Group) {
+          obj.children.forEach((child: any) => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+              if (Array.isArray(child.material)) {
+                child.material.forEach(m => m.dispose());
+              } else {
+                child.material.dispose();
+              }
             }
+          });
         }
         objectGroup.remove(obj);
     }
 
     // Add new objects
-    const geometry = new THREE.IcosahedronGeometry(0.7, 1);
+    const geometry = new THREE.IcosahedronGeometry(0.7, 3);
 
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
@@ -272,11 +255,20 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== "circle") return;
-
-      const material = new THREE.MeshPhysicalMaterial({
+      
+      const glassMaterial = new THREE.MeshPhysicalMaterial({
         color: level.objectConfig.color,
-        metalness: 1.0,
-        roughness: 0.0
+        metalness: 0,
+        roughness: 0.1,
+        transmission: 1.0, // Glass-like
+        thickness: 0.8,
+        reflectivity: 0.9,
+      });
+
+      const neonCoreMaterial = new THREE.MeshStandardMaterial({
+        color: level.objectConfig.color,
+        emissive: level.objectConfig.color,
+        emissiveIntensity: 1,
       });
 
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
@@ -298,22 +290,31 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           continue;
         }
 
-        const mesh = new THREE.Mesh(geometry, material);
+        const ballGroup = new THREE.Group();
+        
+        const outerShell = new THREE.Mesh(geometry, glassMaterial);
+        const innerCore = new THREE.Mesh(geometry, neonCoreMaterial);
+        
+        innerCore.scale.set(0.9, 0.9, 0.9);
+        
+        ballGroup.add(outerShell);
+        ballGroup.add(innerCore);
 
-        mesh.position.x = clusterX + localX;
-        mesh.position.z = clusterZ + localZ;
+        ballGroup.position.x = clusterX + localX;
+        ballGroup.position.z = clusterZ + localZ;
         // Apply vertical scatter
-        mesh.position.y = (Math.random() - 0.5) * 2 * level.verticalScatter;
+        ballGroup.position.y = (Math.random() - 0.5) * 2 * level.verticalScatter;
 
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
-        mesh.scale.set(scale, scale, scale);
+        ballGroup.scale.set(scale, scale, scale);
         
-        mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+        ballGroup.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
 
-        mesh.castShadow = true;
-        mesh.receiveShadow = true; 
-        objectGroup.add(mesh);
+        outerShell.castShadow = true;
+        outerShell.receiveShadow = true; 
+        objectGroup.add(ballGroup);
+        pulsingObjectsRef.current.push(innerCore); // Add core to be animated
         createdCount++;
       }
     });
