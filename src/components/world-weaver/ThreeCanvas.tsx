@@ -105,31 +105,6 @@ const planetFragmentShader = `
     }
 `;
 
-const gridVertexShader = `
-    void main() {
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-`;
-
-const gridFragmentShader = `
-    uniform float u_time;
-    uniform vec3 u_color1;
-    uniform vec3 u_color2;
-    uniform bool u_animated;
-
-    void main() {
-        vec3 color;
-        if (u_animated) {
-            float mixFactor = 0.5 * (1.0 + sin(u_time * 2.0));
-            color = mix(u_color1, u_color2, mixFactor);
-        } else {
-            color = u_color1;
-        }
-        gl_FragColor = vec4(color, 1.0);
-    }
-`;
-
-
 const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config }, ref) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer>();
@@ -140,7 +115,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const clockRef = useRef<THREE.Clock>();
   const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
   const directionalLightRef = useRef<THREE.DirectionalLight>();
-  const gridRef = useRef<THREE.LineSegments>();
+  const gridRef = useRef<THREE.GridHelper>();
   const lastConfigRef = useRef<WorldConfig>();
 
   useImperativeHandle(ref, () => ({
@@ -184,8 +159,8 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       frustumSize * aspect / 2,
       frustumSize / 2,
       frustumSize / -2,
-      -1000,
-      1000
+      0.1,
+      2000
     );
     camera.position.set(10, 10, 10);
     camera.lookAt(scene.position);
@@ -220,32 +195,15 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
 
-    // === Grid Helper ===
-    const size = 100;
-    const divisions = 100;
-    const geometry = new THREE.BufferGeometry();
-    const vertices = [];
-    for (let i = -size / 2; i <= size / 2; i += size / divisions) {
-        vertices.push(i, 0, -size / 2);
-        vertices.push(i, 0, size / 2);
-        vertices.push(-size / 2, 0, i);
-        vertices.push(size / 2, 0, i);
-    }
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    const material = new THREE.ShaderMaterial({
-        vertexShader: gridVertexShader,
-        fragmentShader: gridFragmentShader,
-        uniforms: {
-            u_time: { value: 0 },
-            u_color1: { value: new THREE.Color(config.global.grid.color1) },
-            u_color2: { value: new THREE.Color(config.global.grid.color2) },
-            u_animated: { value: config.global.grid.animated },
-        },
-    });
-    const grid = new THREE.LineSegments(geometry, material);
+    // === Grid and Axes Helpers ===
+    const grid = new THREE.GridHelper( 100, 100 );
+    grid.material.opacity = 0.25;
+    grid.material.transparent = true;
     scene.add(grid);
     gridRef.current = grid;
 
+    const axesHelper = new THREE.AxesHelper( 5 );
+    scene.add( axesHelper );
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
@@ -292,11 +250,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         renderer.setClearColor(new THREE.Color(config.global.backgroundColor));
       }
       
-      if (gridRef.current) {
-          const gridMaterial = gridRef.current.material as THREE.ShaderMaterial;
-          gridMaterial.uniforms.u_time.value = elapsedTime;
-      }
-        
       objectGroupRef.current?.children.forEach(obj => {
           const mesh = obj as THREE.Mesh;
           const rotationSpeed = mesh.userData.rotationSpeed || 0;
@@ -367,10 +320,16 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     // Update grid
     grid.visible = config.global.grid.enabled;
-    const gridMaterial = grid.material as THREE.ShaderMaterial;
-    gridMaterial.uniforms.u_color1.value.set(config.global.grid.color1);
-    gridMaterial.uniforms.u_color2.value.set(config.global.grid.color2);
-    gridMaterial.uniforms.u_animated.value = config.global.grid.animated;
+    const color1 = new THREE.Color(config.global.grid.color1);
+    const color2 = new THREE.Color(config.global.grid.color2);
+    if (config.global.grid.animated) {
+        // We can't animate GridHelper colors easily per-frame without custom shaders,
+        // so we'll just pick one for now. Or we can blend them.
+        const mixedColor = color1.clone().lerp(color2, 0.5);
+        grid.material.color.set(mixedColor);
+    } else {
+        grid.material.color.set(color1);
+    }
     
     const geometry = new THREE.SphereGeometry(1, 64, 32);
     
@@ -639,3 +598,5 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
+    
