@@ -263,6 +263,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
       
       if (rendererRef.current) {
+        renderer.clear();
         if (config.global.backgroundAnimated) {
           const color1 = new THREE.Color(config.global.backgroundColor);
           const color2 = new THREE.Color(config.global.backgroundColor2);
