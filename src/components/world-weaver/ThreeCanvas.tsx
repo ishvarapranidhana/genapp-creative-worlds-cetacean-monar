@@ -382,11 +382,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
         const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
-        let effectiveRadius = level.clusterRadius;
-         if (level.separationMode === 'linear') {
+        let effectiveRadius;
+        if (level.separationMode === 'linear') {
             const count = Math.ceil(Math.sqrt(level.objectCount));
             const size = (count - 1) * level.objectSeparation;
-            const gridRadius = size / Math.sqrt(2);
+            const gridRadius = size / 2;
             effectiveRadius = Math.max(level.clusterRadius, gridRadius);
         } else { // random
             const areaPerObject = Math.PI * Math.pow(level.objectSeparation, 2);
@@ -579,13 +579,13 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             const clusterX = mainRadius * Math.cos(angle);
             const clusterZ = mainRadius * Math.sin(angle);
             
-            let effectiveRadius = l.clusterRadius;
+            let effectiveRadius;
             const maxObjectScale = l.objectConfig.scale * 1.2;
 
             if (l.separationMode === 'linear') {
                 const count = Math.ceil(Math.sqrt(l.objectCount));
                 const size = (count - 1) * l.objectSeparation;
-                const gridRadius = size / Math.sqrt(2);
+                const gridRadius = size / 2;
                 effectiveRadius = Math.max(l.clusterRadius, gridRadius);
             } else { // random
                 const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
@@ -616,3 +616,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
+
+    
