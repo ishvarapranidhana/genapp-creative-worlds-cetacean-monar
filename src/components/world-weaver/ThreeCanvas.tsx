@@ -136,14 +136,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     
     clockRef.current = new THREE.Clock();
     
-    const skyTexture = new THREE.CubeTextureLoader()
-        .setPath('https://threejs.org/examples/textures/cube/skyboxsun25deg/')
-        .load(['px.jpg', 'nx.jpg', 'py.jpg', 'ny.jpg', 'pz.jpg', 'nz.jpg']);
-
     // === Scene and Renderer ===
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.environment = skyTexture;
     
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -204,11 +199,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             const height = currentMount.clientHeight;
             rendererRef.current.setSize(width, height);
             
-            const aspect = width / height;
-            cameraRef.current.left = frustumSize * aspect / -2;
-            cameraRef.current.right = frustumSize * aspect / 2;
-            cameraRef.current.top = frustumSize / 2;
-            cameraRef.current.bottom = frustumSize / -2;
+            // The aspect ratio update is now handled in the config useEffect
+            // to ensure it's in sync with frustum size changes.
+            // We just need to update the projection matrix here.
             cameraRef.current.updateProjectionMatrix();
         }
     };
@@ -253,7 +246,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = sceneRef.current;
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
-    if (!scene || !objectGroup || !renderer) return;
+    const camera = cameraRef.current;
+    const mount = mountRef.current;
+
+    if (!scene || !objectGroup || !renderer || !camera || !mount) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
@@ -269,11 +265,24 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
     const mainRadius = config.global.clusterSeparation;
 
+    // Calculate maximum extent of the world to adjust camera
+    let maxExtent = 0;
+    if (enabledLevels.length > 0) {
+      const maxClusterRadius = Math.max(...enabledLevels.map(l => l.clusterRadius));
+      maxExtent = mainRadius + maxClusterRadius;
+    }
+    const frustumSize = Math.max(20, maxExtent * 2.5); // Ensure a minimum size and add padding
+    const aspect = mount.clientWidth / mount.clientHeight;
+    camera.left = frustumSize * aspect / -2;
+    camera.right = frustumSize * aspect / 2;
+    camera.top = frustumSize / 2;
+    camera.bottom = frustumSize / -2;
+    camera.updateProjectionMatrix();
+
+
     shaderMaterialsRef.current = [];
 
     enabledLevels.forEach((level, index) => {
-      if (level.objectConfig.type !== "circle") return;
-
       if (!objectsByLevelRef.current.has(level.id)) {
         objectsByLevelRef.current.set(level.id, []);
       }
@@ -319,7 +328,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           const plasmaMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
-              u_color: { value: new THREE.Color(level.objectConfig.color) }
+              u_color: { value: new THREE.Color(level.objectConfig.type === 'circle' ? level.objectConfig.color : '#FFFFFF') }
             },
             vertexShader: plasmaVertexShader,
             fragmentShader: plasmaFragmentShader,
@@ -357,13 +366,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       existingObjects.forEach((ballGroup, i) => {
         const { glassMaterial, plasmaMaterial } = ballGroup.userData.materials;
         
-        plasmaMaterial.uniforms.u_color.value.set(level.objectConfig.color);
+        if (level.objectConfig.type === 'circle') {
+          plasmaMaterial.uniforms.u_color.value.set(level.objectConfig.color);
+        }
 
         if (!shaderMaterialsRef.current.includes(plasmaMaterial)) {
             shaderMaterialsRef.current.push(plasmaMaterial);
         }
 
-        const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
+        const scale = level.objectConfig.type === 'circle' ? level.objectConfig.scale * (0.8 + Math.random() * 0.4) : 1;
         
         // Animate position
         new TWEEN.Tween(ballGroup.position)
@@ -396,11 +407,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             objectsByLevelRef.current.set(levelId, []);
         }
     }
-    
-    // This is a bit of a hack to make sure reflections are updated
-    // when objects are added/removed, but not on every frame.
-    scene.environment.needsUpdate = true;
-
 
   }, [config]);
 
