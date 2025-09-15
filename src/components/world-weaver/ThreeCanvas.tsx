@@ -108,21 +108,32 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // Add new objects
     const geometry = new THREE.CircleGeometry(0.5, 32);
 
-    config.levels.forEach(level => {
-      if (!level.enabled || level.objectConfig.type !== 'circle') return;
+    const enabledLevels = config.levels.filter(l => l.enabled);
+    const clusterCount = enabledLevels.length;
+    const angleStep = (2 * Math.PI) / (clusterCount || 1);
+    const mainRadius = 6; // Radius of the main circle on which clusters are placed
+
+    enabledLevels.forEach((level, index) => {
+      if (level.objectConfig.type !== 'circle') return;
 
       const material = new THREE.MeshStandardMaterial({ 
           color: level.objectConfig.color,
           side: THREE.DoubleSide
       });
+      
+      const clusterRadius = 3.5; // Radius of each individual cluster
+      const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
+      const clusterY = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
       for (let i = 0; i < level.objectCount; i++) {
         const mesh = new THREE.Mesh(geometry, material);
         
-        // Simple random positioning within a plane for each level
-        mesh.position.x = (Math.random() - 0.5) * 20;
-        mesh.position.y = (Math.random() - 0.5) * 20;
-        mesh.position.z = level.id * 2; // Use level ID for z-depth
+        const angle = Math.random() * 2 * Math.PI;
+        const radius = Math.random() * clusterRadius;
+
+        mesh.position.x = clusterX + radius * Math.cos(angle);
+        mesh.position.y = clusterY + radius * Math.sin(angle);
+        mesh.position.z = level.id * 0.1; // Small z offset per level to avoid z-fighting
         
         mesh.scale.set(level.objectConfig.scale, level.objectConfig.scale, 1);
         objectGroupRef.current?.add(mesh);
