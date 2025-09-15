@@ -127,6 +127,7 @@ const gridFragmentShader = `
 
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, count: number, k: number) {
+    if (radius <= 0) radius = 0.01;
     const n = 2; // 2D
     const cellSize = radius / Math.sqrt(n);
     const gridWidth = Math.ceil(width / cellSize);
@@ -151,7 +152,9 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
       addSample(new THREE.Vector2(Math.random() * width, Math.random() * height));
     }
 
-    while (active.length > 0 && samples.length < count) {
+    let safetyNet = 10000;
+    while (active.length > 0 && samples.length < count && safetyNet > 0) {
+        safetyNet--;
         const randIndex = Math.floor(Math.random() * active.length);
         const pos = active[randIndex];
         let found = false;
@@ -167,12 +170,11 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
                 // Check neighbors
                 for (let y = -2; y <= 2; y++) {
                     for (let x = -2; x <= 2; x++) {
-                        const neighborGridPos = new THREE.Vector2(gridPos.x + x, gridPos.y + y);
-                        if (
-                            neighborGridPos.x >= 0 && neighborGridPos.x < gridWidth &&
-                            neighborGridPos.y >= 0 && neighborGridPos.y < gridHeight
-                        ) {
-                            const neighbor = grid[neighborGridPos.y * gridWidth + neighborGridPos.x];
+                        const checkX = gridPos.x + x;
+                        const checkY = gridPos.y + y;
+
+                        if ( checkX >= 0 && checkX < gridWidth && checkY >= 0 && checkY < gridHeight ) {
+                            const neighbor = grid[checkY * gridWidth + checkX];
                             if (neighbor && neighbor.distanceTo(newPos) < radius) {
                                 tooClose = true;
                                 break;
@@ -196,8 +198,8 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
     }
     
     // Fallback for when Poisson Disc fails to generate enough points
-    let safetyNet = 1000; // Prevent infinite loops
-    while (samples.length < count && safetyNet > 0) {
+    let fallbackSafetyNet = samples.length * 5; 
+    while (samples.length < count && fallbackSafetyNet > 0) {
         const newPos = new THREE.Vector2(Math.random() * width, Math.random() * height);
         let tooClose = false;
         for (const p of samples) {
@@ -207,13 +209,14 @@ function poissonDiscSampler(width: number, height: number, radius: number, count
             }
         }
         if (!tooClose) {
-            addSample(newPos);
+            samples.push(newPos);
         }
-        safetyNet--;
+        fallbackSafetyNet--;
     }
 
     return samples.slice(0, count);
 }
+
 
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -346,17 +349,20 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       animationFrameId = requestAnimationFrame(animate);
 
       TWEEN.update();
+      controls.update();
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
       
-      if (rendererRef.current && config.global.backgroundAnimated) {
-        const color1 = new THREE.Color(config.global.backgroundColor);
-        const color2 = new THREE.Color(config.global.backgroundColor2);
-        const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
-        const mixedColor = color1.clone().lerp(color2, mixFactor);
-        rendererRef.current.setClearColor(mixedColor);
-      } else if (rendererRef.current) {
-        rendererRef.current.setClearColor(config.global.backgroundColor);
+      if (rendererRef.current) {
+        if (config.global.backgroundAnimated) {
+          const color1 = new THREE.Color(config.global.backgroundColor);
+          const color2 = new THREE.Color(config.global.backgroundColor2);
+          const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
+          const mixedColor = color1.clone().lerp(color2, mixFactor);
+          rendererRef.current.setClearColor(mixedColor);
+        } else {
+          rendererRef.current.setClearColor(config.global.backgroundColor);
+        }
       }
       
       if (gridRef.current) {
@@ -393,8 +399,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             mesh.position.copy(mesh.userData.basePosition).add(new THREE.Vector3(shakeX, shakeY, shakeZ));
           }
       });
-
-      controls.update();
+      
       renderer.render(scene, camera);
     };
     animate();
@@ -426,9 +431,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!scene || !objectGroup || !renderer || !camera || !mount || !grid) return;
 
     // Update global settings
-    if (!config.global.backgroundAnimated) {
-      renderer.setClearColor(config.global.backgroundColor, 1);
-    }
     const ambientLight = scene.getObjectByProperty("type", "AmbientLight") as THREE.AmbientLight;
     if (ambientLight) {
         ambientLight.intensity = config.global.ambientLightIntensity;
@@ -476,35 +478,35 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
       
       let points: THREE.Vector2[] = [];
+      const objectCount = level.objectCount;
 
       if (level.separationMode === 'linear') {
-          const count = level.objectCount;
           const radius = level.clusterRadius;
-          const numPerSide = Math.ceil(Math.sqrt(count));
+          const numPerSide = Math.ceil(Math.sqrt(objectCount));
           const step = (radius * 2) / (numPerSide > 1 ? numPerSide - 1 : 1);
           
+          let count = 0;
           for (let i = 0; i < numPerSide; i++) {
               for (let j = 0; j < numPerSide; j++) {
-                  if (points.length >= count) break;
+                  if (count >= objectCount) break;
                   const x = i * step - radius;
                   const y = j * step - radius;
                    if (x * x + y * y <= radius * radius) {
                       points.push(new THREE.Vector2(x, y));
+                      count++;
                   }
               }
-              if (points.length >= count) break;
+              if (count >= objectCount) break;
           }
-          points = points.slice(0, count);
       } else { // 'random'
           const size = level.clusterRadius * 2;
-          points = poissonDiscSampler(size, size, level.objectSeparation, level.objectCount, 30);
+          points = poissonDiscSampler(size, size, level.objectSeparation, objectCount, 30);
       }
 
 
       const targetPositions: THREE.Vector3[] = [];
-      let addedCount = 0;
       for (const point of points) {
-          if (addedCount >= level.objectCount) break;
+          if (targetPositions.length >= objectCount) break;
           
           let localX, localZ;
           if (level.separationMode === 'linear') {
@@ -522,7 +524,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                   clusterZ + localZ
               );
               targetPositions.push(targetPos);
-              addedCount++;
           }
       }
       
@@ -661,3 +662,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
