@@ -1,3 +1,4 @@
+
 "use client";
 
 import { LevelConfig, LevelObjectConfig, ObjectType } from "@/lib/world-config";
@@ -30,6 +31,10 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
 
   const handleObjectSeparationChange = (value: number) => {
     onLevelChange({ ...level, objectSeparation: value });
+  };
+
+  const handleVerticalScatterChange = (value: number) => {
+    onLevelChange({ ...level, verticalScatter: value });
   };
 
   const handleObjectTypeChange = (type: ObjectType) => {
@@ -100,6 +105,17 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               min={0.1}
               max={5}
               step={0.05}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Vertical Scatter: {level.verticalScatter.toFixed(2)}</Label>
+            <Slider
+              value={[level.verticalScatter]}
+              onValueChange={([val]) => handleVerticalScatterChange(val)}
+              min={0}
+              max={10}
+              step={0.1}
             />
           </div>
 

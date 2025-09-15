@@ -32,7 +32,9 @@ function poissonDiscSampler(width: number, height: number, radius: number, k: nu
     }
 
     // Initial sample
-    addSample(new THREE.Vector2(Math.random() * width, Math.random() * height));
+    if (width > 0 && height > 0) {
+      addSample(new THREE.Vector2(Math.random() * width, Math.random() * height));
+    }
 
     while (active.length > 0 && samples.length < maxAttempts) {
         const randIndex = Math.floor(Math.random() * active.length);
@@ -82,22 +84,30 @@ function poissonDiscSampler(width: number, height: number, radius: number, k: nu
 
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer>();
+  const sceneRef = useRef<THREE.Scene>();
+  const cameraRef = useRef<THREE.OrthographicCamera>();
+  const controlsRef = useRef<OrbitControls>();
+  const objectGroupRef = useRef<THREE.Group>();
 
+  // Effect for initial setup, runs only once
   useEffect(() => {
     if (!mountRef.current) return;
-
     const currentMount = mountRef.current;
 
-    // === Scene Setup ===
+    // === Scene and Renderer ===
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
+
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     currentMount.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
 
-    // === Camera Setup ===
+    // === Camera ===
     const frustumSize = 25;
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
@@ -111,14 +121,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     camera.position.set(10, 10, 10);
     camera.lookAt(scene.position);
     scene.add(camera);
+    cameraRef.current = camera;
     
     // === Controls ===
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
+    controlsRef.current = controls;
 
-    // === Lights & Objects ===
-    const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
+    // === Lights ===
+    const ambientLight = new THREE.AmbientLight(0xffffff);
     scene.add(ambientLight);
 
     const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -129,17 +141,86 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     directionalLight.shadow.camera.near = 0.5;
     directionalLight.shadow.camera.far = 50;
     scene.add(directionalLight);
-    
-    renderer.setClearColor(config.global.backgroundColor, 1);
 
-    // Add grid helper
+    // === Helpers ===
     const gridHelper = new THREE.GridHelper(50, 50);
-    gridHelper.position.y = -0.51; // Position it slightly below the objects
+    gridHelper.position.y = -0.01;
     scene.add(gridHelper);
+    
+    const axesHelper = new THREE.AxesHelper( 5 );
+    scene.add( axesHelper );
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
+    objectGroupRef.current = objectGroup;
 
+    // === Resize Handler ===
+    const handleResize = () => {
+        if (currentMount && rendererRef.current && cameraRef.current) {
+            const width = currentMount.clientWidth;
+            const height = currentMount.clientHeight;
+            rendererRef.current.setSize(width, height);
+            
+            const aspect = width / height;
+            cameraRef.current.left = frustumSize * aspect / -2;
+            cameraRef.current.right = frustumSize * aspect / 2;
+            cameraRef.current.top = frustumSize / 2;
+            cameraRef.current.bottom = frustumSize / -2;
+            cameraRef.current.updateProjectionMatrix();
+        }
+    };
+    window.addEventListener("resize", handleResize);
+
+    // === Animation Loop ===
+    let animationFrameId: number;
+    const animate = () => {
+      animationFrameId = requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    // === Cleanup ===
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      cancelAnimationFrame(animationFrameId);
+      controls.dispose();
+      renderer.dispose();
+      if (currentMount && renderer.domElement) {
+        if (currentMount.contains(renderer.domElement)) {
+          currentMount.removeChild(renderer.domElement);
+        }
+      }
+    };
+  }, []);
+
+  // Effect for updating scene based on config changes
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const objectGroup = objectGroupRef.current;
+    const renderer = rendererRef.current;
+    if (!scene || !objectGroup || !renderer) return;
+
+    // Update global settings
+    const ambientLight = scene.children.find(c => c instanceof THREE.AmbientLight) as THREE.AmbientLight;
+    if (ambientLight) ambientLight.intensity = config.global.ambientLightIntensity;
+    renderer.setClearColor(config.global.backgroundColor, 1);
+
+    // Clear old objects
+    while(objectGroup.children.length > 0){
+        const obj = objectGroup.children[0];
+        if (obj instanceof THREE.Mesh) {
+            obj.geometry.dispose();
+            if (Array.isArray(obj.material)) {
+                obj.material.forEach(m => m.dispose());
+            } else {
+                obj.material.dispose();
+            }
+        }
+        objectGroup.remove(obj);
+    }
+
+    // Add new objects
     const geometry = new THREE.IcosahedronGeometry(0.7, 1);
 
     const enabledLevels = config.levels.filter((l) => l.enabled);
@@ -167,7 +248,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
         mesh.position.x = clusterX + point.x - level.clusterRadius;
         mesh.position.z = clusterZ + point.y - level.clusterRadius;
-        mesh.position.y = Math.random() * 0.2;
+        // Apply vertical scatter
+        mesh.position.y = (Math.random() - 0.5) * 2 * level.verticalScatter;
+
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
         mesh.scale.set(scale, scale, scale);
@@ -179,65 +262,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         objectGroup.add(mesh);
       }
     });
-    
-    // === Resize Handler ===
-    const handleResize = () => {
-        if (currentMount) {
-            const width = currentMount.clientWidth;
-            const height = currentMount.clientHeight;
-            renderer.setSize(width, height);
-            
-            const aspect = width / height;
-            camera.left = frustumSize * aspect / -2;
-            camera.right = frustumSize * aspect / 2;
-            camera.top = frustumSize / 2;
-            camera.bottom = frustumSize / -2;
-            camera.updateProjectionMatrix();
-        }
-    };
-    
-    window.addEventListener("resize", handleResize);
 
-    // === Animation Loop ===
-    let animationFrameId: number;
-    const animate = () => {
-      animationFrameId = requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    // === Cleanup ===
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(animationFrameId);
-      
-      controls.dispose();
-      renderer.dispose();
-      
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          if (object.geometry) {
-            object.geometry.dispose();
-          }
-          if (object.material) {
-            if (Array.isArray(object.material)) {
-              object.material.forEach(material => material.dispose());
-            } else {
-              object.material.dispose();
-            }
-          }
-        }
-      });
-      
-      if (currentMount && renderer.domElement) {
-        // Check to prevent error if already removed
-        if (currentMount.contains(renderer.domElement)) {
-          currentMount.removeChild(renderer.domElement);
-        }
-      }
-    };
   }, [config]);
 
-  return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
+  return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }

@@ -16,7 +16,7 @@ export interface LLMImageConfig {
   imageUrl?: string;
 }
 
-export type LevelObjectConfig = CircleConfig | LLMImageCode;
+export type LevelObjectConfig = CircleConfig | LLMImageConfig;
 
 export interface LevelConfig {
   id: number;
@@ -24,7 +24,8 @@ export interface LevelConfig {
   enabled: boolean;
   objectCount: number;
   clusterRadius: number;
-  objectSeparation: number; // New property
+  objectSeparation: number;
+  verticalScatter: number; // New property
   objectConfig: LevelObjectConfig;
 }
 
@@ -49,7 +50,8 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     enabled: true,
     objectCount: 20 * (i + 1),
     clusterRadius: 3.5,
-    objectSeparation: 0.5, // Default value
+    objectSeparation: 0.5,
+    verticalScatter: 0.2, // Default value
     objectConfig: {
       type: 'circle',
       color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],
