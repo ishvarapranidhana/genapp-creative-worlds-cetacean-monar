@@ -43,12 +43,21 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
 
   const handleObjectTypeChange = (type: ObjectType) => {
     let newObjectConfig: LevelObjectConfig;
-    if (type === 'circle') {
+    const existingColor = 'color' in level.objectConfig ? level.objectConfig.color : '#4098EE';
+    const existingScale = 'scale' in level.objectConfig ? level.objectConfig.scale : 1;
+
+    if (type === 'glass') {
       newObjectConfig = {
-        type: 'circle',
-        color: '#4098EE',
-        scale: 1
+        type: 'glass',
+        color: existingColor,
+        scale: existingScale
       };
+    } else if (type === 'planet') {
+        newObjectConfig = {
+            type: 'planet',
+            color: existingColor,
+            scale: existingScale
+        }
     } else { // llm-image
       newObjectConfig = {
         type: 'llm-image',
@@ -141,7 +150,8 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
                 <SelectValue placeholder="Select object type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="circle">Circle</SelectItem>
+                <SelectItem value="glass">Glass</SelectItem>
+                <SelectItem value="planet">Planet</SelectItem>
                 <SelectItem value="llm-image" disabled>LLM Image (soon)</SelectItem>
               </SelectContent>
             </Select>
@@ -149,7 +159,7 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
           
           <Separator />
 
-          {level.objectConfig.type === 'circle' && (
+          {(level.objectConfig.type === 'glass' || level.objectConfig.type === 'planet') && (
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Color</Label>

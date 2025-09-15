@@ -1,8 +1,14 @@
 
-export type ObjectType = 'circle' | 'llm-image';
+export type ObjectType = 'glass' | 'planet' | 'llm-image';
 
-export interface CircleConfig {
-  type: 'circle';
+export interface GlassConfig {
+  type: 'glass';
+  color: string;
+  scale: number;
+}
+
+export interface PlanetConfig {
+  type: 'planet';
   color: string;
   scale: number;
 }
@@ -16,7 +22,7 @@ export interface LLMImageConfig {
   imageUrl?: string;
 }
 
-export type LevelObjectConfig = CircleConfig | LLMImageConfig;
+export type LevelObjectConfig = GlassConfig | PlanetConfig | LLMImageConfig;
 
 export interface LevelConfig {
   id: number;
@@ -53,9 +59,9 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     clusterRadius: 3.5,
     objectSeparation: 0.5,
     verticalScatter: 0.2,
-    shakeIntensity: 0, // Default to no shaking
+    shakeIntensity: 0,
     objectConfig: {
-      type: 'circle',
+      type: 'glass',
       color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],
       scale: 1,
     },

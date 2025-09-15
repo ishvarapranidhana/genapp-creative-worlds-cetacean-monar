@@ -11,6 +11,96 @@ interface ThreeCanvasProps {
   config: WorldConfig;
 }
 
+// Shader for the planet effect
+const planetVertexShader = `
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vViewPosition;
+
+    void main() {
+        vUv = uv;
+        vNormal = normalize(normalMatrix * normal);
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vViewPosition = -mvPosition.xyz;
+        gl_Position = projectionMatrix * mvPosition;
+    }
+`;
+
+const planetFragmentShader = `
+    uniform float u_time;
+    uniform float u_rand;
+    uniform vec3 u_color;
+
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vViewPosition;
+
+    // 2D Random function
+    float random(vec2 st) {
+        return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+    }
+
+    // 2D Noise function
+    float noise(vec2 st) {
+        vec2 i = floor(st);
+        vec2 f = fract(st);
+
+        float a = random(i);
+        float b = random(i + vec2(1.0, 0.0));
+        float c = random(i + vec2(0.0, 1.0));
+        float d = random(i + vec2(1.0, 1.0));
+
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.y * u.x;
+    }
+
+    // Fractal Brownian Motion
+    float fbm(vec2 st) {
+        float value = 0.0;
+        float amplitude = 0.5;
+        float frequency = 0.0;
+        for (int i = 0; i < 6; i++) {
+            value += amplitude * noise(st);
+            st *= 2.0;
+            amplitude *= 0.5;
+        }
+        return value;
+    }
+
+    void main() {
+        vec3 norm = normalize(vNormal);
+        vec2 uv = vUv;
+        
+        float time = u_time * 0.1 + u_rand * 10.0;
+
+        // Base texture
+        vec2 uv1 = uv * 3.0;
+        float baseNoise = fbm(uv1 + vec2(time * 0.1, 0.0));
+        
+        vec3 landColor = u_color * 0.7;
+        vec3 waterColor = u_color * 0.3;
+
+        float threshold = 0.5;
+        vec3 surfaceColor = mix(waterColor, landColor, smoothstep(threshold - 0.05, threshold + 0.05, baseNoise));
+
+        // Clouds
+        vec2 uv2 = uv * 4.0;
+        float cloudNoise = fbm(uv2 + vec2(time * 0.3, time * 0.2));
+        float cloudCover = smoothstep(0.4, 0.7, cloudNoise);
+        vec3 cloudColor = vec3(1.0, 1.0, 1.0);
+        
+        vec3 finalColor = mix(surfaceColor, cloudColor, cloudCover * 0.5);
+
+        // Atmosphere (Fresnel effect)
+        float fresnel = dot(normalize(vViewPosition), norm);
+        fresnel = pow(1.0 - fresnel, 2.0);
+        vec3 atmosphereColor = u_color * 1.5;
+        finalColor += atmosphereColor * fresnel * 0.4;
+        
+        gl_FragColor = vec4(finalColor, 1.0);
+    }
+`;
+
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
     const n = 2; // 2D
@@ -182,13 +272,18 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       TWEEN.update();
 
-      if (clockRef.current && objectGroupRef.current) {
-        const elapsedTime = clockRef.current.getElapsedTime();
+      const elapsedTime = clockRef.current?.getElapsedTime() || 0;
         
-        objectGroupRef.current.children.forEach(obj => {
+      objectGroupRef.current?.children.forEach(obj => {
           const mesh = obj as THREE.Mesh;
           const rotationSpeed = mesh.userData.rotationSpeed || 0;
           mesh.rotation.y += rotationSpeed;
+
+          // Shader time update
+          const material = mesh.material as THREE.ShaderMaterial;
+          if (material.uniforms && material.uniforms.u_time) {
+              material.uniforms.u_time.value = elapsedTime;
+          }
 
           // Shaking logic
           if (mesh.userData.shakeIntensity > 0 && mesh.userData.basePosition) {
@@ -205,8 +300,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
             mesh.position.copy(mesh.userData.basePosition).add(new THREE.Vector3(shakeX, shakeY, shakeZ));
           }
-        });
-      }
+      });
 
       controls.update();
       renderer.render(scene, camera);
@@ -305,18 +399,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
-        for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
-          const glassMaterial = new THREE.MeshPhysicalMaterial({
-              metalness: 0.1,
-              roughness: 0.05,
-              transmission: 0.9,
-              ior: 1.5,
-              thickness: 0.5,
-              specularIntensity: 1,
-              transparent: true,
-          });
+        for (let i = oldObjectCount; i < newObjectCount; i++) {
+          const rand = Math.random();
 
-          const mesh = new THREE.Mesh(geometry, glassMaterial);
+          const mesh = new THREE.Mesh(geometry); // Material will be set later
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           
@@ -325,7 +411,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           mesh.position.copy(startPos);
           mesh.userData.basePosition = startPos.clone();
           mesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
-          mesh.userData.rand = Math.random();
+          mesh.userData.rand = rand;
+          mesh.userData.objectType = null;
 
           objectGroup.add(mesh);
           existingObjects.push(mesh);
@@ -338,7 +425,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             .easing(TWEEN.Easing.Back.In)
             .onComplete(() => {
                 objectGroup.remove(obj);
-                (obj.material as THREE.Material).dispose();
+                if(Array.isArray(obj.material)) {
+                    obj.material.forEach(m => m.dispose());
+                } else {
+                    obj.material.dispose();
+                }
             })
             .start();
         });
@@ -346,10 +437,46 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       
       // Update materials and animate positions
       existingObjects.forEach((mesh, i) => {
-        const material = mesh.material as THREE.MeshPhysicalMaterial;
+        const objectType = level.objectConfig.type;
+        
+        // Recreate material only if object type changes
+        if (mesh.userData.objectType !== objectType) {
+            if (Array.isArray(mesh.material)) {
+                mesh.material.forEach(m => m.dispose());
+            } else {
+                mesh.material.dispose();
+            }
 
-        if (level.objectConfig.type === 'circle') {
-          material.color.set(level.objectConfig.color);
+            if (objectType === 'planet') {
+                mesh.material = new THREE.ShaderMaterial({
+                    vertexShader: planetVertexShader,
+                    fragmentShader: planetFragmentShader,
+                    uniforms: {
+                        u_time: { value: 0 },
+                        u_rand: { value: mesh.userData.rand },
+                        u_color: { value: new THREE.Color() },
+                    },
+                });
+            } else { // 'glass'
+                mesh.material = new THREE.MeshPhysicalMaterial({
+                    metalness: 0,
+                    roughness: 0.05,
+                    transmission: 0.9,
+                    ior: 1.5,
+                    thickness: 0.5,
+                    specularIntensity: 1,
+                    transparent: true,
+                });
+            }
+            mesh.userData.objectType = objectType;
+        }
+
+        const material = mesh.material as any; // Can be ShaderMaterial or MeshPhysicalMaterial
+
+        if (objectType === 'planet') {
+            material.uniforms.u_color.value.set(level.objectConfig.color);
+        } else if (objectType === 'glass') {
+            material.color.set(level.objectConfig.color);
         }
 
         mesh.userData.shakeIntensity = level.shakeIntensity;
@@ -385,7 +512,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                     .easing(TWEEN.Easing.Back.In)
                     .onComplete(() => {
                         objectGroup.remove(obj);
-                        (obj.material as THREE.Material).dispose();
+                        if(Array.isArray(obj.material)) {
+                            obj.material.forEach(m => m.dispose());
+                        } else {
+                            obj.material.dispose();
+                        }
                     })
                     .start();
             });
