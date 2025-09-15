@@ -91,8 +91,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // === Update Camera Projection ===
     const updateCameraProjection = () => {
-      if (camera) {
-        const aspect = currentMount.clientWidth / currentMount.clientHeight;
+      if (camera && mountRef.current) {
+        const aspect = mountRef.current.clientWidth / mountRef.current.clientHeight;
         const zoomedFrustum = frustumSize / zoomLevel.current;
         camera.left = (zoomedFrustum * aspect) / -2;
         camera.right = (zoomedFrustum * aspect) / 2;
@@ -121,7 +121,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     };
 
     window.addEventListener("resize", handleResize);
-    currentMount.addEventListener("wheel", handleWheel);
+    currentMount.addEventListener("wheel", handleWheel, { passive: false });
     handleResize(); // Initial call
 
     // === Animation Loop ===
