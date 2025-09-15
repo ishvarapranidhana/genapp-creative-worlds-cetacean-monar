@@ -147,10 +147,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const currentMount = mountRef.current;
     
     clockRef.current = new THREE.Clock();
+    
+    const skyTexture = new THREE.CubeTextureLoader()
+        .setPath('https://threejs.org/examples/textures/cube/skyboxsun25deg/')
+        .load(['px.jpg', 'nx.jpg', 'py.jpg', 'ny.jpg', 'pz.jpg', 'nz.jpg']);
 
     // === Scene and Renderer ===
     const scene = new THREE.Scene();
     sceneRef.current = scene;
+    scene.environment = skyTexture;
     
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -192,8 +197,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     directionalLight.shadow.camera.far = 50;
     scene.add(directionalLight);
 
+    const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
+    scene.add(ambientLight);
+
     // === Grid Helper ===
-    const gridHelper = new THREE.GridHelper(100, 100, 0x888888, 0x444444);
+    const gridHelper = new THREE.GridHelper(100, 100, 0x00ff00, 0x004400);
     gridHelper.receiveShadow = true;
     scene.add(gridHelper);
     
@@ -261,6 +269,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
+    const ambientLight = scene.getObjectByProperty("type", "AmbientLight") as THREE.AmbientLight;
+    if (ambientLight) {
+        ambientLight.intensity = config.global.ambientLightIntensity;
+    }
     
     const geometry = new THREE.IcosahedronGeometry(0.7, 3);
     
@@ -308,12 +320,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
         for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
-          const glassMaterial = new THREE.MeshPhysicalMaterial({
-            metalness: 0,
-            roughness: 0,
-            transmission: 1.0,
-            thickness: 1.0,
-            reflectivity: 0.1,
+          const metallicMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0x888888, // Gray color
+            metalness: 1.0,
+            roughness: 0.0,
           });
           
           const starMaterial = new THREE.ShaderMaterial({
@@ -327,14 +337,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             blending: THREE.AdditiveBlending,
           });
 
-          const outerShell = new THREE.Mesh(geometry, glassMaterial);
+          const outerShell = new THREE.Mesh(geometry, metallicMaterial);
           const innerCore = new THREE.Mesh(geometry, starMaterial);
           innerCore.scale.set(0.9, 0.9, 0.9);
           
           const ballGroup = new THREE.Group();
           ballGroup.add(outerShell);
           ballGroup.add(innerCore);
-          ballGroup.userData.materials = { glassMaterial, starMaterial };
+          ballGroup.userData.materials = { metallicMaterial, starMaterial };
           
           const lastObj = existingObjects[existingObjects.length - 1] || new THREE.Group();
           ballGroup.position.copy(lastObj.position); // Start at last known position
@@ -355,12 +365,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       
       // Update materials and animate positions
       existingObjects.forEach((ballGroup, i) => {
-        const { glassMaterial, starMaterial } = ballGroup.userData.materials;
+        const { metallicMaterial, starMaterial } = ballGroup.userData.materials;
         
-        glassMaterial.color.set(level.objectConfig.color);
         starMaterial.uniforms.u_color.value.set(level.objectConfig.color);
 
-        shaderMaterialsRef.current.push(starMaterial);
+        // Only push star material to be updated as metallic material is static
+        if (!shaderMaterialsRef.current.includes(starMaterial)) {
+            shaderMaterialsRef.current.push(starMaterial);
+        }
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
         
@@ -395,8 +407,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             objectsByLevelRef.current.set(levelId, []);
         }
     }
+    
+    // This is a bit of a hack to make sure reflections are updated
+    // when objects are added/removed, but not on every frame.
+    scene.environment.needsUpdate = true;
+
 
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
+    
