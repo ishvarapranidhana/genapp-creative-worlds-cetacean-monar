@@ -135,34 +135,43 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     floorRef.current = floor;
 
     // --- Shader modification to add texture ---
-    floor.onBeforeRender = (renderer, scene, camera, geometry, material) => {
-      // @ts-ignore
-      if (material.uniforms) {
-          // @ts-ignore
-          material.uniforms.tDiffuse2 = { value: floorTexture };
-          // @ts-ignore
-          material.fragmentShader = `
-              uniform vec3 color;
-              uniform sampler2D tDiffuse;
-              uniform sampler2D tDiffuse2; // Our texture
-              varying vec4 vUv;
-              float blendOverlay( float base, float blend ) {
-                  return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
-              }
-              vec3 blendOverlay( vec3 base, vec3 blend ) {
-                  return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
-              }
-              void main() {
-                  vec4 base = texture2DProj( tDiffuse, vUv );
-                  vec4 blend = texture2D(tDiffuse2, vUv.xy/vUv.w * 0.5 + 0.25);
-                  
-                  // Blend the reflection with the texture
-                  vec3 blended = blendOverlay(base.rgb, blend.rgb);
+    // Store original onBeforeRender
+    const originalOnBeforeRender = floor.onBeforeRender.bind(floor);
+    
+    // Create a flag to ensure we only modify the shader once
+    let shaderModified = false;
 
-                  gl_FragColor = vec4( blended, 1.0 );
-              }
-          `;
-      }
+    floor.onBeforeRender = (renderer, scene, camera) => {
+        // Call the original reflector logic first. This is crucial.
+        originalOnBeforeRender(renderer, scene, camera);
+        
+        // @ts-ignore
+        const material = floor.material as THREE.ShaderMaterial;
+        if (material.uniforms && !shaderModified) {
+            material.uniforms['tDiffuse2'] = { value: floorTexture };
+            material.fragmentShader = `
+                uniform vec3 color;
+                uniform sampler2D tDiffuse;
+                uniform sampler2D tDiffuse2; // Our texture
+                varying vec4 vUv;
+                float blendOverlay( float base, float blend ) {
+                    return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
+                }
+                vec3 blendOverlay( vec3 base, vec3 blend ) {
+                    return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
+                }
+                void main() {
+                    vec4 base = texture2DProj( tDiffuse, vUv );
+                    vec4 blend = texture2D(tDiffuse2, vUv.xy/vUv.w * 0.5 + 0.25);
+                    
+                    // Blend the reflection with the texture
+                    vec3 blended = blendOverlay(base.rgb, blend.rgb);
+
+                    gl_FragColor = vec4( blended, 1.0 );
+                }
+            `;
+            shaderModified = true; // Set flag to true
+        }
     };
     
     // === Axes Helper ===
