@@ -1,3 +1,4 @@
+
 "use client";
 
 import { LevelConfig, LevelObjectConfig, ObjectType } from "@/lib/world-config";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import React from "react";
 
 interface LevelConfigControlProps {
   level: LevelConfig;
@@ -48,18 +50,17 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
   };
 
   return (
-    <>
-      <AccordionTrigger className="px-2 hover:no-underline">
-        <div className="flex items-center justify-between w-full">
+    <React.Fragment>
+      <div className="flex items-center justify-between w-full px-2">
+        <AccordionTrigger className="flex-1 hover:no-underline justify-start py-4">
             <span className="font-medium">{level.label}</span>
-            <Switch
-                checked={level.enabled}
-                onCheckedChange={handleEnabledChange}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`Enable ${level.label}`}
-            />
-        </div>
-      </AccordionTrigger>
+        </AccordionTrigger>
+        <Switch
+            checked={level.enabled}
+            onCheckedChange={handleEnabledChange}
+            aria-label={`Enable ${level.label}`}
+        />
+      </div>
       <AccordionContent className="px-2 pt-2">
         <div className={`space-y-4 transition-opacity ${!level.enabled ? 'opacity-50 pointer-events-none' : ''}`}>
           <div className="space-y-2">
@@ -145,6 +146,6 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
           )}
         </div>
       </AccordionContent>
-    </>
+    </React.Fragment>
   );
 }
