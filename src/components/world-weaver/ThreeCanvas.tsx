@@ -366,6 +366,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             const clusterZ = mainRadius * Math.sin(angle);
             
             let effectiveRadius = l.clusterRadius;
+            const maxObjectScale = l.objectConfig.scale * 1.2;
+
             if (l.separationMode === 'linear') {
                 const count = Math.ceil(Math.sqrt(l.objectCount));
                 const size = (count - 1) * l.objectSeparation;
@@ -378,14 +380,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                 effectiveRadius = Math.max(l.clusterRadius, randomRadius);
             }
             
-            const maxObjectScale = l.objectConfig.scale * 1.2; // Use max possible random scale
-            return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius + maxObjectScale;
+            const horizontalExtent = Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius + maxObjectScale;
+            const verticalExtent = l.verticalScatter + maxObjectScale;
+            return Math.max(horizontalExtent, verticalExtent);
         }));
     } else {
         maxExtent = 10;
     }
     
-    const frustumSize = Math.max(20, maxExtent * 2.2) * 2.0;
+    const frustumSize = Math.max(20, maxExtent * 2.0) * 2.0;
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
@@ -405,7 +408,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
        if (level.separationMode === 'linear') {
           const count = Math.ceil(Math.sqrt(level.objectCount));
           const size = (count - 1) * level.objectSeparation;
-          const gridRadius = size / Math.sqrt(2); // Diagonal of the square grid
+          const gridRadius = size / Math.sqrt(2);
           effectiveRadius = Math.max(level.clusterRadius, gridRadius);
       } else { // random
           const areaPerObject = Math.PI * Math.pow(level.objectSeparation, 2);
@@ -579,5 +582,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
-
-    
