@@ -116,6 +116,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
   const directionalLightRef = useRef<THREE.DirectionalLight>();
   const gridRef = useRef<THREE.GridHelper>();
+  const axesRef = useRef<THREE.AxesHelper>();
   const lastConfigRef = useRef<WorldConfig>();
 
   useImperativeHandle(ref, () => ({
@@ -202,7 +203,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     gridRef.current = grid;
 
     const axesHelper = new THREE.AxesHelper( 5 );
+    axesHelper.position.y = 0.01; // Prevent z-fighting with the grid
     scene.add( axesHelper );
+    axesRef.current = axesHelper;
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
@@ -230,15 +233,16 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
+      const renderer = rendererRef.current;
+      const scene = sceneRef.current;
+      const camera = cameraRef.current;
+      if (!renderer || !scene || !camera) return;
 
       TWEEN.update();
       controls.update();
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
       
-      const renderer = rendererRef.current;
-      if (!renderer || !camera) return;
-
       if (config.global.backgroundAnimated) {
         const color1 = new THREE.Color(config.global.backgroundColor);
         const color2 = new THREE.Color(config.global.backgroundColor2);
@@ -322,12 +326,12 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     const color1 = new THREE.Color(config.global.grid.color1);
     const color2 = new THREE.Color(config.global.grid.color2);
     if (config.global.grid.animated) {
-        // We can't animate GridHelper colors easily per-frame without custom shaders,
-        // so we'll just pick one for now. Or we can blend them.
-        const mixedColor = color1.clone().lerp(color2, 0.5);
-        grid.material.color.set(mixedColor);
+        const elapsedTime = clockRef.current?.getElapsedTime() || 0;
+        const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
+        const mixedColor = color1.clone().lerp(color2, mixFactor);
+        (grid.material as THREE.LineBasicMaterial).color.set(mixedColor);
     } else {
-        grid.material.color.set(color1);
+        (grid.material as THREE.LineBasicMaterial).color.set(color1);
     }
     
     const geometry = new THREE.SphereGeometry(1, 64, 32);
@@ -590,6 +594,14 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     camera.far = Math.max(2000, maxExtent * 4);
     camera.updateProjectionMatrix();
 
+    if (gridRef.current) {
+        gridRef.current.scale.set(maxExtent, maxExtent, maxExtent);
+    }
+    if (axesRef.current) {
+        axesRef.current.scale.set(maxExtent * 0.1, maxExtent * 0.1, maxExtent * 0.1);
+    }
+
+
     lastConfigRef.current = JSON.parse(JSON.stringify(config));
 
   }, [config]);
@@ -599,5 +611,4 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
 
-    
     
