@@ -110,7 +110,7 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               value={[level.clusterRadius]}
               onValueChange={([val]) => handleClusterRadiusChange(val)}
               min={0}
-              max={10}
+              max={50}
               step={0.1}
             />
           </div>
