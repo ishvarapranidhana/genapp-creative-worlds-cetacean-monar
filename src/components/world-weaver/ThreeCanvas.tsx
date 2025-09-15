@@ -11,8 +11,8 @@ interface ThreeCanvasProps {
   config: WorldConfig;
 }
 
-// Shader for the pulsing star effect
-const starVertexShader = `
+// Shader for the pulsing plasma effect
+const plasmaVertexShader = `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -20,41 +20,29 @@ const starVertexShader = `
   }
 `;
 
-const starFragmentShader = `
+const plasmaFragmentShader = `
   varying vec2 vUv;
   uniform float u_time;
   uniform vec3 u_color;
-
+  
   float PI = 3.14159265359;
 
+  float plasma(vec2 pos) {
+    float c = 0.0;
+    c += sin(pos.x * 4.0 + u_time);
+    c += sin(pos.y * 4.0 + u_time);
+    c += sin((pos.x + pos.y) * 4.0 + u_time);
+    c += sin(sqrt(pos.x * pos.x + pos.y * pos.y) * 4.0 + u_time);
+    return c / 4.0;
+  }
+
   void main() {
-    vec2 center = vec2(0.5, 0.5);
-    vec2 uv = vUv - center;
-    float dist = length(uv);
-
-    // Pulse effect
-    float pulse = sin(u_time * 2.0) * 0.5 + 0.5;
-    float core_size = 0.05 + pulse * 0.05;
-
-    // Star core
-    float star = smoothstep(core_size, 0.0, dist);
-
-    // Rays
-    float angle = atan(uv.y, uv.x);
-    float rays = 0.0;
-    for (int i = 0; i < 8; i++) {
-        float angle_offset = float(i) * (PI / 4.0);
-        float angle_diff = abs(mod(angle - u_time * 0.1 + angle_offset, PI) - PI / 2.0);
-        rays += pow(1.0 - angle_diff, 20.0);
-    }
-    rays = clamp(rays, 0.0, 1.0);
-    rays *= 1.0 - smoothstep(0.1, 0.6, dist);
-
-    // Final color
-    vec3 color = u_color * (star + rays * 0.4);
-    float alpha = clamp(star + rays * 0.3, 0.0, 1.0);
-
-    gl_FragColor = vec4(color, alpha);
+    vec2 pos = vUv;
+    float p = plasma(pos);
+    
+    vec3 color = u_color * (0.5 + 0.5 * sin(PI * p));
+    
+    gl_FragColor = vec4(color, 1.0);
   }
 `;
 
@@ -320,31 +308,33 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
         for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
-          const metallicMaterial = new THREE.MeshPhysicalMaterial({
-            color: 0x888888, // Gray color
-            metalness: 1.0,
-            roughness: 0.0,
+          const glassMaterial = new THREE.MeshPhysicalMaterial({
+            metalness: 0,
+            roughness: 0,
+            transmission: 1.0,
+            ior: 1.52,
+            thickness: 0.5,
           });
           
-          const starMaterial = new THREE.ShaderMaterial({
+          const plasmaMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
               u_color: { value: new THREE.Color(level.objectConfig.color) }
             },
-            vertexShader: starVertexShader,
-            fragmentShader: starFragmentShader,
-            transparent: true,
+            vertexShader: plasmaVertexShader,
+            fragmentShader: plasmaFragmentShader,
             blending: THREE.AdditiveBlending,
+            side: THREE.BackSide,
           });
 
-          const outerShell = new THREE.Mesh(geometry, metallicMaterial);
-          const innerCore = new THREE.Mesh(geometry, starMaterial);
+          const outerShell = new THREE.Mesh(geometry, glassMaterial);
+          const innerCore = new THREE.Mesh(geometry, plasmaMaterial);
           innerCore.scale.set(0.9, 0.9, 0.9);
           
           const ballGroup = new THREE.Group();
           ballGroup.add(outerShell);
           ballGroup.add(innerCore);
-          ballGroup.userData.materials = { metallicMaterial, starMaterial };
+          ballGroup.userData.materials = { glassMaterial, plasmaMaterial };
           
           const lastObj = existingObjects[existingObjects.length - 1] || new THREE.Group();
           ballGroup.position.copy(lastObj.position); // Start at last known position
@@ -365,13 +355,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       
       // Update materials and animate positions
       existingObjects.forEach((ballGroup, i) => {
-        const { metallicMaterial, starMaterial } = ballGroup.userData.materials;
+        const { glassMaterial, plasmaMaterial } = ballGroup.userData.materials;
         
-        starMaterial.uniforms.u_color.value.set(level.objectConfig.color);
+        plasmaMaterial.uniforms.u_color.value.set(level.objectConfig.color);
 
-        // Only push star material to be updated as metallic material is static
-        if (!shaderMaterialsRef.current.includes(starMaterial)) {
-            shaderMaterialsRef.current.push(starMaterial);
+        if (!shaderMaterialsRef.current.includes(plasmaMaterial)) {
+            shaderMaterialsRef.current.push(plasmaMaterial);
         }
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
@@ -417,5 +406,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
 
     
