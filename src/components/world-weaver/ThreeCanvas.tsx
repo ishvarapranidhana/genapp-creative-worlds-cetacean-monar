@@ -155,7 +155,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.autoClear = true;
+    renderer.autoClear = false;
     currentMount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -263,16 +263,17 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
       
-      if (rendererRef.current) {
-        if (config.global.backgroundAnimated) {
-          const color1 = new THREE.Color(config.global.backgroundColor);
-          const color2 = new THREE.Color(config.global.backgroundColor2);
-          const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
-          const mixedColor = color1.clone().lerp(color2, mixFactor);
-          rendererRef.current.setClearColor(mixedColor);
-        } else {
-          rendererRef.current.setClearColor(new THREE.Color(config.global.backgroundColor));
-        }
+      const renderer = rendererRef.current;
+      if (!renderer || !camera) return;
+
+      if (config.global.backgroundAnimated) {
+        const color1 = new THREE.Color(config.global.backgroundColor);
+        const color2 = new THREE.Color(config.global.backgroundColor2);
+        const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
+        const mixedColor = color1.clone().lerp(color2, mixFactor);
+        renderer.setClearColor(mixedColor);
+      } else {
+        renderer.setClearColor(new THREE.Color(config.global.backgroundColor));
       }
       
       if (gridRef.current) {
@@ -310,9 +311,13 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           }
       });
       
+      renderer.clear();
+      
       // Render main scene (layer 0)
       camera.layers.set(0);
       renderer.render(scene, camera);
+      
+      renderer.clearDepth();
 
       // Render grid (layer 1) on top
       camera.layers.set(1);
@@ -627,3 +632,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
+
+    
