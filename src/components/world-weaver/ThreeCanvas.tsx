@@ -149,6 +149,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     
     const axesHelper = new THREE.AxesHelper( 5 );
     scene.add( axesHelper );
+
+    const cameraHelper = new THREE.CameraHelper(camera);
+    scene.add(cameraHelper);
+
+    const shadowCameraHelper = new THREE.CameraHelper(directionalLight.shadow.camera);
+    scene.add(shadowCameraHelper);
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
