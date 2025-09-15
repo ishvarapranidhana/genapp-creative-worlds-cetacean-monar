@@ -99,7 +99,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     
-    // Add skybox
+    // Add skybox for reflections
     const loader = new THREE.CubeTextureLoader();
     const texture = loader.load([
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/px.jpg',
@@ -109,7 +109,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/pz.jpg',
       'https://threejs.org/examples/textures/cube/skyboxsun25deg/nz.jpg',
     ]);
-    scene.background = texture;
     scene.environment = texture;
 
 
@@ -220,8 +219,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!scene || !objectGroup || !renderer || !camera) return;
 
     // Update global settings
-    // The background is now a texture, but we can set a clear color if needed as a fallback.
-    // renderer.setClearColor(config.global.backgroundColor, 1);
+    renderer.setClearColor(config.global.backgroundColor, 1);
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
@@ -302,3 +300,4 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
 
+    
