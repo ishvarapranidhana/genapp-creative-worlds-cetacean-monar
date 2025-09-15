@@ -89,6 +89,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const cameraRef = useRef<THREE.OrthographicCamera>();
   const controlsRef = useRef<OrbitControls>();
   const objectGroupRef = useRef<THREE.Group>();
+  const ambientLightRef = useRef<THREE.AmbientLight>();
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -143,6 +144,10 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     controlsRef.current = controls;
 
     // === Lights ===
+    const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
+    scene.add(ambientLight);
+    ambientLightRef.current = ambientLight;
+
     const directionalLight = new THREE.DirectionalLight(0xffffff, 3.5);
     directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
@@ -216,10 +221,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
-    if (!scene || !objectGroup || !renderer || !camera) return;
+    const ambientLight = ambientLightRef.current;
+    if (!scene || !objectGroup || !renderer || !camera || !ambientLight) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
+    ambientLight.intensity = config.global.ambientLightIntensity;
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
