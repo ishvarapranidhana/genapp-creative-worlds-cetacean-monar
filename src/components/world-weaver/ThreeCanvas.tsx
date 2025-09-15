@@ -10,12 +10,13 @@ interface ThreeCanvasProps {
 
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
-  const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
-  const objectGroupRef = useRef<THREE.Group | null>(null);
+
+  // Use stable refs for Three.js objects
+  const rendererRef = useRef<THREE.WebGLRenderer>();
+  const sceneRef = useRef<THREE.Scene>();
+  const cameraRef = useRef<THREE.OrthographicCamera>();
+  const objectGroupRef = useRef<THREE.Group>();
+  const geometryRef = useRef<THREE.CircleGeometry>();
 
   // Initial setup effect, runs once
   useEffect(() => {
@@ -23,31 +24,38 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
     const currentMount = mountRef.current;
 
+    // Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
+    // Camera
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const frustumSize = 25;
     const camera = new THREE.OrthographicCamera(
-        frustumSize * aspect / -2, 
-        frustumSize * aspect / 2, 
-        frustumSize / 2, 
-        frustumSize / -2, 
-        0.1, 
-        100
+      (frustumSize * aspect) / -2,
+      (frustumSize * aspect) / 2,
+      frustumSize / 2,
+      frustumSize / -2,
+      0.1,
+      100
     );
     camera.position.z = 10;
     cameraRef.current = camera;
 
+    // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
     rendererRef.current = renderer;
     currentMount.appendChild(renderer.domElement);
-    
+
+    // Object Group
     const objectGroup = new THREE.Group();
     objectGroupRef.current = objectGroup;
     scene.add(objectGroup);
+    
+    // Geometry
+    geometryRef.current = new THREE.CircleGeometry(0.5, 32);
 
     const animate = () => {
       if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return;
@@ -61,25 +69,25 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         const width = mountRef.current.clientWidth;
         const height = mountRef.current.clientHeight;
         rendererRef.current.setSize(width, height);
-        
+
         const newAspect = width / height;
-        cameraRef.current.left = frustumSize * newAspect / -2;
-        cameraRef.current.right = frustumSize * newAspect / 2;
+        cameraRef.current.left = (frustumSize * newAspect) / -2;
+        cameraRef.current.right = (frustumSize * newAspect) / 2;
         cameraRef.current.top = frustumSize / 2;
         cameraRef.current.bottom = frustumSize / -2;
         cameraRef.current.updateProjectionMatrix();
       }
     };
-    window.addEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener("resize", handleResize);
       if (mountRef.current && rendererRef.current) {
-        // Check if renderer.domElement is a child of currentMount before removing
         if (currentMount.contains(rendererRef.current.domElement)) {
           currentMount.removeChild(rendererRef.current.domElement);
         }
       }
+      geometryRef.current?.dispose();
     };
   }, []);
 
@@ -88,54 +96,60 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = sceneRef.current;
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
+    const geometry = geometryRef.current;
 
-    if (!scene || !objectGroup || !renderer) return;
+    if (!scene || !objectGroup || !renderer || !geometry) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
-    
+
+    // Clear old objects
     while (objectGroup.children.length > 0) {
       const child = objectGroup.children[0];
       objectGroup.remove(child);
-      // It's good practice to dispose of geometries and materials if they are not reused
       if (child instanceof THREE.Mesh) {
-          child.geometry.dispose();
-          child.material.dispose();
+        // Only dispose material, geometry is shared
+        child.material.dispose();
       }
     }
 
-    const enabledLevels = config.levels.filter(l => l.enabled);
+    const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
     const mainRadius = 6;
 
     enabledLevels.forEach((level, index) => {
-      if (level.objectConfig.type !== 'circle') return;
+      if (level.objectConfig.type !== "circle") return;
 
-      const geometry = new THREE.CircleGeometry(0.5, 32);
-      const material = new THREE.MeshBasicMaterial({ 
-          color: level.objectConfig.color
+      const material = new THREE.MeshBasicMaterial({
+        color: level.objectConfig.color,
+        wireframe: true,
       });
-      
+
       const clusterRadius = 3.5;
-      const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
-      const clusterY = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
+      const clusterX =
+        clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
+      const clusterY =
+        clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
       for (let i = 0; i < level.objectCount; i++) {
         const mesh = new THREE.Mesh(geometry, material);
-        
+
         const angle = Math.random() * 2 * Math.PI;
         const radius = Math.sqrt(Math.random()) * clusterRadius;
 
         mesh.position.x = clusterX + radius * Math.cos(angle);
         mesh.position.y = clusterY + radius * Math.sin(angle);
         mesh.position.z = 0;
-        
-        mesh.scale.set(level.objectConfig.scale, level.objectConfig.scale, 1);
+
+        mesh.scale.set(
+          level.objectConfig.scale,
+          level.objectConfig.scale,
+          1
+        );
         objectGroup.add(mesh);
       }
     });
-
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full outline-none" tabIndex={0} />;
