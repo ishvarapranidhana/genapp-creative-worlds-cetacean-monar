@@ -263,7 +263,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
       
       if (rendererRef.current) {
-        renderer.clear();
         if (config.global.backgroundAnimated) {
           const color1 = new THREE.Color(config.global.backgroundColor);
           const color2 = new THREE.Color(config.global.backgroundColor2);
@@ -273,6 +272,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         } else {
           rendererRef.current.setClearColor(new THREE.Color(config.global.backgroundColor));
         }
+        renderer.clear();
       }
       
       if (gridRef.current) {
@@ -384,16 +384,18 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
         let effectiveRadius;
+        const maxObjectScale = level.objectConfig.scale * 1.2;
+
         if (level.separationMode === 'linear') {
             const count = Math.ceil(Math.sqrt(level.objectCount));
             const size = (count - 1) * level.objectSeparation;
             const gridRadius = size / 2;
-            effectiveRadius = Math.max(level.clusterRadius, gridRadius);
+            effectiveRadius = Math.max(level.clusterRadius, gridRadius) + maxObjectScale;
         } else { // random
             const areaPerObject = Math.PI * Math.pow(level.objectSeparation, 2);
             const totalArea = level.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
             const randomRadius = Math.sqrt(totalArea / Math.PI);
-            effectiveRadius = Math.max(level.clusterRadius, randomRadius);
+            effectiveRadius = Math.max(level.clusterRadius, randomRadius) + maxObjectScale;
         }
 
         const targetPositions: THREE.Vector3[] = [];
@@ -587,15 +589,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                 const count = Math.ceil(Math.sqrt(l.objectCount));
                 const size = (count - 1) * l.objectSeparation;
                 const gridRadius = size / 2;
-                effectiveRadius = Math.max(l.clusterRadius, gridRadius);
+                effectiveRadius = Math.max(l.clusterRadius, gridRadius) + maxObjectScale;
             } else { // random
                 const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
                 const totalArea = l.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
                 const randomRadius = Math.sqrt(totalArea / Math.PI);
-                effectiveRadius = Math.max(l.clusterRadius, randomRadius);
+                effectiveRadius = Math.max(l.clusterRadius, randomRadius) + maxObjectScale;
             }
             
-            const horizontalExtent = Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius + maxObjectScale;
+            const horizontalExtent = Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius;
             const verticalExtent = l.verticalScatter + maxObjectScale;
             return Math.max(horizontalExtent, verticalExtent);
         }));
