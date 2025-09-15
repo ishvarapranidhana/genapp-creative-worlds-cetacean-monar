@@ -93,13 +93,32 @@ export default function ConfigPanel({ config, onConfigChange }: ConfigPanelProps
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="bg-color">Background Color</Label>
+                <Label htmlFor="bg-color">Background Color 1</Label>
                 <Input
                   id="bg-color"
                   type="color"
                   value={config.global.backgroundColor}
                   onChange={(e) => handleGlobalChange('backgroundColor', e.target.value)}
                   className="w-full"
+                />
+              </div>
+               <div className="space-y-2">
+                <Label htmlFor="bg-color-2">Background Color 2</Label>
+                <Input
+                  id="bg-color-2"
+                  type="color"
+                  value={config.global.backgroundColor2}
+                  onChange={(e) => handleGlobalChange('backgroundColor2', e.target.value)}
+                  className="w-full"
+                  disabled={!config.global.backgroundAnimated}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="bg-animated">Animate Background</Label>
+                <Switch
+                  id="bg-animated"
+                  checked={config.global.backgroundAnimated}
+                  onCheckedChange={(checked) => handleGlobalChange('backgroundAnimated', checked)}
                 />
               </div>
 

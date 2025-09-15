@@ -330,6 +330,16 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
       
+      if (rendererRef.current && config.global.backgroundAnimated) {
+        const color1 = new THREE.Color(config.global.backgroundColor);
+        const color2 = new THREE.Color(config.global.backgroundColor2);
+        const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
+        const mixedColor = color1.clone().lerp(color2, mixFactor);
+        rendererRef.current.setClearColor(mixedColor);
+      } else if (rendererRef.current) {
+        rendererRef.current.setClearColor(config.global.backgroundColor);
+      }
+      
       if (gridRef.current) {
           const gridMaterial = gridRef.current.material as THREE.ShaderMaterial;
           gridMaterial.uniforms.u_time.value = elapsedTime;
@@ -397,7 +407,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     if (!scene || !objectGroup || !renderer || !camera || !mount || !grid) return;
 
     // Update global settings
-    renderer.setClearColor(config.global.backgroundColor, 1);
+    if (!config.global.backgroundAnimated) {
+      renderer.setClearColor(config.global.backgroundColor, 1);
+    }
     const ambientLight = scene.getObjectByProperty("type", "AmbientLight") as THREE.AmbientLight;
     if (ambientLight) {
         ambientLight.intensity = config.global.ambientLightIntensity;
@@ -451,7 +463,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           const count = level.objectCount;
           const radius = level.clusterRadius;
           const numPerSide = Math.ceil(Math.sqrt(count));
-          const step = (radius * 2) / (numPerSide - 1);
+          const step = (radius * 2) / (numPerSide > 1 ? numPerSide - 1 : 1);
           
           for (let i = 0; i < numPerSide; i++) {
               for (let j = 0; j < numPerSide; j++) {

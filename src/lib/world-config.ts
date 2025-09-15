@@ -42,6 +42,8 @@ export interface WorldConfig {
   global: {
     ambientLightIntensity: number;
     backgroundColor: string;
+    backgroundColor2: string;
+    backgroundAnimated: boolean;
     clusterSeparation: number;
     grid: {
       enabled: boolean;
@@ -57,6 +59,8 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
   global: {
     ambientLightIntensity: 1.5,
     backgroundColor: '#F0F4F8',
+    backgroundColor2: '#B0B4B8',
+    backgroundAnimated: false,
     clusterSeparation: 6,
     grid: {
       enabled: true,
