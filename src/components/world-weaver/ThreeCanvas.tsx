@@ -30,10 +30,10 @@ const plasmaFragmentShader = `
 
   float plasma(vec2 pos) {
     float c = 0.0;
-    float time = u_time + u_rand;
+    float time = u_time * 0.5 + u_rand;
     c += sin(pos.x * 4.0 + time);
     c += sin(pos.y * 4.0 + time);
-    c += sin((pos.x + pos.y) * 4.0 + time);
+    c += sin((pos.x + pos.y + time) * 4.0);
     c += sin(sqrt(pos.x * pos.x + pos.y * pos.y) * 4.0 + time);
     return c / 4.0;
   }
@@ -328,6 +328,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             transmission: 1.0,
             ior: 1.52,
             thickness: 0.5,
+            side: THREE.FrontSide,
           });
           
           const plasmaMaterial = new THREE.ShaderMaterial({
@@ -340,6 +341,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             fragmentShader: plasmaFragmentShader,
             blending: THREE.AdditiveBlending,
             side: THREE.BackSide,
+            transparent: true,
           });
 
           const outerShell = new THREE.Mesh(geometry, glassMaterial);
@@ -371,6 +373,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Update materials and animate positions
       existingObjects.forEach((ballGroup, i) => {
         const { glassMaterial, plasmaMaterial } = ballGroup.userData.materials;
+        const outerShell = ballGroup.children[0] as THREE.Mesh;
+        const innerCore = ballGroup.children[1] as THREE.Mesh;
         
         if (level.objectConfig.type === 'circle') {
           plasmaMaterial.uniforms.u_color.value.set(level.objectConfig.color);
@@ -394,8 +398,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           .easing(TWEEN.Easing.Quadratic.Out)
           .start();
 
-        ballGroup.children[0].castShadow = true;
-        ballGroup.children[0].receiveShadow = true;
+        outerShell.castShadow = true;
+        outerShell.receiveShadow = true;
+        
+        innerCore.castShadow = false;
+        innerCore.receiveShadow = false;
       });
     });
 
