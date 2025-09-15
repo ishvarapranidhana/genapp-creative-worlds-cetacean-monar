@@ -90,14 +90,13 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         metalness: 0.5
       });
 
-      const clusterRadius = 3.5;
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
       for (let i = 0; i < level.objectCount; i++) {
         const mesh = new THREE.Mesh(geometry, material);
         const angle = Math.random() * 2 * Math.PI;
-        const radius = Math.sqrt(Math.random()) * clusterRadius;
+        const radius = Math.sqrt(Math.random()) * level.clusterRadius;
 
         mesh.position.x = clusterX + radius * Math.cos(angle);
         mesh.position.z = clusterZ + radius * Math.sin(angle);

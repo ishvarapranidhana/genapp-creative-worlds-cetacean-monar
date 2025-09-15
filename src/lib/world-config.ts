@@ -22,6 +22,7 @@ export interface LevelConfig {
   label: string;
   enabled: boolean;
   objectCount: number;
+  clusterRadius: number;
   objectConfig: LevelObjectConfig;
 }
 
@@ -43,6 +44,7 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     label: `Level ${i + 1}`,
     enabled: true,
     objectCount: 20 * (i + 1),
+    clusterRadius: 3.5,
     objectConfig: {
       type: 'circle',
       color: ['#4D94DB', '#5B92CB', '#698FB9', '#768DA8', '#848C96'][i],

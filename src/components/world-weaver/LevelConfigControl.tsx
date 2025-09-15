@@ -25,6 +25,10 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
     onLevelChange({ ...level, objectCount: value });
   };
 
+  const handleClusterRadiusChange = (value: number) => {
+    onLevelChange({ ...level, clusterRadius: value });
+  };
+
   const handleObjectTypeChange = (type: ObjectType) => {
     let newObjectConfig: LevelObjectConfig;
     if (type === 'circle') {
@@ -71,6 +75,17 @@ export default function LevelConfigControl({ level, onLevelChange }: LevelConfig
               min={1}
               max={500}
               step={1}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Cluster Radius: {level.clusterRadius.toFixed(2)}</Label>
+            <Slider
+              value={[level.clusterRadius]}
+              onValueChange={([val]) => handleClusterRadiusChange(val)}
+              min={0}
+              max={10}
+              step={0.1}
             />
           </div>
 
