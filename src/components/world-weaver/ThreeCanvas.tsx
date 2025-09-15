@@ -108,13 +108,14 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     // === Floor ===
     const floorGeometry = new THREE.PlaneGeometry(1000, 1000);
     const floorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x888888,
+        color: 0xffffff,
         metalness: 1.0,
         roughness: 0.1,
     });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
+    floor.name = "floor";
     scene.add(floor);
     
     // === Axes Helper ===
@@ -159,7 +160,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       const scene = sceneRef.current;
       const camera = cameraRef.current;
       const controls = controlsRef.current;
-      const latestConfig = lastConfigRef.current;
+      const latestConfig = config;
 
       if (!renderer || !scene || !camera || !controls || !latestConfig) return;
 
@@ -174,9 +175,13 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
         const mixedColor = color1.clone().lerp(color2, mixFactor);
         renderer.setClearColor(mixedColor);
+        scene.background = mixedColor;
       } else {
-        renderer.setClearColor(new THREE.Color(latestConfig.global.backgroundColor));
+        const bgColor = new THREE.Color(latestConfig.global.backgroundColor)
+        renderer.setClearColor(bgColor);
+        scene.background = bgColor;
       }
+      scene.environment = scene.background;
       
       objectGroupRef.current?.children.forEach(obj => {
           const mesh = obj as THREE.Mesh;
@@ -393,8 +398,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       
       existingObjects.forEach((mesh) => {
         const objectType = level.objectConfig.type;
-        const lastLevel = lastConfig?.levels.find(l => l.id === level.id);
-
+        
         if (mesh.userData.objectType !== objectType) {
             mesh.geometry.dispose();
             if (geometries[objectType]) {
