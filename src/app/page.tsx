@@ -29,11 +29,9 @@ export default function Home() {
 
         <SidebarInset>
           <div className="absolute top-4 right-4 z-20">
-            <SidebarTrigger asChild>
-              <Button variant="outline" size="icon" className="shadow-md">
-                <PanelRight />
-                <span className="sr-only">Toggle Panel</span>
-              </Button>
+            <SidebarTrigger variant="outline" size="icon" className="shadow-md">
+              <PanelRight />
+              <span className="sr-only">Toggle Panel</span>
             </SidebarTrigger>
           </div>
           <ThreeCanvas config={config} />
