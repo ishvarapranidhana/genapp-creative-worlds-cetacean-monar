@@ -116,13 +116,19 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     scene.add(ambientLight);
     
     // === Floor ===
+    const floorTexture = new THREE.TextureLoader().load('https://i.imgur.com/g6tV2D5.jpeg');
+    floorTexture.wrapS = THREE.RepeatWrapping;
+    floorTexture.wrapT = THREE.RepeatWrapping;
+    floorTexture.repeat.set(10, 10);
+
     const floorGeometry = new THREE.PlaneGeometry(300, 300);
     const floorMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0x0f1419,
+        map: floorTexture,
+        color: 0xffffff,
         metalness: 0.9,
         roughness: 0.1,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0.8,
         clearcoat: 1.0,
         clearcoatRoughness: 0.05,
         reflectivity: 0.9,
@@ -206,19 +212,21 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       const bgColor1 = new THREE.Color(currentConfig.global.backgroundColor);
       const bgColor2 = new THREE.Color(currentConfig.global.backgroundColor2);
       
-      if (currentConfig.global.backgroundAnimated) {
-        const t = (1 + Math.sin(elapsedTime * 0.5)) / 2;
-        const bgColor = bgColor1.clone().lerp(bgColor2, t);
-        if (scene.background instanceof THREE.Color) {
-            scene.background.copy(bgColor);
+      if (scene.background instanceof RGBELoader) {
+        if (currentConfig.global.backgroundAnimated) {
+          const t = (1 + Math.sin(elapsedTime * 0.5)) / 2;
+          const bgColor = bgColor1.clone().lerp(bgColor2, t);
+           if (scene.background instanceof THREE.Color) {
+              scene.background.copy(bgColor);
+          } else {
+              scene.background = bgColor;
+          }
         } else {
-            scene.background = bgColor;
-        }
-      } else {
-        if (scene.background instanceof THREE.Color) {
-            scene.background.copy(bgColor1);
-        } else {
-            scene.background = bgColor1;
+          if (scene.background instanceof THREE.Color) {
+              scene.background.copy(bgColor1);
+          } else {
+              scene.background = bgColor1;
+          }
         }
       }
       
