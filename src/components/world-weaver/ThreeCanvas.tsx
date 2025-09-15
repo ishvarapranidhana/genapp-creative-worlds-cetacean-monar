@@ -137,6 +137,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
   const directionalLightRef = useRef<THREE.DirectionalLight>();
   const gridRef = useRef<THREE.LineSegments>();
+  const lastConfigRef = useRef<WorldConfig>();
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -337,6 +338,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const grid = gridRef.current;
 
     if (!scene || !objectGroup || !renderer || !camera || !mount || !grid) return;
+    
+    const lastConfig = lastConfigRef.current;
 
     // Update global settings
     const ambientLight = scene.getObjectByProperty("type", "AmbientLight") as THREE.AmbientLight;
@@ -358,141 +361,130 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
     const mainRadius = config.global.clusterSeparation;
 
-    let maxExtent = 0;
-    if (enabledLevels.length > 0) {
-        maxExtent = Math.max(...enabledLevels.map((l, i) => {
-            const angle = i * angleStep;
-            const clusterX = mainRadius * Math.cos(angle);
-            const clusterZ = mainRadius * Math.sin(angle);
-            
-            let effectiveRadius = l.clusterRadius;
-            const maxObjectScale = l.objectConfig.scale * 1.2;
-
-            if (l.separationMode === 'linear') {
-                const count = Math.ceil(Math.sqrt(l.objectCount));
-                const size = (count - 1) * l.objectSeparation;
-                const gridRadius = size / Math.sqrt(2);
-                effectiveRadius = Math.max(l.clusterRadius, gridRadius);
-            } else { // random
-                const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
-                const totalArea = l.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
-                const randomRadius = Math.sqrt(totalArea / Math.PI);
-                effectiveRadius = Math.max(l.clusterRadius, randomRadius);
-            }
-            
-            const horizontalExtent = Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius + maxObjectScale;
-            const verticalExtent = l.verticalScatter + maxObjectScale;
-            return Math.max(horizontalExtent, verticalExtent);
-        }));
-    } else {
-        maxExtent = 10;
-    }
-    
-    const frustumSize = Math.max(20, maxExtent * 2.0) * 2.0;
-    const aspect = mount.clientWidth / mount.clientHeight;
-    camera.left = frustumSize * aspect / -2;
-    camera.right = frustumSize * aspect / 2;
-    camera.top = frustumSize / 2;
-    camera.bottom = frustumSize / -2;
-    camera.updateProjectionMatrix();
+    const hasLayoutChanged = (level, lastLevel) => {
+        if (!lastLevel) return true;
+        return level.objectCount !== lastLevel.objectCount ||
+               level.clusterRadius !== lastLevel.clusterRadius ||
+               level.objectSeparation !== lastLevel.objectSeparation ||
+               level.verticalScatter !== lastLevel.verticalScatter ||
+               level.separationMode !== lastLevel.separationMode;
+    };
 
     enabledLevels.forEach((level, index) => {
       if (!objectsByLevelRef.current.has(level.id)) {
         objectsByLevelRef.current.set(level.id, []);
       }
+      const existingObjects = objectsByLevelRef.current.get(level.id)!;
+      const lastLevel = lastConfig?.levels.find(l => l.id === level.id);
 
-      const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
-      const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
-      
-      let effectiveRadius = level.clusterRadius;
-       if (level.separationMode === 'linear') {
+      // Only recalculate positions if layout-related properties have changed
+      if (hasLayoutChanged(level, lastLevel) || existingObjects.length !== level.objectCount) {
+        const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
+        const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
+
+        let effectiveRadius = level.clusterRadius;
+         if (level.separationMode === 'linear') {
+            const count = Math.ceil(Math.sqrt(level.objectCount));
+            const size = (count - 1) * level.objectSeparation;
+            const gridRadius = size / Math.sqrt(2);
+            effectiveRadius = Math.max(level.clusterRadius, gridRadius);
+        } else { // random
+            const areaPerObject = Math.PI * Math.pow(level.objectSeparation, 2);
+            const totalArea = level.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
+            const randomRadius = Math.sqrt(totalArea / Math.PI);
+            effectiveRadius = Math.max(level.clusterRadius, randomRadius);
+        }
+
+        const targetPositions: THREE.Vector3[] = [];
+
+        if (level.separationMode === 'linear') {
           const count = Math.ceil(Math.sqrt(level.objectCount));
-          const size = (count - 1) * level.objectSeparation;
-          const gridRadius = size / Math.sqrt(2);
-          effectiveRadius = Math.max(level.clusterRadius, gridRadius);
-      } else { // random
-          const areaPerObject = Math.PI * Math.pow(level.objectSeparation, 2);
-          const totalArea = level.objectCount * areaPerObject / 0.5;
-          const randomRadius = Math.sqrt(totalArea / Math.PI);
-          effectiveRadius = Math.max(level.clusterRadius, randomRadius);
-      }
+          const step = level.objectSeparation;
+          const size = (count - 1) * step;
+          
+          for (let i = 0; i < count; i++) {
+            for (let j = 0; j < count; j++) {
+              if (targetPositions.length >= level.objectCount) break;
+              const x = clusterX - size / 2 + i * step;
+              const z = clusterZ - size / 2 + j * step;
 
-      const targetPositions: THREE.Vector3[] = [];
-
-      if (level.separationMode === 'linear') {
-        const count = Math.ceil(Math.sqrt(level.objectCount));
-        const step = level.objectSeparation;
-        const size = (count - 1) * step;
-        
-        for (let i = 0; i < count; i++) {
-          for (let j = 0; j < count; j++) {
-            if (targetPositions.length >= level.objectCount) break;
-            const x = clusterX - size / 2 + i * step;
-            const z = clusterZ - size / 2 + j * step;
-
-            const distFromCenter = Math.sqrt(Math.pow(x - clusterX, 2) + Math.pow(z - clusterZ, 2));
-            if (distFromCenter <= effectiveRadius) {
-              const y = (Math.random() - 0.5) * 2 * level.verticalScatter;
-              targetPositions.push(new THREE.Vector3(x, y, z));
+              const distFromCenter = Math.sqrt(Math.pow(x - clusterX, 2) + Math.pow(z - clusterZ, 2));
+              if (distFromCenter <= effectiveRadius) {
+                const y = (Math.random() - 0.5) * 2 * level.verticalScatter;
+                targetPositions.push(new THREE.Vector3(x, y, z));
+              }
             }
           }
         }
-      }
-      
-      while (targetPositions.length < level.objectCount) {
-        const angle = Math.random() * 2 * Math.PI;
-        const radius = Math.sqrt(Math.random()) * effectiveRadius;
+        
+        while (targetPositions.length < level.objectCount) {
+          const angle = Math.random() * 2 * Math.PI;
+          const radius = Math.sqrt(Math.random()) * effectiveRadius;
 
-        const targetPos = new THREE.Vector3(
-            clusterX + radius * Math.cos(angle),
-            (Math.random() - 0.5) * 2 * level.verticalScatter,
-            clusterZ + radius * Math.sin(angle)
-        );
-        targetPositions.push(targetPos);
-      }
-      
-      const existingObjects = objectsByLevelRef.current.get(level.id)!;
-      const newObjectCount = targetPositions.length;
-      const oldObjectCount = existingObjects.length;
-
-      if (newObjectCount > oldObjectCount) {
-        for (let i = oldObjectCount; i < newObjectCount; i++) {
-          const rand = Math.random();
-
-          const mesh = new THREE.Mesh(geometry);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          
-          const lastObj = existingObjects[existingObjects.length - 1];
-          const startPos = lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ);
-          mesh.position.copy(startPos);
-          mesh.userData.basePosition = startPos.clone();
-          mesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
-          mesh.userData.rand = rand;
-          mesh.userData.objectType = null;
-
-          objectGroup.add(mesh);
-          existingObjects.push(mesh);
+          const targetPos = new THREE.Vector3(
+              clusterX + radius * Math.cos(angle),
+              (Math.random() - 0.5) * 2 * level.verticalScatter,
+              clusterZ + radius * Math.sin(angle)
+          );
+          targetPositions.push(targetPos);
         }
-      } else if (newObjectCount < oldObjectCount) {
-        const objectsToRemove = existingObjects.splice(newObjectCount);
-        objectsToRemove.forEach(obj => {
-          new TWEEN.Tween(obj.scale)
-            .to({ x: 0.001, y: 0.001, z: 0.001 }, 500)
-            .easing(TWEEN.Easing.Back.In)
-            .onComplete(() => {
-                objectGroup.remove(obj);
-                if(Array.isArray(obj.material)) {
-                    obj.material.forEach(m => m.dispose());
-                } else {
-                    obj.material.dispose();
+        
+        const newObjectCount = targetPositions.length;
+        const oldObjectCount = existingObjects.length;
+
+        if (newObjectCount > oldObjectCount) {
+          for (let i = oldObjectCount; i < newObjectCount; i++) {
+            const rand = Math.random();
+
+            const mesh = new THREE.Mesh(geometry);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            
+            const lastObj = existingObjects[existingObjects.length - 1];
+            const startPos = lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ);
+            mesh.position.copy(startPos);
+            mesh.userData.basePosition = startPos.clone();
+            mesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
+            mesh.userData.rand = rand;
+            mesh.userData.objectType = null;
+
+            objectGroup.add(mesh);
+            existingObjects.push(mesh);
+          }
+        } else if (newObjectCount < oldObjectCount) {
+          const objectsToRemove = existingObjects.splice(newObjectCount);
+          objectsToRemove.forEach(obj => {
+            new TWEEN.Tween(obj.scale)
+              .to({ x: 0.001, y: 0.001, z: 0.001 }, 500)
+              .easing(TWEEN.Easing.Back.In)
+              .onComplete(() => {
+                  objectGroup.remove(obj);
+                  if(Array.isArray(obj.material)) {
+                      obj.material.forEach(m => m.dispose());
+                  } else {
+                      obj.material.dispose();
+                  }
+              })
+              .start();
+          });
+        }
+        
+        existingObjects.forEach((mesh, i) => {
+            if (targetPositions[i]) {
+                const newBasePosition = targetPositions[i];
+                mesh.userData.basePosition.copy(newBasePosition);
+    
+                if (level.shakeIntensity === 0) {
+                  new TWEEN.Tween(mesh.position)
+                    .to(newBasePosition, 1000)
+                    .easing(TWEEN.Easing.Quadratic.Out)
+                    .start();
                 }
-            })
-            .start();
+            }
         });
       }
       
-      existingObjects.forEach((mesh, i) => {
+      existingObjects.forEach((mesh) => {
         const objectType = level.objectConfig.type;
         
         if (mesh.userData.objectType !== objectType) {
@@ -537,18 +529,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         mesh.userData.shakeIntensity = level.shakeIntensity;
         
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
-        
-        if (targetPositions[i]) {
-            const newBasePosition = targetPositions[i];
-            mesh.userData.basePosition.copy(newBasePosition);
-
-            if (level.shakeIntensity === 0) {
-              new TWEEN.Tween(mesh.position)
-                .to(newBasePosition, 1000)
-                .easing(TWEEN.Easing.Quadratic.Out)
-                .start();
-            }
-        }
           
         new TWEEN.Tween(mesh.scale)
           .to({ x: scale, y: scale, z: scale }, 1000)
@@ -577,6 +557,47 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             objectsByLevelRef.current.set(levelId, []);
         }
     }
+    
+    // Update camera frustum after positions might have changed
+    let maxExtent = 0;
+    if (enabledLevels.length > 0) {
+        maxExtent = Math.max(...enabledLevels.map((l, i) => {
+            const angle = i * angleStep;
+            const clusterX = mainRadius * Math.cos(angle);
+            const clusterZ = mainRadius * Math.sin(angle);
+            
+            let effectiveRadius = l.clusterRadius;
+            const maxObjectScale = l.objectConfig.scale * 1.2;
+
+            if (l.separationMode === 'linear') {
+                const count = Math.ceil(Math.sqrt(l.objectCount));
+                const size = (count - 1) * l.objectSeparation;
+                const gridRadius = size / Math.sqrt(2);
+                effectiveRadius = Math.max(l.clusterRadius, gridRadius);
+            } else { // random
+                const areaPerObject = Math.PI * Math.pow(l.objectSeparation, 2);
+                const totalArea = l.objectCount * areaPerObject / 0.5; // Assume ~50% packing density
+                const randomRadius = Math.sqrt(totalArea / Math.PI);
+                effectiveRadius = Math.max(l.clusterRadius, randomRadius);
+            }
+            
+            const horizontalExtent = Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + effectiveRadius + maxObjectScale;
+            const verticalExtent = l.verticalScatter + maxObjectScale;
+            return Math.max(horizontalExtent, verticalExtent);
+        }));
+    } else {
+        maxExtent = 10;
+    }
+    
+    const frustumSize = Math.max(20, maxExtent * 2.0) * 2.0;
+    const aspect = mount.clientWidth / mount.clientHeight;
+    camera.left = frustumSize * aspect / -2;
+    camera.right = frustumSize * aspect / 2;
+    camera.top = frustumSize / 2;
+    camera.bottom = frustumSize / -2;
+    camera.updateProjectionMatrix();
+
+    lastConfigRef.current = JSON.parse(JSON.stringify(config));
 
   }, [config]);
 
