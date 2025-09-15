@@ -1,7 +1,8 @@
+
 import React, { useRef, useMemo } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { InkexObject, Shape, LLMBasedImage } from '../../lib/world-types';
+import { InkexObject, Shape, LLMBasedImage, ShapeType } from '../../lib/world-types';
 import { LiquidPlasticMaterial } from './materials/LiquidPlasticMaterial';
 
 interface ObjectRendererProps {
@@ -15,27 +16,24 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: () => void }> = ({ shape
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.y += 0.01;
+      meshRef.current.rotation.x += 0.005;
     }
   });
 
   const geometry = useMemo(() => {
     switch (shape.shapeType) {
-      case 'circle':
-        return new THREE.CircleGeometry(1, 32);
-      case 'square':
-        return new THREE.PlaneGeometry(2, 2);
-      case 'triangle':
-        const triangleGeometry = new THREE.BufferGeometry();
-        const vertices = new Float32Array([
-          0, 1, 0,   // top
-          -1, -1, 0, // bottom left
-          1, -1, 0   // bottom right
-        ]);
-        triangleGeometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-        triangleGeometry.computeVertexNormals();
-        return triangleGeometry;
+      case 'box':
+        return new THREE.BoxGeometry(1.5, 1.5, 1.5);
+      case 'sphere':
+        return new THREE.SphereGeometry(1, 32, 32);
+      case 'cylinder':
+        return new THREE.CylinderGeometry(0.8, 0.8, 2, 32);
+      case 'icosahedron':
+        return new THREE.IcosahedronGeometry(1.2, 0);
+      case 'torus':
+        return new THREE.TorusGeometry(0.8, 0.3, 16, 100);
       default:
-        return new THREE.CircleGeometry(1, 32);
+        return new THREE.SphereGeometry(1, 32, 32); // Default to sphere
     }
   }, [shape.shapeType]);
 
@@ -119,3 +117,5 @@ export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick 
       return null;
   }
 };
+
+    

@@ -1,3 +1,4 @@
+
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters } from '../lib/world-types';
@@ -40,6 +41,8 @@ const createDefaultWorld = (): WorldConfiguration => {
       llmPrompt: `A vibrant and colorful abstract shape, style of Wassily Kandinsky, level ${i + 1}`,
       apiRequestKeywords: `abstract,art,level${i+1}`,
       apiKey: '',
+      verticalScatter: 4.0,
+      shapeType: 'sphere',
     },
     clusters: [],
   }));
@@ -185,13 +188,14 @@ export const useWorldState = create<WorldState>((set, get) => ({
         minObjectsPerSubCluster: 2,
         maxObjectsPerSubCluster: 5,
       };
-
+      
+      const levelParams = level.levelParameters;
       const numClusters = 3; // Example: generate 3 top-level clusters per level
 
       const newClusters = clusterGenerator.generateClustersForLevel(
         clusterParams,
+        levelParams,
         numClusters,
-        levelIndex,
         clusterSeparation
       );
 
@@ -213,3 +217,5 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
 // Initial generation
 useWorldState.getState().regenerateWithCircularClusters();
+
+    

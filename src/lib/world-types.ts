@@ -1,3 +1,4 @@
+
 // Base type for all 3D objects in the world
 export interface InkexObject {
     uuid: string;
@@ -7,10 +8,12 @@ export interface InkexObject {
     scale: [number, number, number];
 }
 
+export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus';
+
 // Specific object types
 export interface Shape extends InkexObject {
     type: 'shape';
-    shapeType: 'circle' | 'square' | 'triangle';
+    shapeType: ShapeType;
     colorRGBA: [number, number, number, number];
 }
 
@@ -51,6 +54,8 @@ export interface Level {
         llmPrompt: string;
         apiRequestKeywords: string;
         apiKey?: string;
+        verticalScatter: number;
+        shapeType: ShapeType;
     };
     clusters: Cluster[];
 }
@@ -64,9 +69,12 @@ export interface WorldConfiguration {
     uuid: string;
     frozen: boolean;
     timestamp: string;
+
     extension: {
         generalParameters: GeneralParameters;
         levels: Level[];
         backgroundLevel: Level | null;
     };
 }
+
+    

@@ -19,6 +19,13 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   ChevronDown,
   Settings,
   Snowflake,
@@ -31,6 +38,7 @@ import {
 } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
+import { ShapeType } from '../../lib/world-types';
 
 export const ConfigPanel: React.FC = () => {
   const {
@@ -164,7 +172,7 @@ export const ConfigPanel: React.FC = () => {
             <Button
               onClick={freezeWorld}
               disabled={configuration.frozen}
-              className="bg-blue-600 hover:bg-blue-700 text-sm"
+              className="bg-blue-500 hover:bg-blue-600 text-black text-sm font-semibold"
             >
               <Snowflake className="w-4 h-4 mr-1" />
               {configuration.frozen ? 'Frozen' : 'Freeze'}
@@ -172,7 +180,7 @@ export const ConfigPanel: React.FC = () => {
             <Button
               onClick={generateNewWorld}
               variant="outline"
-              className="text-sm border-white/20 hover:bg-white/10"
+              className="text-sm bg-gray-200 text-black hover:bg-gray-300 border-gray-300 font-semibold"
             >
               <Shuffle className="w-4 h-4 mr-1" />
               New World
@@ -180,7 +188,7 @@ export const ConfigPanel: React.FC = () => {
             <Button
               onClick={handleCapture}
               variant="outline"
-              className="text-sm border-white/20 hover:bg-white/10"
+              className="text-sm bg-gray-200 text-black hover:bg-gray-300 border-gray-300 font-semibold"
             >
               <Camera className="w-4 h-4 mr-1" />
               Capture
@@ -188,7 +196,7 @@ export const ConfigPanel: React.FC = () => {
             <Button
               onClick={handleExportWorld}
               variant="outline"
-              className="text-sm border-white/20 hover:bg-white/10"
+              className="text-sm bg-gray-200 text-black hover:bg-gray-300 border-gray-300 font-semibold"
             >
               <Download className="w-4 h-4 mr-1" />
               Export
@@ -305,6 +313,39 @@ export const ConfigPanel: React.FC = () => {
                           </div>
                         </div>
                         <AccordionContent className="p-4 bg-black/20 rounded-b-md space-y-4">
+                          <div>
+                            <Label>Object Shape</Label>
+                             <Select
+                              value={level.levelParameters.shapeType}
+                              onValueChange={(value: ShapeType) =>
+                                updateLevelParameters(index, { shapeType: value })
+                              }
+                            >
+                              <SelectTrigger className="mt-1 bg-white/10 border-white/20 text-white">
+                                <SelectValue placeholder="Select a shape" />
+                              </SelectTrigger>
+                              <SelectContent className="bg-gray-800 text-white border-gray-700">
+                                <SelectItem value="sphere">Sphere</SelectItem>
+                                <SelectItem value="box">Box</SelectItem>
+                                <SelectItem value="cylinder">Cylinder</SelectItem>
+                                <SelectItem value="icosahedron">Icosahedron</SelectItem>
+                                <SelectItem value="torus">Torus</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                           <div>
+                            <Label>Vertical Scatter</Label>
+                            <Slider
+                              value={[level.levelParameters.verticalScatter]}
+                              onValueChange={([value]) =>
+                                updateLevelParameters(index, { verticalScatter: value })
+                              }
+                              min={0}
+                              max={20}
+                              step={0.5}
+                              className="mt-2"
+                            />
+                          </div>
                           <div>
                             <Label>LLM Prompt</Label>
                             <Textarea
@@ -453,3 +494,5 @@ export const ConfigPanel: React.FC = () => {
     </div>
   );
 };
+
+    
