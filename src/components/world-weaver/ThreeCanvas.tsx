@@ -245,7 +245,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         rotationMatrix.extractRotation(reflector.matrixWorld);
         normal.set(0, 0, 1).applyMatrix4(rotationMatrix);
         view.subVectors(reflectorWorldPosition, cameraWorldPosition);
-        if (view.dot(normal) < 0) { // Only render if visible
+        if (view.dot(normal) > 0) { 
             view.reflect(normal).negate();
             view.add(reflectorWorldPosition);
             rotationMatrix.extractRotation(camera.matrixWorld);
@@ -262,12 +262,18 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             textureMatrix.set(0.5, 0.0, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0, 1.0);
             textureMatrix.multiply(virtualCamera.projectionMatrix);
             textureMatrix.multiply(virtualCamera.matrixWorldInverse);
+            
+            const currentRenderTarget = renderer.getRenderTarget();
+            const currentBg = scene.background;
+            scene.background = null;
 
             reflector.visible = false;
             renderer.setRenderTarget(reflectorRenderTargetRef.current);
             renderer.render(scene, virtualCamera);
-            renderer.setRenderTarget(null);
             reflector.visible = true;
+
+            scene.background = currentBg;
+            renderer.setRenderTarget(currentRenderTarget);
         }
       }
       
@@ -618,4 +624,3 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
 
-    
