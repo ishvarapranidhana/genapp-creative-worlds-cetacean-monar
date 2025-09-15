@@ -322,11 +322,11 @@ export const ConfigPanel: React.FC = () => {
                             <div className="space-y-4 pt-2">
                               <Label className="flex items-center gap-2">
                                 <Sparkles className="w-4 h-4 text-amber-400" />
-                                Randomness
+                                Randomness & Clustering
                               </Label>
-                              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                                <div className="text-xs">Objects/Cluster</div>
-                                <div className="text-xs flex items-center gap-2">
+                              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                <div>Objects/Cluster</div>
+                                <div className="flex items-center gap-2">
                                   <span>{clusterParams.minObjectsPerCluster}</span>
                                   <Slider
                                     value={[
@@ -348,6 +348,67 @@ export const ConfigPanel: React.FC = () => {
                                     step={1}
                                   />
                                   <span>{clusterParams.maxObjectsPerCluster}</span>
+                                </div>
+                                <div>Sub-Cluster Objects</div>
+                                <div className="flex items-center gap-2">
+                                  <span>{clusterParams.minObjectsPerSubCluster}</span>
+                                  <Slider
+                                    value={[
+                                      clusterParams.minObjectsPerSubCluster,
+                                      clusterParams.maxObjectsPerSubCluster,
+                                    ]}
+                                    onValueChange={([min, max]) =>
+                                      updateClusterParameters(
+                                        index,
+                                        level.clusters[0].uuid,
+                                        {
+                                          minObjectsPerSubCluster: min,
+                                          maxObjectsPerSubCluster: max,
+                                        }
+                                      )
+                                    }
+                                    min={0}
+                                    max={10}
+                                    step={1}
+                                  />
+                                  <span>{clusterParams.maxObjectsPerSubCluster}</span>
+                                </div>
+                                <div>Object Proximity</div>
+                                <div className="flex items-center gap-2">
+                                  <span>{clusterParams.minProximityBetweenInkexObjects}</span>
+                                  <Slider
+                                    value={[
+                                      clusterParams.minProximityBetweenInkexObjects,
+                                      clusterParams.maxProximityBetweenInkexObjects,
+                                    ]}
+                                    onValueChange={([min, max]) =>
+                                      updateClusterParameters(
+                                        index,
+                                        level.clusters[0].uuid,
+                                        {
+                                          minProximityBetweenInkexObjects: min,
+                                          maxProximityBetweenInkexObjects: max,
+                                        }
+                                      )
+                                    }
+                                    min={1}
+                                    max={10}
+                                    step={1}
+                                  />
+                                  <span>{clusterParams.maxProximityBetweenInkexObjects}</span>
+                                </div>
+                                <div className="flex items-center col-span-2 justify-between">
+                                  <span>Homogeneous Rotation</span>
+                                  <Switch
+                                    checked={clusterParams.isRotationHomogeneous}
+                                    onCheckedChange={(checked) =>
+                                      updateClusterParameters(
+                                        index,
+                                        level.clusters[0].uuid,
+                                        { isRotationHomogeneous: checked }
+                                      )
+                                    }
+                                  />
                                 </div>
                               </div>
                             </div>
@@ -392,4 +453,3 @@ export const ConfigPanel: React.FC = () => {
     </div>
   );
 };
-
