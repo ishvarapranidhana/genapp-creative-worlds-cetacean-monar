@@ -108,7 +108,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     rendererRef.current = renderer;
 
     // === Camera ===
-    const frustumSize = 150;
+    const frustumSize = 400;
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
       frustumSize * aspect / -2,
@@ -143,7 +143,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     scene.add(directionalLight);
 
     // === Helpers ===
-    const gridHelper = new THREE.GridHelper(50, 50);
+    const gridHelper = new THREE.GridHelper(100, 100);
     gridHelper.position.y = -0.01;
     scene.add(gridHelper);
     
