@@ -1,9 +1,8 @@
-
 const localTextures = [
-    'https://picsum.photos/seed/texture1/1024/1024',
-    'https://picsum.photos/seed/texture2/1024/1024',
-    'https://picsum.photos/seed/texture3/1024/1024',
-    'https://picsum.photos/seed/texture4/1024/1024',
+    'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floor_tiles_08/floor_tiles_08_diff_1k.jpg',
+    'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_08/rocks_ground_08_diff_1k.jpg',
+    'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_diff_1k.jpg',
+    'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terrain_mars/terrain_mars_diff_1k.jpg',
 ];
 
 let selectedTexture: string | null = null;
