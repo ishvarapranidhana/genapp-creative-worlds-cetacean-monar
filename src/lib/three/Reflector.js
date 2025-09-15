@@ -53,16 +53,12 @@ class Reflector extends Mesh {
 		const material = new ShaderMaterial( {
 			uniforms: UniformsUtils.clone( shader.uniforms ),
 			fragmentShader: shader.fragmentShader,
-			vertexShader: shader.vertexShader,
-      transparent: true,
+			vertexShader: shader.vertexShader
 		} );
 
 		material.uniforms[ 'tDiffuse' ].value = renderTarget.texture;
 		material.uniforms[ 'color' ].value = color;
 		material.uniforms[ 'textureMatrix' ].value = textureMatrix;
-    material.uniforms[ 'opacity' ].value = options.opacity !== undefined ? options.opacity : 1;
-    material.uniforms[ 'tReflectionTexture' ].value = options.reflectionTexture || null;
-
 
 		this.material = material;
 
@@ -185,24 +181,19 @@ Reflector.ReflectorShader = {
 		'textureMatrix': {
 			value: null
 		},
+
     'opacity': {
       value: 1.0
-    },
-    'tReflectionTexture': {
-        value: null
     }
-
 	},
 
 	vertexShader: /* glsl */`
 		uniform mat4 textureMatrix;
 		varying vec4 vUv;
-        varying vec2 vUv2;
 
 		void main() {
 
 			vUv = textureMatrix * vec4( position, 1.0 );
-            vUv2 = uv;
 
 			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 
@@ -211,9 +202,7 @@ Reflector.ReflectorShader = {
 	fragmentShader: /* glsl */`
 		uniform vec3 color;
 		uniform sampler2D tDiffuse;
-        uniform sampler2D tReflectionTexture;
 		varying vec4 vUv;
-        varying vec2 vUv2;
         uniform float opacity;
 
 		float blendOverlay( float base, float blend ) {
@@ -231,11 +220,11 @@ Reflector.ReflectorShader = {
 		void main() {
 
 			vec4 base = texture2DProj( tDiffuse, vUv );
-            vec4 surface = texture2D( tReflectionTexture, vUv2 );
-
-			gl_FragColor = vec4( blendOverlay( base.rgb, color ), opacity * base.a ) + surface;
+			gl_FragColor = vec4( blendOverlay( base.rgb, color ), opacity * base.a );
 
 		}`
 };
 
 export { Reflector };
+
+    

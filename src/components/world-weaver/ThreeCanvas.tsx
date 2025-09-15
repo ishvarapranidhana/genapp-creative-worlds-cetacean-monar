@@ -107,21 +107,16 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     scene.add(ambientLight);
 
     // === Floor Reflector ===
-    const textureLoader = new THREE.TextureLoader();
-    const waterTexture = textureLoader.load('https://images.unsplash.com/photo-1625520349348-9a3c155f4a76?q=80&w=2048&auto=format&fit=crop');
-    waterTexture.wrapS = waterTexture.wrapT = THREE.RepeatWrapping;
-    waterTexture.repeat.set(5, 5);
-
     const floorGeometry = new THREE.PlaneGeometry(1000, 1000);
     const groundMirror = new Reflector(floorGeometry, {
         clipBias: 0.003,
         textureWidth: window.innerWidth * window.devicePixelRatio,
         textureHeight: window.innerHeight * window.devicePixelRatio,
         color: 0x889999,
-        opacity: 0.3,
-        reflectionTexture: waterTexture,
+        multisample: 4
     });
     groundMirror.material.transparent = true;
+    groundMirror.material.uniforms.opacity.value = 0.7;
     groundMirror.position.y = -0.01;
     groundMirror.rotateX(-Math.PI / 2);
     scene.add(groundMirror);
@@ -515,3 +510,5 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
+    
