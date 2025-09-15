@@ -45,6 +45,7 @@ export interface WorldConfig {
     backgroundColor2: string;
     backgroundAnimated: boolean;
     clusterSeparation: number;
+    cameraFrustum: number;
     grid: {
       enabled: boolean;
       animated: boolean;
@@ -62,6 +63,7 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     backgroundColor2: '#B0B4B8',
     backgroundAnimated: false,
     clusterSeparation: 6,
+    cameraFrustum: 40,
     grid: {
       enabled: true,
       animated: false,

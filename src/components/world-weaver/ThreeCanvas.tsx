@@ -152,7 +152,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     rendererRef.current = renderer;
 
     // === Camera ===
-    const frustumSize = 40;
+    const frustumSize = config.global.cameraFrustum;
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
       frustumSize * aspect / -2,
@@ -219,8 +219,8 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             rendererRef.current.setSize(width, height);
             
             const aspect = width / height;
-            const currentFrustumHeight = cameraRef.current.top - cameraRef.current.bottom;
-            const currentFrustumWidth = currentFrustumHeight * aspect;
+            const frustumSize = cameraRef.current.top - cameraRef.current.bottom;
+            const currentFrustumWidth = frustumSize * aspect;
 
             cameraRef.current.left = -currentFrustumWidth / 2;
             cameraRef.current.right = currentFrustumWidth / 2;
@@ -591,7 +591,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         maxExtent = 10;
     }
     
-    const frustumSize = Math.max(40, maxExtent * 2.5);
+    const frustumSize = config.global.cameraFrustum;
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
@@ -618,8 +618,3 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
-
-    
-    
-
-    

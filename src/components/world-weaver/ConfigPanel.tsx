@@ -93,6 +93,16 @@ export default function ConfigPanel({ config, onConfigChange, onCapture }: Confi
                   step={0.5}
                 />
               </div>
+               <div className="space-y-2">
+                <Label>Camera Frustum</Label>
+                 <Slider
+                  value={[config.global.cameraFrustum]}
+                  onValueChange={([val]) => handleGlobalChange('cameraFrustum', val)}
+                  min={10}
+                  max={200}
+                  step={1}
+                />
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="bg-color">Background Color 1</Label>
                 <Input
