@@ -38,20 +38,21 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       0.1,
       100
     );
-    camera.position.set(5, 5, 5);
+    camera.position.set(10, 10, 10);
     camera.lookAt(scene.position);
     scene.add(camera);
     
     // === Controls ===
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
 
     // === Lights & Objects ===
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
 
     const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    directionalLight.position.set(-5, 10, 7.5);
+    directionalLight.position.set(-8, 15, 10);
     directionalLight.castShadow = true;
     directionalLight.shadow.mapSize.width = 2048;
     directionalLight.shadow.mapSize.height = 2048;
@@ -66,14 +67,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const planeMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0.2 });
     const plane = new THREE.Mesh(planeGeometry, planeMaterial);
     plane.rotation.x = -Math.PI / 2;
-    plane.position.y = -1;
+    plane.position.y = -0.5;
     plane.receiveShadow = true;
     scene.add(plane);
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
 
-    const geometry = new THREE.CircleGeometry(0.5, 32);
+    const geometry = new THREE.IcosahedronGeometry(0.7, 1);
 
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
@@ -85,7 +86,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       const material = new THREE.MeshStandardMaterial({
         color: level.objectConfig.color,
-        roughness: 0.5,
+        roughness: 0.2,
         metalness: 0.5
       });
 
@@ -100,10 +101,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
         mesh.position.x = clusterX + radius * Math.cos(angle);
         mesh.position.z = clusterZ + radius * Math.sin(angle);
-        mesh.position.y = 0;
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.scale.set(level.objectConfig.scale, level.objectConfig.scale, 1);
+        mesh.position.y = Math.random() * 0.2;
+
+        const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
+        mesh.scale.set(scale, scale, scale);
+        
+        mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+
         mesh.castShadow = true;
+        mesh.receiveShadow = true; 
         objectGroup.add(mesh);
       }
     });
@@ -125,13 +131,12 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     };
     
     window.addEventListener("resize", handleResize);
-    handleResize();
 
     // === Animation Loop ===
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
-      controls.update(); // Update controls
+      controls.update();
       renderer.render(scene, camera);
     };
     animate();
@@ -142,27 +147,28 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       cancelAnimationFrame(animationFrameId);
       
       controls.dispose();
-
-      scene.remove(plane);
-      planeGeometry.dispose();
-      planeMaterial.dispose();
-
-      while (objectGroup.children.length > 0) {
-        const mesh = objectGroup.children[0] as THREE.Mesh;
-        if (mesh.material) {
-             if (Array.isArray(mesh.material)) {
-                mesh.material.forEach(material => material.dispose());
-            } else {
-                mesh.material.dispose();
-            }
-        }
-        objectGroup.remove(mesh);
-      }
-      geometry.dispose();
-      
       renderer.dispose();
+      
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          if (object.geometry) {
+            object.geometry.dispose();
+          }
+          if (object.material) {
+            if (Array.isArray(object.material)) {
+              object.material.forEach(material => material.dispose());
+            } else {
+              object.material.dispose();
+            }
+          }
+        }
+      });
+      
       if (currentMount && renderer.domElement) {
-        currentMount.removeChild(renderer.domElement);
+        // Check to prevent error if already removed
+        if (currentMount.contains(renderer.domElement)) {
+          currentMount.removeChild(renderer.domElement);
+        }
       }
     };
   }, [config]);
