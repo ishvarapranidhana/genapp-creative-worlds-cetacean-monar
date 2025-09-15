@@ -43,7 +43,7 @@ const reflectorShader = {
     }
 
     void main() {
-      vec4 reflectColor = texture2DProj(tDiffuse, vUvReflect);
+      vec4 reflectColor = texture2DProj(vUvReflect, tDiffuse);
       vec4 staticTextureColor = texture2D(tReflectionTexture, vUv);
       
       vec3 blended = blendOverlay(reflectColor.rgb, staticTextureColor.rgb);
@@ -334,7 +334,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
   // Effect for updating scene based on config changes
   useEffect(() => {
-    lastConfigRef.current = config;
     const scene = sceneRef.current;
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
@@ -618,9 +617,14 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     // Dispose unused geometries
     Object.values(geometries).forEach(g => g.dispose());
+
+    // Update lastConfigRef at the end of the effect
+    lastConfigRef.current = JSON.parse(JSON.stringify(config));
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
+
+    
