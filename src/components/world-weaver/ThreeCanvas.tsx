@@ -163,7 +163,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       uniforms: {
         tDiffuse: { value: renderTarget.texture },
         tReflectionTexture: { value: reflectionTexture },
-        opacity: { value: 0.3 }, // 70% transparent
+        opacity: { value: 0.3 },
         textureMatrix: { value: new THREE.Matrix4() }
       },
       vertexShader: reflectorShader.vertexShader,
@@ -211,35 +211,29 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         }
     };
     window.addEventListener("resize", handleResize);
-
-    const reflectorPlane = new THREE.Plane();
-    const normal = new THREE.Vector3();
-    const reflectorWorldPosition = new THREE.Vector3();
-    const cameraWorldPosition = new THREE.Vector3();
-    const rotationMatrix = new THREE.Matrix4();
-    const lookAtPosition = new THREE.Vector3(0, 0, -1);
-    const view = new THREE.Vector3();
-    const target = new THREE.Vector3();
-    const virtualCamera = reflectorCameraRef.current;
-
+    
     // === Animation Loop ===
     let animationFrameId: number;
-    const animate = () => {
+    const animate = (time: number) => {
       animationFrameId = requestAnimationFrame(animate);
       const renderer = rendererRef.current;
       const scene = sceneRef.current;
       const camera = cameraRef.current;
       const reflector = reflectorRef.current;
+      const latestConfig = lastConfigRef.current;
 
-      if (!renderer || !scene || !camera || !reflector) return;
+      if (!renderer || !scene || !camera || !reflector || !latestConfig) return;
 
-      TWEEN.update();
+      TWEEN.update(time);
       controls.update();
 
       const elapsedTime = clockRef.current?.getElapsedTime() || 0;
 
       // Reflector Logic
       if (reflector.visible) {
+        const virtualCamera = reflectorCameraRef.current;
+        const textureMatrix = (reflector.material as THREE.ShaderMaterial).uniforms.textureMatrix.value;
+
         reflectorWorldPosition.setFromMatrixPosition(reflector.matrixWorld);
         cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
         rotationMatrix.extractRotation(reflector.matrixWorld);
@@ -258,7 +252,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
             virtualCamera.updateMatrixWorld();
             virtualCamera.projectionMatrix.copy(camera.projectionMatrix);
 
-            const textureMatrix = (reflector.material as THREE.ShaderMaterial).uniforms.textureMatrix.value;
             textureMatrix.set(0.5, 0.0, 0.0, 0.5, 0.0, 0.5, 0.0, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0, 1.0);
             textureMatrix.multiply(virtualCamera.projectionMatrix);
             textureMatrix.multiply(virtualCamera.matrixWorldInverse);
@@ -277,14 +270,14 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         }
       }
       
-      if (config.global.backgroundAnimated) {
-        const color1 = new THREE.Color(config.global.backgroundColor);
-        const color2 = new THREE.Color(config.global.backgroundColor2);
+      if (latestConfig.global.backgroundAnimated) {
+        const color1 = new THREE.Color(latestConfig.global.backgroundColor);
+        const color2 = new THREE.Color(latestConfig.global.backgroundColor2);
         const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
         const mixedColor = color1.clone().lerp(color2, mixFactor);
         renderer.setClearColor(mixedColor);
       } else {
-        renderer.setClearColor(new THREE.Color(config.global.backgroundColor));
+        renderer.setClearColor(new THREE.Color(latestConfig.global.backgroundColor));
       }
       
       objectGroupRef.current?.children.forEach(obj => {
@@ -311,7 +304,17 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
       
       renderer.render(scene, camera);
     };
-    animate();
+
+    const reflectorPlane = new THREE.Plane();
+    const normal = new THREE.Vector3();
+    const reflectorWorldPosition = new THREE.Vector3();
+    const cameraWorldPosition = new THREE.Vector3();
+    const rotationMatrix = new THREE.Matrix4();
+    const lookAtPosition = new THREE.Vector3(0, 0, -1);
+    const view = new THREE.Vector3();
+    const target = new THREE.Vector3();
+
+    animate(0);
 
     // === Cleanup ===
     return () => {
@@ -331,6 +334,7 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
   // Effect for updating scene based on config changes
   useEffect(() => {
+    lastConfigRef.current = config;
     const scene = sceneRef.current;
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
@@ -614,13 +618,9 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     
     // Dispose unused geometries
     Object.values(geometries).forEach(g => g.dispose());
-
-    lastConfigRef.current = JSON.parse(JSON.stringify(config));
-
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 });
 ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
-
