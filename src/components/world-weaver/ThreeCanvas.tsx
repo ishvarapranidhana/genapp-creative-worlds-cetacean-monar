@@ -11,33 +11,118 @@ interface ThreeCanvasProps {
   config: WorldConfig;
 }
 
-const rgbLedVertexShader = `
+const planetVertexShader = `
   varying vec3 vNormal;
   varying vec3 vPosition;
+  varying vec2 vUv;
   void main() {
     vNormal = normalize(normalMatrix * normal);
     vPosition = vec3(modelViewMatrix * vec4(position, 1.0));
+    vUv = uv;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
-const rgbLedFragmentShader = `
+const planetFragmentShader = `
   varying vec3 vNormal;
   varying vec3 vPosition;
+  varying vec2 vUv;
   uniform float u_time;
   uniform float u_rand;
+  uniform vec3 u_light_direction;
+
+  // 3D simplex noise
+  vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+  vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+  float snoise(vec3 v) {
+    const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+    const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+    vec3 i  = floor(v + dot(v, C.yyy));
+    vec3 x0 = v - i + dot(i, C.xxx);
+    vec3 g = step(x0.yzx, x0.xyz);
+    vec3 l = 1.0 - g;
+    vec3 i1 = min(g.xyz, l.zxy);
+    vec3 i2 = max(g.xyz, l.zxy);
+    vec3 x1 = x0 - i1 + C.xxx;
+    vec3 x2 = x0 - i2 + C.yyy;
+    vec3 x3 = x0 - D.yyy;
+    i = mod289(i);
+    vec4 p = permute(permute(permute(
+              i.z + vec4(0.0, i1.z, i2.z, 1.0))
+            + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+            + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+    float n_ = 0.142857142857;
+    vec3 ns = n_ * D.wyz - D.xzx;
+    vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+    vec4 x_ = floor(j * ns.z);
+    vec4 y_ = floor(j - 7.0 * x_);
+    vec4 x = x_ * ns.x + ns.yyyy;
+    vec4 y = y_ * ns.x + ns.yyyy;
+    vec4 h = 1.0 - abs(x) - abs(y);
+    vec4 b0 = vec4(x.xy, y.xy);
+    vec4 b1 = vec4(x.zw, y.zw);
+    vec4 s0 = floor(b0)*2.0 + 1.0;
+    vec4 s1 = floor(b1)*2.0 + 1.0;
+    vec4 sh = -step(h, vec4(0.0));
+    vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+    vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+    vec3 p0 = vec3(a0.xy, h.x);
+    vec3 p1 = vec3(a0.zw, h.y);
+    vec3 p2 = vec3(a1.xy, h.z);
+    vec3 p3 = vec3(a1.zw, h.w);
+    vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+    p0 *= norm.x;
+    p1 *= norm.y;
+    p2 *= norm.z;
+    p3 *= norm.w;
+    vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+    m = m * m;
+    return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+  }
+
+  float fbm(vec3 p) {
+    float value = 0.0;
+    float amplitude = 0.5;
+    float frequency = 0.0;
+    for (int i = 0; i < 6; i++) {
+      value += amplitude * snoise(p);
+      p *= 2.0;
+      amplitude *= 0.5;
+    }
+    return value;
+  }
 
   void main() {
-    float time = u_time * 0.5 + u_rand;
+    vec3 pos = normalize(vNormal) * 2.0;
+    
+    // Planet surface
+    float land = fbm(pos + u_rand);
+    vec3 landColor = vec3(0.1, 0.2, 0.05) * (1.0 + u_rand);
+    vec3 waterColor = vec3(0.1, 0.2, 0.4) * (1.0 + u_rand);
+    vec3 planetColor = mix(waterColor, landColor, smoothstep(0.45, 0.5, land));
+    
+    // Clouds
+    float clouds = fbm(pos * 2.5 + u_time * 0.1 + u_rand);
+    vec3 cloudColor = vec3(0.9, 0.9, 0.9);
+    planetColor = mix(planetColor, cloudColor, smoothstep(0.6, 0.7, clouds));
 
-    float r = sin(time * 0.8 + 0.0) * 0.5 + 0.5;
-    float g = sin(time * 0.7 + 2.0) * 0.5 + 0.5;
-    float b = sin(time * 0.9 + 4.0) * 0.5 + 0.5;
-    vec3 color = vec3(r, g, b);
-
-    gl_FragColor = vec4(color, 1.0);
+    // Lighting
+    float diffuse = max(0.0, dot(vNormal, u_light_direction));
+    vec3 finalColor = planetColor * (0.2 + diffuse * 0.8);
+    
+    // Atmospheric glow (Fresnel effect)
+    float fresnel = 1.0 - dot(vNormal, vec3(0.0, 0.0, 1.0));
+    fresnel = pow(fresnel, 2.0);
+    vec3 glowColor = vec3(0.5, 0.7, 1.0) * (0.5 + u_rand*0.5);
+    finalColor += fresnel * glowColor * 0.4;
+    
+    gl_FragColor = vec4(finalColor, 1.0);
   }
 `;
+
 
 // Poisson-disc sampling algorithm
 function poissonDiscSampler(width: number, height: number, radius: number, k: number, maxAttempts: number) {
@@ -119,7 +204,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const objectGroupRef = useRef<THREE.Group>();
   const shaderMaterialsRef = useRef<THREE.ShaderMaterial[]>([]);
   const clockRef = useRef<THREE.Clock>();
-  const objectsByLevelRef = useRef<Map<number, THREE.Group[]>>(new Map());
+  const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
+  const directionalLightRef = useRef<THREE.DirectionalLight>();
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -171,6 +257,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     directionalLight.shadow.camera.near = 0.5;
     directionalLight.shadow.camera.far = 50;
     scene.add(directionalLight);
+    directionalLightRef.current = directionalLight;
 
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
@@ -209,10 +296,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
       TWEEN.update();
 
-      if (clockRef.current) {
+      if (clockRef.current && objectGroupRef.current) {
         const elapsedTime = clockRef.current.getElapsedTime();
         shaderMaterialsRef.current.forEach(material => {
           material.uniforms.u_time.value = elapsedTime;
+        });
+        objectGroupRef.current.children.forEach(obj => {
+          const rotationSpeed = obj.userData.rotationSpeed || 0;
+          obj.rotation.y += rotationSpeed;
         });
       }
 
@@ -243,8 +334,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
     const mount = mountRef.current;
+    const light = directionalLightRef.current;
 
-    if (!scene || !objectGroup || !renderer || !camera || !mount) return;
+    if (!scene || !objectGroup || !renderer || !camera || !mount || !light) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
@@ -253,14 +345,13 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         ambientLight.intensity = config.global.ambientLightIntensity;
     }
     
-    const geometry = new THREE.IcosahedronGeometry(0.7, 3);
+    const geometry = new THREE.SphereGeometry(1, 64, 32);
     
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
     const mainRadius = config.global.clusterSeparation;
 
-    // Calculate maximum extent of the world to adjust camera
     let maxExtent = 0;
     if (enabledLevels.length > 0) {
       maxExtent = Math.max(...enabledLevels.map((l, i) => {
@@ -272,7 +363,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     } else {
       maxExtent = 10;
     }
-    const frustumSize = Math.max(20, maxExtent * 2.5); // Ensure a minimum size and add padding
+    const frustumSize = Math.max(20, maxExtent * 2.5);
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
@@ -318,44 +409,27 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
         for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
-          const ballGroup = new THREE.Group();
-
-          const rgbLedMaterial = new THREE.ShaderMaterial({
+          const planetMaterial = new THREE.ShaderMaterial({
             uniforms: {
               u_time: { value: 0 },
-              u_rand: { value: Math.random() * 100.0 }
+              u_rand: { value: Math.random() * 10.0 },
+              u_light_direction: { value: light.position.clone().normalize() }
             },
-            vertexShader: rgbLedVertexShader,
-            fragmentShader: rgbLedFragmentShader,
-            blending: THREE.NormalBlending,
+            vertexShader: planetVertexShader,
+            fragmentShader: planetFragmentShader,
           });
 
-          const glassMaterial = new THREE.MeshPhysicalMaterial({
-            metalness: 0.1,
-            roughness: 0,
-            transmission: 1.0,
-            ior: 1.5,
-            thickness: 0.2
-          });
-          
-          const ledCore = new THREE.Mesh(geometry, rgbLedMaterial);
-          ledCore.scale.set(0.9, 0.9, 0.9);
-          ledCore.castShadow = false;
-          ledCore.receiveShadow = false;
-          
-          const glassShell = new THREE.Mesh(geometry, glassMaterial);
-          glassShell.castShadow = true;
-          glassShell.receiveShadow = true;
-
-          ballGroup.add(ledCore);
-          ballGroup.add(glassShell);
-          ballGroup.userData.shaderMaterial = rgbLedMaterial;
+          const planetMesh = new THREE.Mesh(geometry, planetMaterial);
+          planetMesh.castShadow = true;
+          planetMesh.receiveShadow = true;
           
           const lastObj = existingObjects[existingObjects.length - 1];
-          ballGroup.position.copy(lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ));
+          planetMesh.position.copy(lastObj ? lastObj.position : new THREE.Vector3(clusterX, 0, clusterZ));
+          planetMesh.userData.rotationSpeed = (Math.random() - 0.5) * 0.002;
 
-          objectGroup.add(ballGroup);
-          existingObjects.push(ballGroup);
+
+          objectGroup.add(planetMesh);
+          existingObjects.push(planetMesh);
         }
       } else if (newObjectCount < oldObjectCount) {
         const objectsToRemove = existingObjects.splice(newObjectCount);
@@ -365,16 +439,15 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             .easing(TWEEN.Easing.Back.In)
             .onComplete(() => {
                 objectGroup.remove(obj);
-                (obj.children[0] as THREE.Mesh).material.dispose();
-                (obj.children[1] as THREE.Mesh).material.dispose();
+                (obj.material as THREE.ShaderMaterial).dispose();
             })
             .start();
         });
       }
       
       // Update materials and animate positions
-      existingObjects.forEach((ballGroup, i) => {
-        const material = ballGroup.userData.shaderMaterial as THREE.ShaderMaterial;
+      existingObjects.forEach((planetMesh, i) => {
+        const material = planetMesh.material as THREE.ShaderMaterial;
 
         if (!shaderMaterialsRef.current.includes(material)) {
             shaderMaterialsRef.current.push(material);
@@ -382,16 +455,14 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
         
-        // Animate position
         if (targetPositions[i]) {
-            new TWEEN.Tween(ballGroup.position)
+            new TWEEN.Tween(planetMesh.position)
             .to(targetPositions[i], 1000)
             .easing(TWEEN.Easing.Quadratic.Out)
             .start();
         }
           
-        // Animate scale
-        new TWEEN.Tween(ballGroup.scale)
+        new TWEEN.Tween(planetMesh.scale)
           .to({ x: scale, y: scale, z: scale }, 1000)
           .easing(TWEEN.Easing.Quadratic.Out)
           .start();
@@ -408,8 +479,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                     .easing(TWEEN.Easing.Back.In)
                     .onComplete(() => {
                         objectGroup.remove(obj);
-                        (obj.children[0] as THREE.Mesh).material.dispose();
-                        (obj.children[1] as THREE.Mesh).material.dispose();
+                        (obj.material as THREE.ShaderMaterial).dispose();
                     })
                     .start();
             });
