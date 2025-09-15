@@ -1,11 +1,12 @@
 
 "use client";
 
-import { useEffect, useRef, forwardRef, useImperativeHandle } from "react";
+import { useEffect, useRef, forwardRef, useImperativeHandle, useState } from "react";
 import * as THREE from "three";
 import { WorldConfig, ObjectShape } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import TWEEN from "@tweenjs/tween.js";
+import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
@@ -22,17 +23,15 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
   const cameraRef = useRef<THREE.OrthographicCamera>();
   const controlsRef = useRef<OrbitControls>();
   const objectGroupRef = useRef<THREE.Group>();
-  const clockRef = useRef<THREE.Clock>();
+  const clockRef = useRef<THREE.Clock>(new THREE.Clock());
   const objectsByLevelRef = useRef<Map<number, THREE.Mesh[]>>(new Map());
   const directionalLightRef = useRef<THREE.DirectionalLight>();
   const axesRef = useRef<THREE.AxesHelper>();
   const cameraHelperRef = useRef<THREE.CameraHelper>();
   const lastConfigRef = useRef<WorldConfig>();
+  const animationFrameIdRef = useRef<number>();
   
   const floorRef = useRef<THREE.Mesh>();
-  const cubeCameraRef = useRef<THREE.CubeCamera>();
-  const cubeRenderTargetRef = useRef<THREE.WebGLCubeRenderTarget>();
-
 
   useImperativeHandle(ref, () => ({
     capture() {
@@ -52,8 +51,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     if (!mountRef.current) return;
     const currentMount = mountRef.current;
     
-    clockRef.current = new THREE.Clock();
-    
     // === Scene and Renderer ===
     const scene = new THREE.Scene();
     sceneRef.current = scene;
@@ -63,8 +60,16 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
     currentMount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
+    
+    new RGBELoader().load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/industrial_sunset_02_puresky_1k.hdr', (texture) => {
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      scene.background = texture;
+      scene.environment = texture;
+    });
 
     // === Camera ===
     const frustumSize = config.global.cameraFrustum;
@@ -109,26 +114,23 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
     const ambientLight = new THREE.AmbientLight(0xffffff, config.global.ambientLightIntensity);
     scene.add(ambientLight);
-
-    // === Reflection Camera ===
-    cubeRenderTargetRef.current = new THREE.WebGLCubeRenderTarget( 256, {
-      format: THREE.RGBFormat,
-      generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter
-    } );
-
-    cubeCameraRef.current = new THREE.CubeCamera( 1, 1000, cubeRenderTargetRef.current );
     
     // === Floor ===
-    const floorGeometry = new THREE.PlaneGeometry(1000, 1000);
-    const floorMaterial = new THREE.MeshStandardMaterial({
-        color: 0xeeeeee,
-        metalness: 1.0,
-        roughness: 0.2,
-        envMap: cubeRenderTargetRef.current.texture,
+    const floorGeometry = new THREE.PlaneGeometry(300, 300);
+    const floorMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0x0f1419,
+        metalness: 0.9,
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.6,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        reflectivity: 0.9,
+        ior: 1.8,
     });
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -12;
     floor.receiveShadow = true;
     floor.name = "floor";
     scene.add(floor);
@@ -165,37 +167,59 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         }
     };
     window.addEventListener("resize", handleResize);
-    
-    // === Animation Loop ===
-    let animationFrameId: number;
+
+    // === Cleanup ===
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (animationFrameIdRef.current) {
+        cancelAnimationFrame(animationFrameIdRef.current);
+      }
+      TWEEN.removeAll();
+      controls.dispose();
+      renderer.dispose();
+      if (currentMount && renderer.domElement) {
+        if (currentMount.contains(renderer.domElement)) {
+          currentMount.removeChild(renderer.domElement);
+        }
+      }
+    };
+  }, []);
+
+  // Effect to handle animation loop
+  useEffect(() => {
     const animate = (time: number) => {
-      animationFrameId = requestAnimationFrame(animate);
+      animationFrameIdRef.current = requestAnimationFrame(animate);
       const renderer = rendererRef.current;
       const scene = sceneRef.current;
       const camera = cameraRef.current;
       const controls = controlsRef.current;
-      const floor = floorRef.current;
-      const cubeCamera = cubeCameraRef.current;
-      const latestConfig = config;
 
-      if (!renderer || !scene || !camera || !controls || !latestConfig || !floor || !cubeCamera) return;
+      if (!renderer || !scene || !camera || !controls) return;
 
       TWEEN.update(time);
       controls.update();
 
-      const elapsedTime = clockRef.current?.getElapsedTime() || 0;
+      const elapsedTime = clockRef.current.getElapsedTime();
       
-      if (latestConfig.global.backgroundAnimated) {
-        const color1 = new THREE.Color(latestConfig.global.backgroundColor);
-        const color2 = new THREE.Color(latestConfig.global.backgroundColor2);
-        const mixFactor = 0.5 * (1.0 + Math.sin(elapsedTime * 0.5));
-        const mixedColor = color1.clone().lerp(color2, mixFactor);
-        renderer.setClearColor(mixedColor);
-        scene.background = mixedColor;
+      const currentConfig = lastConfigRef.current || config;
+      
+      const bgColor1 = new THREE.Color(currentConfig.global.backgroundColor);
+      const bgColor2 = new THREE.Color(currentConfig.global.backgroundColor2);
+      
+      if (currentConfig.global.backgroundAnimated) {
+        const t = (1 + Math.sin(elapsedTime * 0.5)) / 2;
+        const bgColor = bgColor1.clone().lerp(bgColor2, t);
+        if (scene.background instanceof THREE.Color) {
+            scene.background.copy(bgColor);
+        } else {
+            scene.background = bgColor;
+        }
       } else {
-        const bgColor = new THREE.Color(latestConfig.global.backgroundColor)
-        renderer.setClearColor(bgColor);
-        scene.background = bgColor;
+        if (scene.background instanceof THREE.Color) {
+            scene.background.copy(bgColor1);
+        } else {
+            scene.background = bgColor1;
+        }
       }
       
       objectGroupRef.current?.children.forEach(obj => {
@@ -220,31 +244,15 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
           }
       });
       
-      // Update reflection
-      floor.visible = false;
-      cubeCamera.update( renderer, scene );
-      floor.visible = true;
-      
       renderer.render(scene, camera);
     };
 
+    if (animationFrameIdRef.current) {
+      cancelAnimationFrame(animationFrameIdRef.current);
+    }
     animate(0);
-
-    // === Cleanup ===
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(animationFrameId);
-      TWEEN.removeAll();
-      controls.dispose();
-      renderer.dispose();
-      if (currentMount && renderer.domElement) {
-        if (currentMount.contains(renderer.domElement)) {
-          currentMount.removeChild(renderer.domElement);
-        }
-      }
-    };
   }, []);
-
+  
   // Effect for updating scene based on config changes
   useEffect(() => {
     const scene = sceneRef.current;
@@ -256,8 +264,6 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
 
     if (!scene || !objectGroup || !renderer || !camera || !mount || !cameraHelper) return;
     
-    const lastConfig = lastConfigRef.current;
-
     // Update global settings
     const ambientLight = scene.getObjectByProperty("type", "AmbientLight") as THREE.AmbientLight;
     if (ambientLight) {
@@ -300,8 +306,8 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
         objectsByLevelRef.current.set(level.id, []);
       }
       const existingObjects = objectsByLevelRef.current.get(level.id)!;
-      const lastLevel = lastConfig?.levels.find(l => l.id === level.id);
-      const lastGlobal = lastConfig?.global;
+      const lastLevel = lastConfigRef.current?.levels.find(l => l.id === level.id);
+      const lastGlobal = lastConfigRef.current?.global;
 
       // Check if cluster separation has changed
       const clusterSeparationChanged = lastGlobal?.clusterSeparation !== config.global.clusterSeparation;
@@ -509,34 +515,19 @@ const ThreeCanvas = forwardRef<ThreeCanvasHandle, ThreeCanvasProps>(({ config },
     camera.near = config.global.cameraNear;
     camera.far = config.global.cameraFar;
     camera.updateProjectionMatrix();
-
-    if (axesRef.current) {
-        let maxExtent = 0;
-        if (enabledLevels.length > 0) {
-            maxExtent = Math.max(...enabledLevels.map((l) => l.clusterRadius));
-        } else {
-            maxExtent = 10;
-        }
-        const axesScale = Math.max(0.5, maxExtent / 20);
-        axesRef.current.scale.set(axesScale, axesScale, axesScale);
-    }
     
-    // Update camera helper
+    cameraHelper.update();
     cameraHelper.visible = config.global.debugCamera;
-    if (config.global.debugCamera) {
-      cameraHelper.update();
-    }
-    
-    // Dispose unused geometries
-    Object.values(geometries).forEach(g => g.dispose());
+    axesRef.current!.visible = config.global.debugCamera;
 
-    // Update lastConfigRef at the end of the effect
     lastConfigRef.current = JSON.parse(JSON.stringify(config));
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 });
-ThreeCanvas.displayName = 'ThreeCanvas';
+
+ThreeCanvas.displayName = "ThreeCanvas";
+
 export default ThreeCanvas;
 
     
