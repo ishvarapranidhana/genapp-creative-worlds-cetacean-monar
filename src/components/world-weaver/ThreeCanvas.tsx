@@ -108,7 +108,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     rendererRef.current = renderer;
 
     // === Camera ===
-    const frustumSize = 50;
+    const frustumSize = 150;
     const aspect = currentMount.clientWidth / currentMount.clientHeight;
     const camera = new THREE.OrthographicCamera(
       frustumSize * aspect / -2,
