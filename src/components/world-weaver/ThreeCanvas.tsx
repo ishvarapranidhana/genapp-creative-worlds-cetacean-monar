@@ -513,7 +513,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
                 mesh.material = new THREE.MeshPhysicalMaterial({
                     metalness: 0,
                     roughness: 0.05,
-                    transmission: 0.9,
+                    transmission: 0.63,
                     ior: 1.5,
                     thickness: 0.5,
                     specularIntensity: 1,
