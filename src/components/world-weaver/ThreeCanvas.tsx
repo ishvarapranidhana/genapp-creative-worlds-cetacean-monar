@@ -155,7 +155,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.autoClear = false;
+    renderer.autoClear = true;
     currentMount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -226,7 +226,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         },
     });
     const grid = new THREE.LineSegments(geometry, material);
-    grid.layers.set(1); // Put grid on a separate layer
     scene.add(grid);
     gridRef.current = grid;
 
@@ -311,18 +310,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           }
       });
       
-      renderer.clear();
-      
-      // Render main scene (layer 0)
-      camera.layers.set(0);
       renderer.render(scene, camera);
-      
-      renderer.clearDepth();
-
-      // Render grid (layer 1) on top
-      camera.layers.set(1);
-      renderer.render(scene, camera);
-
     };
     animate();
 
@@ -632,5 +620,3 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
-
-    
