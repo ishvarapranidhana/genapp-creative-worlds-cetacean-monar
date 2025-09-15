@@ -612,3 +612,4 @@ ThreeCanvas.displayName = 'ThreeCanvas';
 export default ThreeCanvas;
 
     
+    
