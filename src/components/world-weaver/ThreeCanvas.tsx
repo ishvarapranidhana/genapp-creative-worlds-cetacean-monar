@@ -258,7 +258,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       if (level.objectConfig.type !== "circle") return;
 
       const material = new THREE.MeshStandardMaterial({
-        color: level.objectConfig.color,
+        color: '#FFFFFF',
         metalness: 1.0,
         roughness: 0.0,
       });
@@ -306,5 +306,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
+
 
     
