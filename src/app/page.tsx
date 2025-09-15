@@ -57,14 +57,16 @@ export default function Home() {
           {!isMobile && <SidebarRail />}
         </Sidebar>
 
-        <SidebarInset className="flex-1">
-          <div className="absolute top-4 right-4 z-20">
-            <SidebarTrigger variant="outline" size="icon" className="shadow-md">
-              <PanelRight />
-            </SidebarTrigger>
-          </div>
-          <ThreeCanvas config={config} />
-        </SidebarInset>
+        <div className="flex flex-col flex-1 min-w-0">
+          <SidebarInset className="flex-1">
+            <div className="absolute top-4 right-4 z-20">
+              <SidebarTrigger variant="outline" size="icon" className="shadow-md">
+                <PanelRight />
+              </SidebarTrigger>
+            </div>
+            <ThreeCanvas config={config} />
+          </SidebarInset>
+        </div>
       </div>
     </SidebarProvider>
   );
