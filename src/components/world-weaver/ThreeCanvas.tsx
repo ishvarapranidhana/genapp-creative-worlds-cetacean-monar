@@ -150,7 +150,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -486,7 +486,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       
       existingObjects.forEach((mesh) => {
         const objectType = level.objectConfig.type;
-        
+        const lastLevel = lastConfig?.levels.find(l => l.id === level.id);
+
         if (mesh.userData.objectType !== objectType) {
             if (Array.isArray(mesh.material)) {
                 mesh.material.forEach(m => m.dispose());
@@ -519,21 +520,33 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         }
 
         const material = mesh.material as any;
+        const lastObjectConfig = lastLevel?.objectConfig;
 
         if (level.objectConfig.type === 'planet' && 'color' in level.objectConfig) {
-            material.uniforms.u_color.value.set(level.objectConfig.color);
+            const colorChanged = !lastObjectConfig || !('color' in lastObjectConfig) || lastObjectConfig.color !== level.objectConfig.color;
+            if (colorChanged) {
+                material.uniforms.u_color.value.set(level.objectConfig.color);
+            }
         } else if (level.objectConfig.type === 'glass' && 'color' in level.objectConfig) {
-            material.color.set(level.objectConfig.color);
+            const colorChanged = !lastObjectConfig || !('color' in lastObjectConfig) || lastObjectConfig.color !== level.objectConfig.color;
+            if (colorChanged) {
+                material.color.set(level.objectConfig.color);
+            }
         }
 
-        mesh.userData.shakeIntensity = level.shakeIntensity;
+        const shakeChanged = !lastLevel || lastLevel.shakeIntensity !== level.shakeIntensity;
+        if (shakeChanged) {
+            mesh.userData.shakeIntensity = level.shakeIntensity;
+        }
         
-        const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
-          
-        new TWEEN.Tween(mesh.scale)
-          .to({ x: scale, y: scale, z: scale }, 1000)
-          .easing(TWEEN.Easing.Quadratic.Out)
-          .start();
+        const scaleChanged = !lastObjectConfig || lastObjectConfig.scale !== level.objectConfig.scale;
+        if (scaleChanged) {
+            const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
+            new TWEEN.Tween(mesh.scale)
+                .to({ x: scale, y: scale, z: scale }, 1000)
+                .easing(TWEEN.Easing.Quadratic.Out)
+                .start();
+        }
       });
     });
 
@@ -589,7 +602,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         maxExtent = 10;
     }
     
-    const frustumSize = Math.max(20, maxExtent * 2.0) * 2.0;
+    const frustumSize = Math.max(20, maxExtent * 2.0);
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
