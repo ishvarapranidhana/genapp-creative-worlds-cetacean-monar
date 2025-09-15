@@ -98,6 +98,20 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // === Scene and Renderer ===
     const scene = new THREE.Scene();
     sceneRef.current = scene;
+    
+    // Add skybox
+    const loader = new THREE.CubeTextureLoader();
+    const texture = loader.load([
+      'https://threejs.org/examples/textures/cube/skyboxsun25deg/px.jpg',
+      'https://threejs.org/examples/textures/cube/skyboxsun25deg/nx.jpg',
+      'https://threejs.org/examples/textures/cube/skyboxsun25deg/py.jpg',
+      'https://threejs.org/examples/textures/cube/skyboxsun25deg/ny.jpg',
+      'https://threejs.org/examples/textures/cube/skyboxsun25deg/pz.jpg',
+      'https://threejs.org/examples/textures/cube/skyboxsun25deg/nz.jpg',
+    ]);
+    scene.background = texture;
+    scene.environment = texture;
+
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -211,7 +225,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // Update global settings
     const ambientLight = scene.children.find(c => c instanceof THREE.AmbientLight) as THREE.AmbientLight;
     if (ambientLight) ambientLight.intensity = config.global.ambientLightIntensity;
-    renderer.setClearColor(config.global.backgroundColor, 1);
+    
+    // The background is now a texture, but we can set a clear color if needed as a fallback.
+    // renderer.setClearColor(config.global.backgroundColor, 1);
 
     // Update camera helper
     const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
