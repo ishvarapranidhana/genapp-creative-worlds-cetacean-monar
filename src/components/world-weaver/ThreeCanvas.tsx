@@ -364,16 +364,13 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             const angle = i * angleStep;
             const clusterX = mainRadius * Math.cos(angle);
             const clusterZ = mainRadius * Math.sin(angle);
-            // Calculate the distance from the origin to the cluster center and add the cluster's radius.
             return Math.sqrt(clusterX * clusterX + clusterZ * clusterZ) + l.clusterRadius;
         }));
     } else {
-        // Default extent if no levels are enabled.
         maxExtent = 10;
     }
 
-    // Adjust camera to fit all clusters. Add a buffer for better framing.
-    const frustumSize = Math.max(20, maxExtent * 2.2);
+    const frustumSize = Math.max(20, maxExtent * 2.2) * 1.33;
     const aspect = mount.clientWidth / mount.clientHeight;
     camera.left = frustumSize * aspect / -2;
     camera.right = frustumSize * aspect / 2;
@@ -406,12 +403,11 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       const newObjectCount = targetPositions.length;
       const oldObjectCount = existingObjects.length;
 
-      // Add or remove objects to match the new count
       if (newObjectCount > oldObjectCount) {
         for (let i = oldObjectCount; i < newObjectCount; i++) {
           const rand = Math.random();
 
-          const mesh = new THREE.Mesh(geometry); // Material will be set later
+          const mesh = new THREE.Mesh(geometry);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           
@@ -444,11 +440,9 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
         });
       }
       
-      // Update materials and animate positions
       existingObjects.forEach((mesh, i) => {
         const objectType = level.objectConfig.type;
         
-        // Recreate material only if object type changes
         if (mesh.userData.objectType !== objectType) {
             if (Array.isArray(mesh.material)) {
                 mesh.material.forEach(m => m.dispose());
@@ -480,7 +474,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
             mesh.userData.objectType = objectType;
         }
 
-        const material = mesh.material as any; // Can be ShaderMaterial or MeshPhysicalMaterial
+        const material = mesh.material as any;
 
         if (level.objectConfig.type === 'planet' && 'color' in level.objectConfig) {
             material.uniforms.u_color.value.set(level.objectConfig.color);
@@ -511,7 +505,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
       });
     });
 
-    // Handle disabled levels
     const enabledLevelIds = new Set(enabledLevels.map(l => l.id));
     for (const [levelId, objects] of objectsByLevelRef.current.entries()) {
         if (!enabledLevelIds.has(levelId)) {
@@ -537,7 +530,5 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
 
   return <div ref={mountRef} className="w-full h-full" role="tabpanel" />;
 }
-
-    
 
     
