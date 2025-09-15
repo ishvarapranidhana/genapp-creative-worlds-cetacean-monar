@@ -201,10 +201,10 @@ function poissonDiscSampler(width: number, height: number, radius: number, separ
     }
     
     // Fallback for when Poisson Disc fails to generate enough points
-    let fallbackSafetyNet = samples.length * 10; 
+    let fallbackSafetyNet = count * 50; // Increased attempts
     while (samples.length < count && fallbackSafetyNet > 0) {
         const angle = Math.random() * 2 * Math.PI;
-        const r = Math.random() * radius;
+        const r = Math.sqrt(Math.random()) * radius; // More uniform distribution
         const newPos = new THREE.Vector2(center.x + r * Math.cos(angle), center.y + r * Math.sin(angle));
         
         let tooClose = false;
@@ -367,7 +367,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           const mixedColor = color1.clone().lerp(color2, mixFactor);
           rendererRef.current.setClearColor(mixedColor);
         } else {
-          rendererRef.current.setClearColor(config.global.backgroundColor);
+          rendererRef.current.setClearColor(new THREE.Color(config.global.backgroundColor));
         }
       }
       
@@ -508,7 +508,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
           let fallbackSafetyNet = objectCount * 2;
           while(points.length < objectCount && fallbackSafetyNet > 0) {
             const angle = Math.random() * 2 * Math.PI;
-            const r = Math.random() * radius;
+            const r = Math.sqrt(Math.random()) * radius; // Uniform distribution
             points.push(new THREE.Vector2(r * Math.cos(angle), r * Math.sin(angle)));
             fallbackSafetyNet--;
           }
