@@ -1,187 +1,390 @@
+import React from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { ChevronDown, Settings, Snowflake, Shuffle, Camera, Download } from 'lucide-react';
+import { useWorldState } from '../../stores/useWorldState';
+import { clusterGenerator } from '../../lib/cluster-generator';
 
-"use client";
+export const ConfigPanel: React.FC = () => {
+  const {
+    configuration,
+    isConfigPanelOpen,
+    selectedLevel,
+    selectedCluster,
+    isGenerating,
+    clusterSeparation,
+    animationSpeed,
+    updateGeneralParameters,
+    updateLevelParameters,
+    updateClusterParameters,
+    toggleConfigPanel,
+    setSelectedLevel,
+    freezeWorld,
+    generateNewWorld,
+    setIsGenerating,
+    setConfiguration,
+    setClusterSeparation,
+    setAnimationSpeed,
+    regenerateWithCircularClusters
+  } = useWorldState();
 
-import { WorldConfig, LevelConfig, LevelObjectConfig } from "@/lib/world-config";
-import {
-  SidebarHeader,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
-} from "@/components/ui/sidebar";
-import {
-  Accordion,
-  AccordionItem,
-} from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
-import { saveWorldConfiguration } from "@/app/actions";
-import { WandSparkles, HardDriveDownload, Camera } from "lucide-react";
-import LevelConfigControl from "./LevelConfigControl";
-import { ScrollArea } from "../ui/scroll-area";
-import { Separator } from "../ui/separator";
-import { Switch } from "../ui/switch";
+  if (!configuration) return null;
 
-interface ConfigPanelProps {
-  config: WorldConfig;
-  onConfigChange: (config: WorldConfig) => void;
-  onCapture: () => void;
-}
+  const handleGenerateCluster = async () => {
+    setIsGenerating(true);
+    
+    try {
+      // Generate new clusters for the selected level
+      const levelParams = configuration.extension.levels[selectedLevel]?.levelParameters;
+      if (levelParams && levelParams.enabled) {
+        const defaultClusterParams = {
+          minProximityBetweenInkexObjects: 2,
+          maxProximityBetweenInkexObjects: 5,
+          minProximityBetweenClusters: 8,
+          maxProximityBetweenClusters: 15,
+          isRotationHomogeneous: false,
+          minObjectsPerCluster: 3,
+          maxObjectsPerCluster: 8,
+          minObjectsPerSubCluster: 1,
+          maxObjectsPerSubCluster: 3
+        };
+        
+        const newClusters = clusterGenerator.generateClustersForLevel(
+          defaultClusterParams, 
+          3, 
+          selectedLevel,
+          clusterSeparation // Use global cluster separation
+        );
+        
+        // Update the configuration with new clusters
+        const updatedLevels = [...configuration.extension.levels];
+        updatedLevels[selectedLevel] = {
+          ...updatedLevels[selectedLevel],
+          clusters: newClusters
+        };
+        
+        setConfiguration({
+          ...configuration,
+          extension: {
+            ...configuration.extension,
+            levels: updatedLevels
+          }
+        });
 
-export default function ConfigPanel({ config, onConfigChange, onCapture }: ConfigPanelProps) {
-  const { toast } = useToast();
-
-  const handleGlobalChange = <K extends keyof WorldConfig['global']>(key: K, value: WorldConfig['global'][K]) => {
-    onConfigChange({ ...config, global: { ...config.global, [key]: value } });
-  };
-  
-  const handleLevelChange = (updatedLevel: LevelConfig) => {
-    const newLevels = config.levels.map(l => l.id === updatedLevel.id ? updatedLevel : l);
-    onConfigChange({ ...config, levels: newLevels });
-  };
-
-  const handleFreeze = async () => {
-    const result = await saveWorldConfiguration(config);
-    if (result.success) {
-      toast({
-        title: "World Frozen",
-        description: "Your world configuration has been saved.",
-      });
+        // Generate LLM images for objects that need them
+        await generateLLMImages(newClusters);
+      }
+    } catch (error) {
+      console.error('Error generating clusters:', error);
+    } finally {
+      setIsGenerating(false);
     }
   };
 
+  const generateLLMImages = async (clusters: any[]) => {
+    // This would trigger LLM image generation for LLMBasedImage objects
+    // Implementation will be handled by the backend
+    console.log('Generating LLM images for clusters:', clusters);
+  };
+
+  const handleFreezeWorld = async () => {
+    freezeWorld();
+    
+    // Save to backend
+    try {
+      const response = await fetch('/api/world/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(configuration)
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to save world configuration');
+      }
+      
+      console.log('World configuration saved successfully');
+    } catch (error) {
+      console.error('Error saving world:', error);
+    }
+  };
+
+  function handleCapture() {
+    // Canvas capture functionality  
+    const canvas = document.querySelector('canvas');
+    if (canvas) {
+      const link = document.createElement('a');
+      link.download = `world-capture-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png', 1.0);
+      link.click();
+      console.log('Canvas captured successfully');
+    } else {
+      console.error('Canvas not found for capture');
+    }
+  }
+
+  function handleExportWorld() {
+    // World configuration export
+    const exportData = {
+      configuration,
+      clusterSeparation,
+      animationSpeed,
+      exportedAt: new Date().toISOString()
+    };
+    
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+      type: 'application/json'
+    });
+    
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `world-export-${Date.now()}.json`;
+    link.click();
+    
+    URL.revokeObjectURL(link.href);
+    console.log('World configuration exported successfully');
+  }
+
+  // Debug: Verify functions exist at render time
+  console.log('ConfigPanel render - handleCapture type:', typeof handleCapture);
+  console.log('ConfigPanel render - handleExportWorld type:', typeof handleExportWorld);
+
   return (
-    <>
-      <SidebarHeader>
-        <div className="flex items-center gap-2">
-          <WandSparkles className="size-6 text-primary" />
-          <h2 className="text-xl font-semibold font-headline">World Weaver</h2>
-        </div>
-      </SidebarHeader>
+    <div className={`fixed top-4 right-4 z-50 transition-all duration-300 ${
+      isConfigPanelOpen ? 'translate-x-0' : 'translate-x-full'
+    }`}>
+      <Card className="w-96 max-h-[90vh] overflow-y-auto bg-black/20 backdrop-blur-sm border-white/20">
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-white flex items-center gap-2">
+              <Settings className="w-5 h-5" />
+              World Builder
+            </CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleConfigPanel}
+              className="text-white hover:bg-white/10"
+            >
+              <ChevronDown className={`w-4 h-4 transition-transform ${
+                isConfigPanelOpen ? 'rotate-180' : ''
+              }`} />
+            </Button>
+          </div>
+        </CardHeader>
+        
+        <CardContent className="space-y-4">
+          {/* Action Buttons */}
+          <div className="grid grid-cols-2 gap-2">
+            <Button 
+              onClick={handleFreezeWorld}
+              className="bg-blue-600 hover:bg-blue-700 text-sm"
+              disabled={configuration.frozen}
+            >
+              <Snowflake className="w-4 h-4 mr-1" />
+              {configuration.frozen ? 'Frozen' : 'Freeze'}
+            </Button>
+            <Button 
+              onClick={generateNewWorld}
+              variant="outline"
+              className="text-sm border-white/20 text-white hover:bg-white/10"
+            >
+              <Shuffle className="w-4 h-4 mr-1" />
+              New World
+            </Button>
+            <Button 
+              onClick={handleCapture}
+              variant="outline"
+              className="text-sm border-white/20 text-white hover:bg-white/10"
+            >
+              <Camera className="w-4 h-4 mr-1" />
+              Capture
+            </Button>
+            <Button 
+              onClick={handleExportWorld}
+              variant="outline"
+              className="text-sm border-white/20 text-white hover:bg-white/10"
+            >
+              <Download className="w-4 h-4 mr-1" />
+              Export
+            </Button>
+          </div>
 
-      <ScrollArea className="h-full">
-        <SidebarContent className="pb-4">
-          <SidebarGroup>
-            <SidebarGroupLabel>Global Settings</SidebarGroupLabel>
-            <div className="space-y-4 p-2">
-              <div className="space-y-2">
-                <Label htmlFor="ambient-light">Ambient Light</Label>
+          {/* General Parameters */}
+          <Collapsible defaultOpen>
+            <CollapsibleTrigger className="flex items-center justify-between w-full p-2 bg-white/10 rounded text-white">
+              <span>General Parameters</span>
+              <ChevronDown className="w-4 h-4" />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="p-2 space-y-3">
+              <div>
+                <Label className="text-white">World Scale (%)</Label>
                 <Slider
-                  id="ambient-light"
-                  value={[config.global.ambientLightIntensity]}
-                  onValueChange={([val]) => handleGlobalChange('ambientLightIntensity', val)}
+                  value={[configuration.extension.generalParameters.pagePaddingPercent]}
+                  onValueChange={([value]) => updateGeneralParameters({ pagePaddingPercent: value })}
                   min={0}
-                  max={5}
-                  step={0.1}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Cluster Separation</Label>
-                 <Slider
-                  value={[config.global.clusterSeparation]}
-                  onValueChange={([val]) => handleGlobalChange('clusterSeparation', val)}
-                  min={0}
-                  max={20}
-                  step={0.5}
-                />
-              </div>
-               <div className="space-y-2">
-                <Label>Camera Frustum</Label>
-                 <Slider
-                  value={[config.global.cameraFrustum]}
-                  onValueChange={([val]) => handleGlobalChange('cameraFrustum', val)}
-                  min={10}
-                  max={200}
-                  step={1}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Camera Near</Label>
-                 <Slider
-                  value={[config.global.cameraNear]}
-                  onValueChange={([val]) => handleGlobalChange('cameraNear', val)}
-                  min={0.1}
                   max={50}
+                  step={1}
+                  className="mt-2"
+                />
+                <span className="text-sm text-gray-300">
+                  {configuration.extension.generalParameters.pagePaddingPercent}% scale
+                </span>
+              </div>
+              
+              <div>
+                <Label className="text-white">Cluster Separation</Label>
+                <Slider
+                  value={[clusterSeparation]}
+                  onValueChange={([value]) => {
+                    setClusterSeparation(value);
+                    // Trigger circular regeneration when separation changes
+                    setTimeout(() => regenerateWithCircularClusters(), 100);
+                  }}
+                  min={5}
+                  max={50}
+                  step={1}
+                  className="mt-2"
+                />
+                <span className="text-sm text-gray-300">
+                  {clusterSeparation} units - Distance between cluster centers
+                </span>
+              </div>
+              
+              <div>
+                <Label className="text-white">Animation Speed</Label>
+                <Slider
+                  value={[animationSpeed]}
+                  onValueChange={([value]) => setAnimationSpeed(value)}
+                  min={0.1}
+                  max={3}
                   step={0.1}
+                  className="mt-2"
                 />
+                <span className="text-sm text-gray-300">
+                  {animationSpeed.toFixed(1)}x - Liquid plastic animation speed
+                </span>
               </div>
-              <div className="space-y-2">
-                <Label>Camera Far</Label>
-                 <Slider
-                  value={[config.global.cameraFar]}
-                  onValueChange={([val]) => handleGlobalChange('cameraFar', val)}
-                  min={50}
-                  max={4000}
-                  step={10}
-                />
-              </div>
-               <div className="flex items-center justify-between">
-                <Label htmlFor="debug-camera">Debug Camera</Label>
-                <Switch
-                  id="debug-camera"
-                  checked={config.global.debugCamera}
-                  onCheckedChange={(checked) => handleGlobalChange('debugCamera', checked)}
-                />
-              </div>
-              <Separator />
-              <div className="space-y-2">
-                <Label htmlFor="bg-color">Background Color 1</Label>
-                <Input
-                  id="bg-color"
-                  type="color"
-                  value={config.global.backgroundColor}
-                  onChange={(e) => handleGlobalChange('backgroundColor', e.target.value)}
-                  className="w-full"
-                />
-              </div>
-               <div className="space-y-2">
-                <Label htmlFor="bg-color-2">Background Color 2</Label>
-                <Input
-                  id="bg-color-2"
-                  type="color"
-                  value={config.global.backgroundColor2}
-                  onChange={(e) => handleGlobalChange('backgroundColor2', e.target.value)}
-                  className="w-full"
-                  disabled={!config.global.backgroundAnimated}
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="bg-animated">Animate Background</Label>
-                <Switch
-                  id="bg-animated"
-                  checked={config.global.backgroundAnimated}
-                  onCheckedChange={(checked) => handleGlobalChange('backgroundAnimated', checked)}
-                />
-              </div>
-            </div>
-          </SidebarGroup>
+            </CollapsibleContent>
+          </Collapsible>
 
-          <Accordion type="multiple" defaultValue={['level-1']} className="w-full">
-            {config.levels.map(level => (
-              <AccordionItem value={`level-${level.id}`} key={level.id} className="border-b-0">
-                <LevelConfigControl level={level} onLevelChange={handleLevelChange} />
-              </AccordionItem>
+          {/* Level Configuration */}
+          <Tabs value={selectedLevel.toString()} onValueChange={(value) => setSelectedLevel(parseInt(value))}>
+            <TabsList className="grid w-full grid-cols-5 bg-white/10">
+              {configuration.extension.levels.map((_, index) => (
+                <TabsTrigger 
+                  key={index} 
+                  value={index.toString()}
+                  className="text-xs"
+                >
+                  L{index + 1}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            
+            {configuration.extension.levels.map((level, index) => (
+              <TabsContent key={index} value={index.toString()} className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-white">Level {index + 1} Enabled</Label>
+                  <Switch
+                    checked={level.levelParameters.enabled}
+                    onCheckedChange={(enabled) => {
+                      updateLevelParameters(index, { enabled });
+                      // Trigger circular regeneration when level visibility changes
+                      setTimeout(() => regenerateWithCircularClusters(), 100);
+                    }}
+                  />
+                </div>
+                
+                {level.levelParameters.enabled && (
+                  <>
+                    <div>
+                      <Label className="text-white">LLM Prompt</Label>
+                      <Textarea
+                        value={level.levelParameters.llmPrompt}
+                        onChange={(e) => 
+                          updateLevelParameters(index, { llmPrompt: e.target.value })
+                        }
+                        className="mt-2 bg-white/10 border-white/20 text-white"
+                        placeholder="Describe the visual style for this level..."
+                      />
+                    </div>
+                    
+                    <div>
+                      <Label className="text-white">API Request Keywords</Label>
+                      <Input
+                        value={level.levelParameters.apiRequestKeywords}
+                        onChange={(e) => 
+                          updateLevelParameters(index, { apiRequestKeywords: e.target.value })
+                        }
+                        className="mt-2 bg-white/10 border-white/20 text-white"
+                        placeholder="keywords, for, api, requests"
+                      />
+                    </div>
+                    
+                    <Button 
+                      onClick={handleGenerateCluster}
+                      disabled={isGenerating}
+                      className="w-full bg-green-600 hover:bg-green-700"
+                    >
+                      {isGenerating ? 'Generating...' : 'Generate Clusters'}
+                    </Button>
+                    
+                    <div className="text-sm text-gray-300">
+                      Clusters: {level.clusters.length}
+                    </div>
+                  </>
+                )}
+              </TabsContent>
             ))}
-          </Accordion>
+          </Tabs>
 
-        </SidebarContent>
-      </ScrollArea>
-
-      <SidebarFooter>
-        <div className="flex flex-col gap-2">
-          <Button onClick={onCapture} variant="outline">
-            <Camera />
-            Capture
-          </Button>
-          <Button onClick={handleFreeze}>
-            <HardDriveDownload />
-            Freeze World
-          </Button>
-        </div>
-      </SidebarFooter>
-    </>
+          {/* Cluster Parameters */}
+          {selectedCluster && (
+            <Collapsible>
+              <CollapsibleTrigger className="flex items-center justify-between w-full p-2 bg-white/10 rounded text-white">
+                <span>Selected Cluster</span>
+                <ChevronDown className="w-4 h-4" />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="p-2 space-y-3">
+                <div className="text-sm text-gray-300">
+                  Cluster ID: {selectedCluster.slice(0, 8)}...
+                </div>
+                {/* Add cluster-specific parameter controls here */}
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+          
+          {/* API Key Configuration */}
+          <Collapsible>
+            <CollapsibleTrigger className="flex items-center justify-between w-full p-2 bg-white/10 rounded text-white">
+              <span>API Configuration</span>
+              <ChevronDown className="w-4 h-4" />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="p-2 space-y-3">
+              <div>
+                <Label className="text-white">OpenAI API Key</Label>
+                <Input
+                  type="password"
+                  placeholder="sk-..."
+                  className="mt-2 bg-white/10 border-white/20 text-white"
+                />
+                <div className="text-xs text-gray-400 mt-1">
+                  Used for LLM-based image generation
+                </div>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        </CardContent>
+      </Card>
+    </div>
   );
-}
+};

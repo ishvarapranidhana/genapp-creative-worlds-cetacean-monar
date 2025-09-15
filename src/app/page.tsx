@@ -1,82 +1,51 @@
-
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { WorldConfig, DEFAULT_WORLD_CONFIG } from "@/lib/world-config";
-import ConfigPanel from "@/components/world-weaver/ConfigPanel";
-import ThreeCanvas, { ThreeCanvasHandle } from "@/components/world-weaver/ThreeCanvas";
-import {
-  SidebarProvider,
-  Sidebar,
-  SidebarInset,
-  SidebarTrigger,
-  SidebarRail,
-} from "@/components/ui/sidebar";
-import { PanelLeft } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import React from 'react';
+import { Scene3D } from '../components/world-weaver/Scene3D';
+import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
+import { DebugPanel } from '../components/world-weaver/DebugPanel';
+import { useWorldState } from '../stores/useWorldState';
+import '@fontsource/inter';
 
-function generateInitialConfig(): WorldConfig {
-  const randomColors = Array.from({ length: 5 }, () => {
-    const hue = Math.random() * 360;
-    const saturation = 70 + Math.random() * 30;
-    const lightness = 50 + Math.random() * 10;
-    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-  });
+function App() {
+  const { isConfigPanelOpen, toggleConfigPanel } = useWorldState();
 
-  const randomizedLevels = DEFAULT_WORLD_CONFIG.levels.map((level, i) => ({
-    ...level,
-    verticalScatter: Math.random() * 4,
-    objectSeparation: 0.2 + Math.random() * 0.8,
-    objectConfig: {
-      ...level.objectConfig,
-      color: randomColors[i] || '#FFFFFF',
-    },
-  }));
-
-  return {
-    ...DEFAULT_WORLD_CONFIG,
-    global: {
-      ...DEFAULT_WORLD_CONFIG.global,
-    },
-    levels: randomizedLevels,
-  };
-}
-
-
-export default function Home() {
-  const [config, setConfig] = useState<WorldConfig>(DEFAULT_WORLD_CONFIG);
-  const isMobile = useIsMobile();
-  const canvasRef = useRef<ThreeCanvasHandle>(null);
-
-  useEffect(() => {
-    setConfig(generateInitialConfig());
-  }, []);
-  
-  const handleCapture = () => {
-    canvasRef.current?.capture();
-  };
-  
   return (
-    <SidebarProvider defaultOpen={!isMobile}>
-      <div className="relative flex min-h-screen w-full bg-background">
-        <Sidebar side="left" collapsible="icon" className="border-r bg-card/95 backdrop-blur-lg">
-          <ConfigPanel
-            config={config}
-            onConfigChange={setConfig}
-            onCapture={handleCapture}
-          />
-          {!isMobile && <SidebarRail />}
-        </Sidebar>
-
-        <SidebarInset>
-          <ThreeCanvas config={config} />
-          <div className="absolute top-4 left-4 z-20">
-            <SidebarTrigger variant="outline" size="icon" className="shadow-md">
-              <PanelLeft />
-            </SidebarTrigger>
-          </div>
-        </SidebarInset>
+    <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 relative overflow-hidden">
+      {/* 3D Scene */}
+      <Scene3D />
+      
+      {/* Configuration Panel */}
+      <ConfigPanel />
+      
+      {/* Debug Panel */}
+      <DebugPanel />
+      
+      {/* Panel Toggle Button (when collapsed) */}
+      {!isConfigPanelOpen && (
+        <button
+          onClick={toggleConfigPanel}
+          className="fixed top-4 right-4 z-50 bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg p-3 text-white hover:bg-white/20 transition-all"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      )}
+      
+      {/* Instructions overlay */}
+      <div className="fixed bottom-4 left-4 bg-black/20 backdrop-blur-sm border border-white/20 rounded-lg p-4 text-white text-sm max-w-xs">
+        <h3 className="font-semibold mb-2">Controls:</h3>
+        <ul className="space-y-1 text-xs">
+          <li>• Mouse: Rotate camera</li>
+          <li>• Scroll: Zoom in/out</li>
+          <li>• Right-click + drag: Pan</li>
+          <li>• Click objects: Select</li>
+        </ul>
       </div>
-    </SidebarProvider>
+    </div>
   );
 }
+
+export default App;

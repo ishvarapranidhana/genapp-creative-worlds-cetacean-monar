@@ -1,0 +1,206 @@
+import { create } from 'zustand';
+import { v4 as uuidv4 } from 'uuid';
+import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters } from '../lib/world-types';
+import { clusterGenerator } from '../lib/cluster-generator';
+
+interface WorldState {
+  configuration: WorldConfiguration | null;
+  isConfigPanelOpen: boolean;
+  selectedLevel: number;
+  selectedCluster: string | null;
+  isGenerating: boolean;
+  clusterSeparation: number;
+  animationSpeed: number;
+
+  // Actions
+  setConfiguration: (config: WorldConfiguration) => void;
+  toggleConfigPanel: () => void;
+  setSelectedLevel: (level: number) => void;
+  setSelectedCluster: (clusterId: string | null) => void;
+  setIsGenerating: (isGenerating: boolean) => void;
+  setClusterSeparation: (separation: number) => void;
+  setAnimationSpeed: (speed: number) => void;
+  
+  updateGeneralParameters: (params: Partial<GeneralParameters>) => void;
+  updateLevelParameters: (levelIndex: number, params: Partial<Level['levelParameters']>) => void;
+  updateClusterParameters: (levelIndex: number, clusterId: string, params: Partial<Cluster['clusterParameters']>) => void;
+
+  freezeWorld: () => void;
+  unfreezeWorld: () => void;
+  generateNewWorld: () => void;
+  regenerateWithCircularClusters: () => void;
+}
+
+// Initial default world configuration
+const createDefaultWorld = (): WorldConfiguration => {
+  const levels: Level[] = Array.from({ length: 5 }, (_, i) => ({
+    uuid: uuidv4(),
+    levelParameters: {
+      enabled: i === 0,
+      llmPrompt: `A vibrant and colorful abstract shape, style of Wassily Kandinsky, level ${i + 1}`,
+      apiRequestKeywords: `abstract,art,level${i+1}`,
+      apiKey: '',
+    },
+    clusters: [],
+  }));
+
+  return {
+    uuid: uuidv4(),
+    frozen: false,
+    timestamp: new Date().toISOString(),
+    extension: {
+      generalParameters: {
+        pagePaddingPercent: 10,
+      },
+      levels,
+      backgroundLevel: null,
+    },
+  };
+};
+
+export const useWorldState = create<WorldState>((set, get) => ({
+  configuration: createDefaultWorld(),
+  isConfigPanelOpen: true,
+  selectedLevel: 0,
+  selectedCluster: null,
+  isGenerating: false,
+  clusterSeparation: 20,
+  animationSpeed: 1,
+
+  setConfiguration: (config) => set({ configuration: config }),
+  toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
+  setSelectedLevel: (level) => set({ selectedLevel: level, selectedCluster: null }),
+  setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId }),
+  setIsGenerating: (isGenerating) => set({ isGenerating }),
+  setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
+  setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
+
+  updateGeneralParameters: (params) => set((state) => {
+    if (!state.configuration) return {};
+    return {
+      configuration: {
+        ...state.configuration,
+        extension: {
+          ...state.configuration.extension,
+          generalParameters: {
+            ...state.configuration.extension.generalParameters,
+            ...params,
+          },
+        },
+      },
+    };
+  }),
+  
+  updateLevelParameters: (levelIndex, params) => set((state) => {
+    if (!state.configuration) return {};
+    const newLevels = [...state.configuration.extension.levels];
+    if (newLevels[levelIndex]) {
+      newLevels[levelIndex] = {
+        ...newLevels[levelIndex],
+        levelParameters: {
+          ...newLevels[levelIndex].levelParameters,
+          ...params,
+        },
+      };
+    }
+    return {
+      configuration: {
+        ...state.configuration,
+        extension: { ...state.configuration.extension, levels: newLevels },
+      },
+    };
+  }),
+
+  updateClusterParameters: (levelIndex, clusterId, params) => set((state) => {
+    if (!state.configuration) return {};
+    const newLevels = [...state.configuration.extension.levels];
+    const level = newLevels[levelIndex];
+    if (level) {
+      const clusterIndex = level.clusters.findIndex(c => c.uuid === clusterId);
+      if (clusterIndex !== -1) {
+        level.clusters[clusterIndex] = {
+          ...level.clusters[clusterIndex],
+          clusterParameters: {
+            ...level.clusters[clusterIndex].clusterParameters,
+            ...params,
+          },
+        };
+      }
+    }
+    return {
+      configuration: {
+        ...state.configuration,
+        extension: { ...state.configuration.extension, levels: newLevels },
+      },
+    };
+  }),
+
+  freezeWorld: () => set((state) => {
+    if (!state.configuration) return {};
+    return {
+      configuration: { ...state.configuration, frozen: true },
+    };
+  }),
+
+  unfreezeWorld: () => set((state) => {
+    if (!state.configuration) return {};
+    return {
+      configuration: { ...state.configuration, frozen: false },
+    };
+  }),
+
+  generateNewWorld: () => {
+    const newWorld = createDefaultWorld();
+    set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null });
+    get().regenerateWithCircularClusters();
+  },
+
+  regenerateWithCircularClusters: () => set((state) => {
+    if (!state.configuration || state.configuration.frozen) return {};
+    
+    const { clusterSeparation } = state;
+    const newLevels = state.configuration.extension.levels.map((level, levelIndex) => {
+      if (!level.levelParameters.enabled) {
+        return { ...level, clusters: [] };
+      }
+
+      // Define default cluster parameters
+      const defaultClusterParams = {
+        minProximityBetweenInkexObjects: 2,
+        maxProximityBetweenInkexObjects: 5,
+        minProximityBetweenClusters: 8,
+        maxProximityBetweenClusters: 15,
+        isRotationHomogeneous: false,
+        minObjectsPerCluster: 5,
+        maxObjectsPerCluster: 10,
+        minObjectsPerSubCluster: 2,
+        maxObjectsPerSubCluster: 5,
+      };
+
+      const numClusters = 3; // Example: generate 3 top-level clusters per level
+
+      const newClusters = clusterGenerator.generateClustersForLevel(
+        defaultClusterParams,
+        numClusters,
+        levelIndex,
+        clusterSeparation
+      );
+
+      return { ...level, clusters: newClusters };
+    });
+
+    return {
+      configuration: {
+        ...state.configuration,
+        extension: {
+          ...state.configuration.extension,
+          levels: newLevels,
+        },
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }),
+}));
+
+// Initial generation
+useWorldState.getState().regenerateWithCircularClusters();

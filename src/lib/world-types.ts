@@ -1,0 +1,72 @@
+// Base type for all 3D objects in the world
+export interface InkexObject {
+    uuid: string;
+    type: 'shape' | 'llmBasedImage' | 'localImage' | 'svg';
+    position: [number, number, number];
+    rotation: [number, number, number];
+    scale: [number, number, number];
+}
+
+// Specific object types
+export interface Shape extends InkexObject {
+    type: 'shape';
+    shapeType: 'circle' | 'square' | 'triangle';
+    colorRGBA: [number, number, number, number];
+}
+
+export interface LLMBasedImage extends InkexObject {
+    type: 'llmBasedImage';
+    model: string;
+    llmPrompt: string;
+    apiRequestKeywords: string;
+    apiKey?: string;
+    generatedImageUrl?: string;
+}
+
+// Cluster and Level types
+export interface Cluster {
+    uuid: string;
+    position: [number, number, number];
+    rotation: [number, number, number];
+    scale: [number, number, number];
+    clusterParameters: {
+        minProximityBetweenInkexObjects: number;
+        maxProximityBetweenInkexObjects: number;
+        minProximityBetweenClusters: number;
+        maxProximityBetweenClusters: number;
+        isRotationHomogeneous: boolean;
+        minObjectsPerCluster: number;
+        maxObjectsPerCluster: number;
+        minObjectsPerSubCluster: number;
+        maxObjectsPerSubCluster: number;
+    };
+    objects: InkexObject[];
+    clusters: Cluster[]; // For sub-clusters
+}
+
+export interface Level {
+    uuid: string;
+    levelParameters: {
+        enabled: boolean;
+        llmPrompt: string;
+        apiRequestKeywords: string;
+        apiKey?: string;
+    };
+    clusters: Cluster[];
+}
+
+export interface GeneralParameters {
+    pagePaddingPercent: number;
+}
+
+// Main world configuration structure
+export interface WorldConfiguration {
+    uuid: string;
+    frozen: boolean;
+    timestamp: string;
+    extension: {
+        generalParameters: GeneralParameters;
+        levels: Level[];
+        backgroundLevel: Level | null;
+    };
+}
