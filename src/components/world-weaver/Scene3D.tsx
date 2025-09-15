@@ -1,8 +1,11 @@
+"use client";
+
 import React, { Suspense, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Environment, PerspectiveCamera, Grid, Stats } from '@react-three/drei';
 import * as THREE from 'three';
 import { useWorldState } from '../../stores/useWorldState';
+import { ClusterVisualization } from './ClusterVisualization';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -15,7 +18,6 @@ const isWebGLAvailable = () => {
     return false;
   }
 };
-import { ClusterVisualization } from './ClusterVisualization';
 
 // Enhanced lighting component for brilliant liquid plastic materials
 const LiquidPlasticLighting: React.FC = () => {
