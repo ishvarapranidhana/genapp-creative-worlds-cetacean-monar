@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { WorldConfig } from "@/lib/world-config";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import TWEEN from "@tweenjs/tween.js";
 
 interface ThreeCanvasProps {
   config: WorldConfig;
@@ -81,7 +82,6 @@ function poissonDiscSampler(width: number, height: number, radius: number, k: nu
     return samples;
 }
 
-
 export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer>();
@@ -91,6 +91,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
   const objectGroupRef = useRef<THREE.Group>();
   const pulsingObjectsRef = useRef<THREE.Mesh[]>([]);
   const clockRef = useRef<THREE.Clock>();
+  const objectsByLevelRef = useRef<Map<number, THREE.Group[]>>(new Map());
 
   // Effect for initial setup, runs only once
   useEffect(() => {
@@ -102,6 +103,30 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     // === Scene and Renderer ===
     const scene = new THREE.Scene();
     sceneRef.current = scene;
+    
+    // Custom "grass band" environment map for reflections
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    const canvases = [canvas, canvas, canvas, canvas, canvas, canvas].map((c, i) => {
+        const newCanvas = c.cloneNode() as HTMLCanvasElement;
+        const newCtx = newCanvas.getContext('2d')!;
+        newCtx.fillStyle = '#888'; // Top and bottom color
+        if (i >= 0 && i <= 3) { // Left, Right, Front, Back
+            newCtx.fillStyle = '#444'; // Side colors
+        }
+        newCtx.fillRect(0, 0, 128, 128);
+
+        if (i >= 0 && i <= 3) {
+          newCtx.fillStyle = 'green';
+          newCtx.fillRect(0, 50, 128, 28); // horizontal green band
+        }
+        return newCanvas;
+    });
+    const grassEnvMap = new THREE.CubeTexture(canvases);
+    grassEnvMap.needsUpdate = true;
+    scene.environment = grassEnvMap;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -142,20 +167,6 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     directionalLight.shadow.camera.near = 0.5;
     directionalLight.shadow.camera.far = 50;
     scene.add(directionalLight);
-
-    // === Helpers ===
-    const gridHelper = new THREE.GridHelper(100, 100);
-    gridHelper.position.y = -0.01;
-    scene.add(gridHelper);
-    
-    const axesHelper = new THREE.AxesHelper( 5 );
-    scene.add( axesHelper );
-
-    const cameraHelper = new THREE.CameraHelper(camera);
-    scene.add(cameraHelper);
-
-    const shadowCameraHelper = new THREE.CameraHelper(directionalLight.shadow.camera);
-    scene.add(shadowCameraHelper);
     
     const objectGroup = new THREE.Group();
     scene.add(objectGroup);
@@ -183,6 +194,8 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
 
+      TWEEN.update();
+
       if (clockRef.current) {
         const elapsedTime = clockRef.current.getElapsedTime();
         const pulse = (Math.sin(elapsedTime * 2) + 1) / 2; // Oscillates between 0 and 1
@@ -201,6 +214,7 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     return () => {
       window.removeEventListener("resize", handleResize);
       cancelAnimationFrame(animationFrameId);
+      TWEEN.removeAll();
       controls.dispose();
       renderer.dispose();
       if (currentMount && renderer.domElement) {
@@ -216,112 +230,142 @@ export default function ThreeCanvas({ config }: ThreeCanvasProps) {
     const scene = sceneRef.current;
     const objectGroup = objectGroupRef.current;
     const renderer = rendererRef.current;
-    const camera = cameraRef.current;
-    if (!scene || !objectGroup || !renderer || !camera) return;
+    if (!scene || !objectGroup || !renderer) return;
 
     // Update global settings
     renderer.setClearColor(config.global.backgroundColor, 1);
     
-    // Update camera helper
-    const cameraHelper = scene.children.find(c => c instanceof THREE.CameraHelper && c.camera === camera) as THREE.CameraHelper;
-    if (cameraHelper) cameraHelper.update();
-
-    // Clear old objects
-    pulsingObjectsRef.current = []; // Clear the pulsing objects array
-    while(objectGroup.children.length > 0){
-        const obj = objectGroup.children[0];
-        if (obj instanceof THREE.Group) {
-          obj.children.forEach((child: any) => {
-            if (child.geometry) child.geometry.dispose();
-            if (child.material) {
-              if (Array.isArray(child.material)) {
-                child.material.forEach(m => m.dispose());
-              } else {
-                child.material.dispose();
-              }
-            }
-          });
-        }
-        objectGroup.remove(obj);
-    }
-
-    // Add new objects
     const geometry = new THREE.IcosahedronGeometry(0.7, 3);
-
+    
     const enabledLevels = config.levels.filter((l) => l.enabled);
     const clusterCount = enabledLevels.length;
     const angleStep = (2 * Math.PI) / (clusterCount || 1);
     const mainRadius = config.global.clusterSeparation;
 
+    // Clear pulsing objects array for repopulation
+    pulsingObjectsRef.current = [];
+
     enabledLevels.forEach((level, index) => {
       if (level.objectConfig.type !== "circle") return;
-      
-      const glassMaterial = new THREE.MeshPhysicalMaterial({
-        color: level.objectConfig.color,
-        metalness: 0,
-        roughness: 0.1,
-        transmission: 1.0, // Glass-like
-        thickness: 0.8,
-        reflectivity: 0.9,
-      });
 
-      const neonCoreMaterial = new THREE.MeshStandardMaterial({
-        color: level.objectConfig.color,
-        emissive: level.objectConfig.color,
-        emissiveIntensity: 1,
-      });
+      if (!objectsByLevelRef.current.has(level.id)) {
+        objectsByLevelRef.current.set(level.id, []);
+      }
 
       const clusterX = clusterCount > 1 ? mainRadius * Math.cos(index * angleStep) : 0;
       const clusterZ = clusterCount > 1 ? mainRadius * Math.sin(index * angleStep) : 0;
 
       const size = level.clusterRadius * 2;
-      // Generate more points to ensure we can fill the circle
-      const points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 3);
-      
-      let createdCount = 0;
-      for (const point of points) {
-        if (createdCount >= level.objectCount) break;
+      const points = poissonDiscSampler(size, size, level.objectSeparation, 30, level.objectCount * 2);
 
-        const localX = point.x - level.clusterRadius;
-        const localZ = point.y - level.clusterRadius;
+      const targetPositions: THREE.Vector3[] = [];
+      let addedCount = 0;
+      for (const point of points) {
+          if (addedCount >= level.objectCount) break;
+          const localX = point.x - level.clusterRadius;
+          const localZ = point.y - level.clusterRadius;
+          if (Math.sqrt(localX * localX + localZ * localZ) <= level.clusterRadius) {
+              const targetPos = new THREE.Vector3(
+                  clusterX + localX,
+                  (Math.random() - 0.5) * 2 * level.verticalScatter,
+                  clusterZ + localZ
+              );
+              targetPositions.push(targetPos);
+              addedCount++;
+          }
+      }
+      
+      const existingObjects = objectsByLevelRef.current.get(level.id)!;
+      const newObjectCount = targetPositions.length;
+      const oldObjectCount = existingObjects.length;
+
+      // Add or remove objects to match the new count
+      if (newObjectCount > oldObjectCount) {
+        for (let i = 0; i < newObjectCount - oldObjectCount; i++) {
+          const glassMaterial = new THREE.MeshPhysicalMaterial({
+            metalness: 0,
+            roughness: 0.1,
+            transmission: 1.0,
+            thickness: 0.8,
+            reflectivity: 0.9,
+          });
+          const neonCoreMaterial = new THREE.MeshStandardMaterial({
+            emissiveIntensity: 1,
+          });
+          const outerShell = new THREE.Mesh(geometry, glassMaterial);
+          const innerCore = new THREE.Mesh(geometry, neonCoreMaterial);
+          innerCore.scale.set(0.9, 0.9, 0.9);
+          
+          const ballGroup = new THREE.Group();
+          ballGroup.add(outerShell);
+          ballGroup.add(innerCore);
+          ballGroup.userData.materials = { glassMaterial, neonCoreMaterial };
+          
+          const lastObj = existingObjects[existingObjects.length - 1] || new THREE.Group();
+          ballGroup.position.copy(lastObj.position); // Start at last known position
+
+          objectGroup.add(ballGroup);
+          existingObjects.push(ballGroup);
+        }
+      } else if (newObjectCount < oldObjectCount) {
+        const objectsToRemove = existingObjects.splice(newObjectCount);
+        objectsToRemove.forEach(obj => {
+          new TWEEN.Tween(obj.scale)
+            .to({ x: 0.001, y: 0.001, z: 0.001 }, 500)
+            .easing(TWEEN.Easing.Back.In)
+            .onComplete(() => objectGroup.remove(obj))
+            .start();
+        });
+      }
+      
+      // Update materials and animate positions
+      existingObjects.forEach((ballGroup, i) => {
+        const { glassMaterial, neonCoreMaterial } = ballGroup.userData.materials;
         
-        // Check if the point is within the circular radius
-        if (Math.sqrt(localX * localX + localZ * localZ) > level.clusterRadius) {
-          continue;
+        glassMaterial.color.set(level.objectConfig.color);
+        neonCoreMaterial.color.set(level.objectConfig.color);
+        neonCoreMaterial.emissive.set(level.objectConfig.color);
+        
+        const innerCore = ballGroup.children.find(c => c instanceof THREE.Mesh && c.material === neonCoreMaterial) as THREE.Mesh;
+        if (innerCore) {
+            pulsingObjectsRef.current.push(innerCore);
         }
 
-        const ballGroup = new THREE.Group();
-        
-        const outerShell = new THREE.Mesh(geometry, glassMaterial);
-        const innerCore = new THREE.Mesh(geometry, neonCoreMaterial);
-        
-        innerCore.scale.set(0.9, 0.9, 0.9);
-        
-        ballGroup.add(outerShell);
-        ballGroup.add(innerCore);
-
-        ballGroup.position.x = clusterX + localX;
-        ballGroup.position.z = clusterZ + localZ;
-        // Apply vertical scatter
-        ballGroup.position.y = (Math.random() - 0.5) * 2 * level.verticalScatter;
-
-
         const scale = level.objectConfig.scale * (0.8 + Math.random() * 0.4);
-        ballGroup.scale.set(scale, scale, scale);
         
-        ballGroup.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+        // Animate position
+        new TWEEN.Tween(ballGroup.position)
+          .to(targetPositions[i], 1000)
+          .easing(TWEEN.Easing.Quadratic.Out)
+          .start();
+          
+        // Animate scale
+        new TWEEN.Tween(ballGroup.scale)
+          .to({ x: scale, y: scale, z: scale }, 1000)
+          .easing(TWEEN.Easing.Quadratic.Out)
+          .start();
 
-        outerShell.castShadow = true;
-        outerShell.receiveShadow = true; 
-        objectGroup.add(ballGroup);
-        pulsingObjectsRef.current.push(innerCore); // Add core to be animated
-        createdCount++;
-      }
+        ballGroup.children[0].castShadow = true;
+        ballGroup.children[0].receiveShadow = true;
+      });
     });
+
+    // Handle disabled levels
+    const enabledLevelIds = new Set(enabledLevels.map(l => l.id));
+    for (const [levelId, objects] of objectsByLevelRef.current.entries()) {
+        if (!enabledLevelIds.has(levelId)) {
+            objects.forEach(obj => {
+                new TWEEN.Tween(obj.scale)
+                    .to({ x: 0.001, y: 0.001, z: 0.001 }, 500)
+                    .easing(TWEEN.Easing.Back.In)
+                    .onComplete(() => objectGroup.remove(obj))
+                    .start();
+            });
+            objectsByLevelRef.current.set(levelId, []);
+        }
+    }
 
   }, [config]);
 
   return <div ref={mountRef} className="w-full h-full flex-1" role="tabpanel" />;
 }
-
-    
