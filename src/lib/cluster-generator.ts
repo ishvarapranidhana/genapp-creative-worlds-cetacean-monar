@@ -29,18 +29,6 @@ const createRandomObject = (
   const rotation = useCoherentRotation ? coherentRotation! : individualRotation;
   const scale: [number, number, number] = [size, size, size];
 
-  if (levelParams.shapeType === 'glb' && levelParams.glbUrl) {
-    const glbObject: GLBModel = {
-      uuid: uuidv4(),
-      type: 'glb',
-      url: levelParams.glbUrl,
-      position,
-      rotation,
-      scale,
-    };
-    return glbObject;
-  }
-  
   const shapeObject: Shape = {
     uuid: uuidv4(),
     type: 'shape',

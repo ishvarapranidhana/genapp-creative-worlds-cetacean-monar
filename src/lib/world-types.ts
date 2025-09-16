@@ -8,7 +8,7 @@ export interface InkexObject {
     scale: [number, number, number];
 }
 
-export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square' | 'glb';
+export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square';
 export type SurfaceType = 'liquidPlastic' | 'mirror' | 'wireframe';
 export type RotationMode = 'layer' | 'subcluster' | 'object';
 
@@ -63,7 +63,6 @@ export interface Level {
         apiKey?: string;
         verticalScatter: number;
         shapeType: ShapeType;
-        glbUrl?: string;
         surfaceType: SurfaceType;
         minObjectScale: number;
         maxObjectScale: number;
@@ -76,6 +75,11 @@ export interface GeneralParameters {
     backgroundColor: string;
 }
 
+export interface Centerpiece {
+    enabled: boolean;
+    url: string;
+}
+
 // Main world configuration structure
 export interface WorldConfiguration {
     uuid: string;
@@ -86,5 +90,6 @@ export interface WorldConfiguration {
         generalParameters: GeneralParameters;
         levels: Level[];
         backgroundLevel: Level | null;
+        centerpiece?: Centerpiece;
     };
 }

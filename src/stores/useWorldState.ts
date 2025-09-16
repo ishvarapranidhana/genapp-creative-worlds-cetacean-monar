@@ -1,7 +1,7 @@
 
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode } from '../lib/world-types';
+import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
 
 interface WorldState {
@@ -27,6 +27,8 @@ interface WorldState {
   updateGeneralParameters: (params: Partial<GeneralParameters>) => void;
   updateLevelParameters: (levelIndex: number, params: Partial<Level['levelParameters']>) => void;
   updateClusterParameters: (levelIndex: number, clusterId: string, params: Partial<Cluster['clusterParameters']>) => void;
+  updateCenterpiece: (params: Partial<Centerpiece>) => void;
+  toggleCenterpiece: () => void;
 
   freezeWorld: () => void;
   unfreezeWorld: () => void;
@@ -48,7 +50,6 @@ const createDefaultWorld = (): WorldConfiguration => {
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
-      glbUrl: 'https://www.inspiractional.space/wp-content/uploads/2025/09/flower-transformed.glb',
     },
     clusters: [],
   }));
@@ -64,6 +65,10 @@ const createDefaultWorld = (): WorldConfiguration => {
       },
       levels,
       backgroundLevel: null,
+      centerpiece: {
+        enabled: false,
+        url: 'https://www.inspiractional.space/wp-content/uploads/2025/09/flower-transformed.glb',
+      },
     },
   };
 };
@@ -172,6 +177,41 @@ export const useWorldState = create<WorldState>((set, get) => ({
     setTimeout(() => get().regenerateWithCircularClusters(), 100);
   },
 
+  updateCenterpiece: (params) => {
+    set((state) => {
+      if (!state.configuration) return {};
+      return {
+        configuration: {
+          ...state.configuration,
+          extension: {
+            ...state.configuration.extension,
+            centerpiece: {
+              ...state.configuration.extension.centerpiece!,
+              ...params,
+            },
+          },
+        },
+      };
+    });
+  },
+
+  toggleCenterpiece: () => {
+    set((state) => {
+      if (!state.configuration) return {};
+      return {
+        configuration: {
+          ...state.configuration,
+          extension: {
+            ...state.configuration.extension,
+            centerpiece: {
+              ...state.configuration.extension.centerpiece!,
+              enabled: !state.configuration.extension.centerpiece?.enabled,
+            },
+          },
+        },
+      };
+    });
+  },
 
   freezeWorld: () => set((state) => {
     if (!state.configuration) return {};

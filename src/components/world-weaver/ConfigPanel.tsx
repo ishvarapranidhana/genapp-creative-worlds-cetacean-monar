@@ -35,6 +35,7 @@ import {
   Sparkles,
   Layers,
   Palette,
+  Diamond,
 } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
@@ -60,9 +61,13 @@ export const ConfigPanel: React.FC = () => {
     setClusterSeparation,
     setAnimationSpeed,
     regenerateWithCircularClusters,
+    updateCenterpiece,
+    toggleCenterpiece,
   } = useWorldState();
 
   if (!configuration) return null;
+
+  const centerpiece = configuration.extension.centerpiece;
 
   const handleGenerateClustersForLevel = async (levelIndex: number) => {
     setIsGenerating(true);
@@ -274,6 +279,37 @@ export const ConfigPanel: React.FC = () => {
               </AccordionContent>
             </AccordionItem>
 
+            {/* Centerpiece */}
+            {centerpiece && (
+              <AccordionItem value="centerpiece">
+                <AccordionTrigger>
+                  <Diamond className="w-4 h-4 mr-2" /> Centerpiece
+                </AccordionTrigger>
+                <AccordionContent className="space-y-4 px-1 pt-4">
+                   <div className="flex items-center justify-between">
+                      <Label htmlFor="centerpiece-switch">Enable GLB Model</Label>
+                      <Switch
+                        id="centerpiece-switch"
+                        checked={centerpiece.enabled}
+                        onCheckedChange={toggleCenterpiece}
+                      />
+                   </div>
+                   {centerpiece.enabled && (
+                     <div>
+                        <Label>GLB Model URL</Label>
+                        <Input
+                            value={centerpiece.url || ''}
+                            onChange={(e) => updateCenterpiece({ url: e.target.value })}
+                            className="mt-1 bg-white/10 border-white/20 text-white text-xs"
+                            placeholder="https://..."
+                        />
+                    </div>
+                   )}
+                </AccordionContent>
+              </AccordionItem>
+            )}
+
+
             {/* Layer Parameters */}
             <AccordionItem value="layers">
               <AccordionTrigger>
@@ -341,7 +377,6 @@ export const ConfigPanel: React.FC = () => {
                                   <SelectItem value="square">Square</SelectItem>
                                   <SelectItem value="circle">Circle</SelectItem>
                                   <SelectItem value="triangle">Triangle</SelectItem>
-                                  <SelectItem value="glb">GLB Model</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -364,17 +399,6 @@ export const ConfigPanel: React.FC = () => {
                               </Select>
                             </div>
                           </div>
-                          {level.levelParameters.shapeType === 'glb' && (
-                            <div>
-                                <Label>GLB Model URL</Label>
-                                <Input
-                                    value={level.levelParameters.glbUrl || ''}
-                                    onChange={(e) => updateLevelParameters(index, { glbUrl: e.target.value })}
-                                    className="mt-1 bg-white/10 border-white/20 text-white text-xs"
-                                    placeholder="https://..."
-                                />
-                            </div>
-                          )}
                            <div>
                             <Label>Vertical Scatter</Label>
                             <Slider

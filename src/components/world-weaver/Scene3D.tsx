@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { useWorldState } from '../../stores/useWorldState';
 import { ClusterVisualization } from './ClusterVisualization';
 import { getRandomTexture } from '@/lib/texture-store';
+import { GLBRenderer } from './GLBRenderer';
+import { GLBModel } from '@/lib/world-types';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -86,6 +88,8 @@ const Scene: React.FC = () => {
 
   if (!configuration) return null;
 
+  const centerpiece = configuration.extension.centerpiece;
+
   return (
     <>
       {/* Enhanced lighting system */}
@@ -113,6 +117,20 @@ const Scene: React.FC = () => {
         followCamera={false}
       />
       
+      {/* Render centerpiece GLB model if enabled */}
+      {centerpiece?.enabled && centerpiece.url && (
+        <Suspense fallback={null}>
+          <GLBRenderer glbModel={{
+            ...centerpiece,
+            type: 'glb',
+            uuid: 'centerpiece-glb',
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          } as GLBModel} />
+        </Suspense>
+      )}
+
       {/* World origin indicator */}
       <mesh position={[0, 0.5, 0]}>
         <sphereGeometry args={[0.3, 32, 32]} />
