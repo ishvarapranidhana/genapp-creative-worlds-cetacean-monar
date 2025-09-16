@@ -103,11 +103,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
       };
       return newState;
     });
-    if (!params.pagePaddingPercent) {
-      // Avoid regenerating for background color changes alone
-      return;
+    if (params.pagePaddingPercent) {
+      setTimeout(() => get().regenerateWithCircularClusters(), 100);
     }
-    setTimeout(() => get().regenerateWithCircularClusters(), 100);
   },
   
   updateLevelParameters: (levelIndex, params) => {
@@ -209,7 +207,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
         maxProximityBetweenInkexObjects: 5,
         minProximityBetweenClusters: 8,
         maxProximityBetweenClusters: 15,
-        isRotationHomogeneous: false,
+        rotationMode: 'object',
         minObjectsPerCluster: 5,
         maxObjectsPerCluster: 10,
         minObjectsPerSubCluster: 2,

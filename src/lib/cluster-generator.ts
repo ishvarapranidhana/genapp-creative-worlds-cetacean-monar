@@ -15,10 +15,12 @@ const createRandomObject = (
   const verticalScatter = levelParams.verticalScatter || 0;
   
   const individualRotation: [number, number, number] = [
-    randomInRange(0, Math.PI),
-    randomInRange(0, Math.PI),
-    randomInRange(0, Math.PI),
+    randomInRange(0, Math.PI * 2),
+    randomInRange(0, Math.PI * 2),
+    randomInRange(0, Math.PI * 2),
   ];
+
+  const useCoherentRotation = params.rotationMode === 'layer' || params.rotationMode === 'subcluster';
 
   return {
     uuid: uuidv4(),
@@ -29,7 +31,7 @@ const createRandomObject = (
       randomInRange(0, verticalScatter) + randomInRange(0, params.maxProximityBetweenInkexObjects / 2),
       randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
     ],
-    rotation: params.isRotationHomogeneous ? coherentRotation! : individualRotation,
+    rotation: useCoherentRotation ? coherentRotation! : individualRotation,
     scale: [size, size, size],
     colorRGBA: [Math.random(), Math.random(), Math.random(), 1.0],
   };
@@ -43,9 +45,16 @@ const generateCluster = (
   depth: number = 0,
   coherentRotation?: [number, number, number]
 ): Cluster => {
+
+  // If the mode is 'subcluster', we generate a new rotation for this cluster and its children.
+  // Otherwise, we pass down the rotation from the parent (which could be the layer's rotation).
+  const subClusterCoherentRotation = params.rotationMode === 'subcluster'
+    ? [randomInRange(0, Math.PI * 2), randomInRange(0, Math.PI * 2), randomInRange(0, Math.PI * 2)]
+    : coherentRotation;
+
   const numObjects = Math.floor(randomInRange(params.minObjectsPerCluster, params.maxObjectsPerCluster));
   const objects: InkexObject[] = Array.from({ length: numObjects }, () =>
-    createRandomObject(params, levelParams, coherentRotation)
+    createRandomObject(params, levelParams, subClusterCoherentRotation)
   );
 
   let subClusters: Cluster[] = [];
@@ -53,7 +62,8 @@ const generateCluster = (
     // Limit recursion depth
     const numSubClusters = Math.floor(randomInRange(params.minObjectsPerSubCluster, params.maxObjectsPerSubCluster));
     subClusters = Array.from({ length: numSubClusters }, () => {
-      const subCluster = generateCluster(params, levelParams, depth + 1, coherentRotation);
+      // Pass the new sub-cluster rotation down if in that mode
+      const subCluster = generateCluster(params, levelParams, depth + 1, subClusterCoherentRotation);
       const radius = randomInRange(params.minProximityBetweenClusters, params.maxProximityBetweenClusters);
       const angle = randomInRange(0, 2 * Math.PI);
       const yPos = randomInRange(0, levelParams.verticalScatter / 2);
@@ -83,8 +93,8 @@ const generateClustersForLevel = (
   const angleStep = (2 * Math.PI) / numClusters;
   const radius = clusterSeparation;
   
-  // Create a single random rotation to be used by all objects in this level if homogeneity is on
-  const coherentRotation: [number, number, number] = [
+  // Create a single random rotation to be used by the entire layer if mode is 'layer'
+  const layerCoherentRotation: [number, number, number] = [
     randomInRange(0, Math.PI * 2),
     randomInRange(0, Math.PI * 2),
     randomInRange(0, Math.PI * 2),
@@ -95,7 +105,8 @@ const generateClustersForLevel = (
     const x = radius * Math.cos(angle);
     const z = radius * Math.sin(angle);
     
-    const cluster = generateCluster(params, levelParams, 0, coherentRotation);
+    // Pass the layer's coherent rotation down. The cluster generator will decide whether to use it.
+    const cluster = generateCluster(params, levelParams, 0, layerCoherentRotation);
     const yPos = randomInRange(1, levelParams.verticalScatter);
     cluster.position = [x, yPos, z];
     return cluster;

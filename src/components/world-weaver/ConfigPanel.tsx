@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
-import { ShapeType, SurfaceType } from '../../lib/world-types';
+import { ShapeType, SurfaceType, RotationMode } from '../../lib/world-types';
 
 export const ConfigPanel: React.FC = () => {
   const {
@@ -76,7 +76,7 @@ export const ConfigPanel: React.FC = () => {
             maxProximityBetweenInkexObjects: 5,
             minProximityBetweenClusters: 8,
             maxProximityBetweenClusters: 15,
-            isRotationHomogeneous: false,
+            rotationMode: 'object',
             minObjectsPerCluster: 3,
             maxObjectsPerCluster: 8,
             minObjectsPerSubCluster: 1,
@@ -488,17 +488,26 @@ export const ConfigPanel: React.FC = () => {
                                 </div>
                                 
                                 <div className="flex items-center col-span-2 justify-between pt-2">
-                                  <span>Homogeneous Rotation</span>
-                                  <Switch
-                                    checked={clusterParams.isRotationHomogeneous}
-                                    onCheckedChange={(checked) =>
+                                  <Label>Rotation Mode</Label>
+                                  <Select
+                                    value={clusterParams.rotationMode}
+                                    onValueChange={(value: RotationMode) =>
                                       updateClusterParameters(
                                         index,
                                         level.clusters[0].uuid,
-                                        { isRotationHomogeneous: checked }
+                                        { rotationMode: value }
                                       )
                                     }
-                                  />
+                                  >
+                                    <SelectTrigger className="w-[180px] bg-white/10 border-white/20 text-white">
+                                      <SelectValue placeholder="Rotation Mode" />
+                                    </SelectTrigger>
+                                    <SelectContent className="bg-gray-800 text-white border-gray-700">
+                                      <SelectItem value="object">Object</SelectItem>
+                                      <SelectItem value="subcluster">Sub-Cluster</SelectItem>
+                                      <SelectItem value="layer">Layer</SelectItem>
+                                    </SelectContent>
+                                  </Select>
                                 </div>
                               </div>
                             </div>

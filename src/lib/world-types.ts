@@ -10,6 +10,7 @@ export interface InkexObject {
 
 export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square';
 export type SurfaceType = 'liquidPlastic' | 'mirror' | 'wireframe';
+export type RotationMode = 'layer' | 'subcluster' | 'object';
 
 // Specific object types
 export interface Shape extends InkexObject {
@@ -38,7 +39,7 @@ export interface Cluster {
         maxProximityBetweenInkexObjects: number;
         minProximityBetweenClusters: number;
         maxProximityBetweenClusters: number;
-        isRotationHomogeneous: boolean;
+        rotationMode: RotationMode;
         minObjectsPerCluster: number;
         maxObjectsPerCluster: number;
         minObjectsPerSubCluster: number;
