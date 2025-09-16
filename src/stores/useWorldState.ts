@@ -235,7 +235,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
           ...state.configuration.extension,
           levels: newLevels,
         },
-        timestamp: new date().toISOString(),
+        timestamp: new Date().toISOString(),
       },
     };
   }),
