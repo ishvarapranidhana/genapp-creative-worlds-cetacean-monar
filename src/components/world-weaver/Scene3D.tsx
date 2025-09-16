@@ -112,7 +112,7 @@ const Scene: React.FC = () => {
         sectionSize={clusterSeparation}
         sectionThickness={1.2}
         sectionColor="#4f46e5"
-        fadeDistance={clusterSeparation * 6}
+        fadeDistance={clusterSeparation * 12}
         fadeStrength={1.5}
         followCamera={false}
       />
@@ -220,7 +220,7 @@ export const Scene3D: React.FC = () => {
           enableZoom={true}
           enableRotate={true}
           minDistance={10}
-          maxDistance={100}
+          maxDistance={200}
           maxPolarAngle={Math.PI * 0.8}
           minPolarAngle={Math.PI * 0.05}
           enableDamping={true}
