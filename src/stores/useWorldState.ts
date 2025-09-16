@@ -36,6 +36,8 @@ interface WorldState {
   regenerateWithCircularClusters: () => void;
 }
 
+const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
+
 // Initial default world configuration
 const createDefaultWorld = (): WorldConfiguration => {
   const levels: Level[] = Array.from({ length: 5 }, (_, i) => ({
@@ -46,7 +48,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       apiRequestKeywords: `abstract,art,level${i+1}`,
       apiKey: '',
       verticalScatter: 4.0,
-      shapeType: 'sphere',
+      shapeType: shapeTypes[Math.floor(Math.random() * shapeTypes.length)],
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
