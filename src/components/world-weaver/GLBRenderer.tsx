@@ -35,7 +35,7 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) =
         }
       });
     }
-  }, [isSelected]);
+  }, [isSelected, nodes]);
 
 
   return (

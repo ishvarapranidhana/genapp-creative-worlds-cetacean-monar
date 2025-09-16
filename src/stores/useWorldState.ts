@@ -1,7 +1,7 @@
 
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType } from '../lib/world-types';
+import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
 
 interface WorldState {
@@ -48,7 +48,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
-      glbUrl: 'https://storage.googleapis.com/abernate-public-models/flower-transformed.glb',
+      glbUrl: '/flower-transformed.glb',
     },
     clusters: [],
   }));
