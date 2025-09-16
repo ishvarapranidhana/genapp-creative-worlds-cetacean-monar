@@ -48,7 +48,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
-      glbUrl: 'https://www.inspiractional.space/wp-content/uploads/2025/09/flower-transformed.glb',
+      glbUrl: 'https://market-assets.fra1.cdn.digitaloceanspaces.com/market-assets/models/suzanne-high-poly/model.gltf',
     },
     clusters: [],
   }));
@@ -235,7 +235,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
           ...state.configuration.extension,
           levels: newLevels,
         },
-        timestamp: new Date().toISOString(),
+        timestamp: new date().toISOString(),
       },
     };
   }),

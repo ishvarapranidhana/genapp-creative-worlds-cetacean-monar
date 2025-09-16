@@ -29,7 +29,7 @@ const nextConfig = {
         pathname: '/**',
       },
       {
-        protocol: 'https',
+        protocol: 'https' ,
         hostname: 'dl.polyhaven.org',
         port: '',
         pathname: '/**',
@@ -43,6 +43,12 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'www.inspiractional.space',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'market-assets.fra1.cdn.digitaloceanspaces.com',
         port: '',
         pathname: '/**',
       }
