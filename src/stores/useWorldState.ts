@@ -39,11 +39,11 @@ interface WorldState {
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
 
 // Initial default world configuration
-const createDefaultWorld = (): WorldConfiguration => {
+const createDefaultWorld = (activeLayers?: boolean[]): WorldConfiguration => {
   const levels: Level[] = Array.from({ length: 5 }, (_, i) => ({
     uuid: uuidv4(),
     levelParameters: {
-      enabled: i === 0,
+      enabled: activeLayers ? activeLayers[i] : i === 0,
       llmPrompt: `A vibrant and colorful abstract shape, style of Wassily Kandinsky, level ${i + 1}`,
       apiRequestKeywords: `abstract,art,level${i+1}`,
       apiKey: '',
@@ -232,7 +232,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
   }),
 
   generateNewWorld: () => {
-    const newWorld = createDefaultWorld();
+    const currentState = get().configuration;
+    const activeLayers = currentState?.extension.levels.map(l => l.levelParameters.enabled);
+    const newWorld = createDefaultWorld(activeLayers);
     set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null, selectedObject: null });
     get().regenerateWithCircularClusters();
   },
