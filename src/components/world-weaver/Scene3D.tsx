@@ -120,14 +120,7 @@ const Scene: React.FC = () => {
       {/* Render centerpiece GLB model if enabled */}
       {centerpiece?.enabled && centerpiece.url && (
         <Suspense fallback={null}>
-          <GLBRenderer glbModel={{
-            ...centerpiece,
-            type: 'glb',
-            uuid: 'centerpiece-glb',
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-          } as GLBModel} />
+          <GLBRenderer centerpiece={centerpiece} />
         </Suspense>
       )}
 

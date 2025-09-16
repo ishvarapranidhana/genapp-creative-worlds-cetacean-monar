@@ -3,19 +3,19 @@ import React, { useRef, useEffect } from 'react';
 import { useGLTF, MeshTransmissionMaterial } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { GLBModel } from '@/lib/world-types';
+import { Centerpiece } from '@/lib/world-types';
 import { useWorldState } from '@/stores/useWorldState';
 
 interface GLBRendererProps {
-  glbModel: GLBModel;
+  centerpiece: Centerpiece;
   onClick?: (event: any) => void;
 }
 
-export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) => {
+export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { scene } = useGLTF(glbModel.url);
+  const { scene } = useGLTF(centerpiece.url);
   const { selectedObject } = useWorldState();
-  const isSelected = selectedObject === glbModel.uuid;
+  const isSelected = selectedObject === 'centerpiece-glb';
 
   const modelNode = scene.children[0];
 
@@ -42,7 +42,8 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) =
   return (
     <group
       ref={groupRef}
-      {...glbModel}
+      position={centerpiece.position}
+      scale={centerpiece.scale}
       dispose={null}
       onClick={onClick}
     >

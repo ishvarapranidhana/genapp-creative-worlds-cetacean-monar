@@ -295,14 +295,60 @@ export const ConfigPanel: React.FC = () => {
                       />
                    </div>
                    {centerpiece.enabled && (
-                     <div>
-                        <Label>GLB Model URL</Label>
-                        <Input
-                            value={centerpiece.url || ''}
-                            onChange={(e) => updateCenterpiece({ url: e.target.value })}
-                            className="mt-1 bg-white/10 border-white/20 text-white text-xs"
-                            placeholder="https://..."
-                        />
+                     <div className="space-y-4">
+                        <div>
+                            <Label>GLB Model URL</Label>
+                            <Input
+                                value={centerpiece.url || ''}
+                                onChange={(e) => updateCenterpiece({ url: e.target.value })}
+                                className="mt-1 bg-white/10 border-white/20 text-white text-xs"
+                                placeholder="https://..."
+                            />
+                        </div>
+                        <div>
+                            <Label>Scale ({centerpiece.scale[0].toFixed(2)})</Label>
+                            <Slider
+                                value={[centerpiece.scale[0]]}
+                                onValueChange={([value]) => updateCenterpiece({ scale: [value, value, value] })}
+                                min={0.1}
+                                max={10}
+                                step={0.1}
+                                className="mt-2 large-slider"
+                            />
+                        </div>
+                        <div>
+                            <Label>Position X ({centerpiece.position[0].toFixed(2)})</Label>
+                            <Slider
+                                value={[centerpiece.position[0]]}
+                                onValueChange={([value]) => updateCenterpiece({ position: [value, centerpiece.position[1], centerpiece.position[2]] })}
+                                min={-20}
+                                max={20}
+                                step={0.5}
+                                className="mt-2"
+                            />
+                        </div>
+                        <div>
+                            <Label>Position Y ({centerpiece.position[1].toFixed(2)})</Label>
+                            <Slider
+                                value={[centerpiece.position[1]]}
+                                onValueChange={([value]) => updateCenterpiece({ position: [centerpiece.position[0], value, centerpiece.position[2]] })}
+                                min={-20}
+                                max={20}
+                                step={0.5}
+                                className="mt-2"
+                            />
+                        </div>
+                        <div>
+                            <Label>Position Z ({centerpiece.position[2].toFixed(2)})</Label>
+                            <Slider
+                                value={[centerpiece.position[2]]}
+                                onValueChange={([value]) => updateCenterpiece({ position: [centerpiece.position[0], centerpiece.position[1], value] })}
+                                min={-20}
+                                max={20}
+                                step={0.5}
+                                className="mt-2"
+                            />
+                        </div>
                     </div>
                    )}
                 </AccordionContent>

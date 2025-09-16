@@ -68,6 +68,8 @@ const createDefaultWorld = (): WorldConfiguration => {
       centerpiece: {
         enabled: false,
         url: 'https://www.inspiractional.space/wp-content/uploads/2025/09/flower-transformed.glb',
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
       },
     },
   };
@@ -179,14 +181,14 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   updateCenterpiece: (params) => {
     set((state) => {
-      if (!state.configuration) return {};
+      if (!state.configuration || !state.configuration.extension.centerpiece) return {};
       return {
         configuration: {
           ...state.configuration,
           extension: {
             ...state.configuration.extension,
             centerpiece: {
-              ...state.configuration.extension.centerpiece!,
+              ...state.configuration.extension.centerpiece,
               ...params,
             },
           },

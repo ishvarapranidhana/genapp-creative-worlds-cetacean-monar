@@ -78,6 +78,8 @@ export interface GeneralParameters {
 export interface Centerpiece {
     enabled: boolean;
     url: string;
+    position: [number, number, number];
+    scale: [number, number, number];
 }
 
 // Main world configuration structure
