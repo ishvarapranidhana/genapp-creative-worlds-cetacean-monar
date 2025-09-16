@@ -193,7 +193,8 @@ export const Scene3D: React.FC = () => {
         gl={{
           antialias: true,
           alpha: false,
-          powerPreference: 'high-performance'
+          powerPreference: 'high-performance',
+          preserveDrawingBuffer: true,
         }}
         onCreated={({ gl }) => {
           // Configure renderer after creation for better compatibility
