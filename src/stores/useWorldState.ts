@@ -48,7 +48,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
-      glbUrl: '/flower-transformed.glb',
+      glbUrl: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Flower-transformed.glb',
     },
     clusters: [],
   }));

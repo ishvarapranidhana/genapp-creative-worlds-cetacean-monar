@@ -70,4 +70,4 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) =
   );
 };
 
-useGLTF.preload('/flower-transformed.glb');
+useGLTF.preload('https://upload.wikimedia.org/wikipedia/commons/2/29/Flower-transformed.glb');
