@@ -13,9 +13,11 @@ interface GLBRendererProps {
 
 export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { nodes } = useGLTF(glbModel.url);
+  const { scene } = useGLTF(glbModel.url);
   const { selectedObject } = useWorldState();
   const isSelected = selectedObject === glbModel.uuid;
+
+  const modelNode = scene.children[0];
 
   useFrame(() => {
     if (groupRef.current) {
@@ -34,7 +36,7 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) =
         }
       });
     }
-  }, [isSelected, nodes]);
+  }, [isSelected, modelNode]);
 
 
   return (
@@ -44,27 +46,22 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) =
       dispose={null}
       onClick={onClick}
     >
-      {Object.values(nodes).map((node: any) => {
-        if (node.isMesh) {
-          return (
-            <mesh key={node.uuid} geometry={node.geometry}>
-              <MeshTransmissionMaterial
-                backside
-                backsideThickness={1}
-                samples={16}
-                thickness={0.2}
-                anisotropicBlur={0.1}
-                iridescence={1}
-                iridescenceIOR={1}
-                iridescenceThicknessRange={[0, 1400]}
-                clearcoat={1}
-                envMapIntensity={0.5}
-              />
-            </mesh>
-          );
-        }
-        return null;
-      })}
+      {modelNode && (
+        <mesh geometry={(modelNode as THREE.Mesh).geometry}>
+          <MeshTransmissionMaterial
+            backside
+            backsideThickness={1}
+            samples={16}
+            thickness={0.2}
+            anisotropicBlur={0.1}
+            iridescence={1}
+            iridescenceIOR={1}
+            iridescenceThicknessRange={[0, 1400]}
+            clearcoat={1}
+            envMapIntensity={0.5}
+          />
+        </mesh>
+      )}
     </group>
   );
 };

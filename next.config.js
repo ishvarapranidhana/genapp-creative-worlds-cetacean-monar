@@ -36,18 +36,6 @@ const nextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'upload.wikimedia.org',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
-        hostname: 'www.inspiractional.space',
-        port: '',
-        pathname: '/**',
-      },
-      {
-        protocol: 'https',
         hostname: 'market-assets.fra1.cdn.digitaloceanspaces.com',
         port: '',
         pathname: '/**',
