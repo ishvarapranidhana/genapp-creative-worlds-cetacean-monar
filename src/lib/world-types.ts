@@ -2,13 +2,13 @@
 // Base type for all 3D objects in the world
 export interface InkexObject {
     uuid: string;
-    type: 'shape' | 'llmBasedImage' | 'localImage' | 'svg';
+    type: 'shape' | 'llmBasedImage' | 'localImage' | 'svg' | 'glb';
     position: [number, number, number];
     rotation: [number, number, number];
     scale: [number, number, number];
 }
 
-export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square';
+export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square' | 'glb';
 export type SurfaceType = 'liquidPlastic' | 'mirror' | 'wireframe';
 export type RotationMode = 'layer' | 'subcluster' | 'object';
 
@@ -17,6 +17,11 @@ export interface Shape extends InkexObject {
     type: 'shape';
     shapeType: ShapeType;
     colorRGBA: [number, number, number, number];
+}
+
+export interface GLBModel extends InkexObject {
+    type: 'glb';
+    url: string;
 }
 
 export interface LLMBasedImage extends InkexObject {
@@ -58,6 +63,7 @@ export interface Level {
         apiKey?: string;
         verticalScatter: number;
         shapeType: ShapeType;
+        glbUrl?: string;
         surfaceType: SurfaceType;
         minObjectScale: number;
         maxObjectScale: number;

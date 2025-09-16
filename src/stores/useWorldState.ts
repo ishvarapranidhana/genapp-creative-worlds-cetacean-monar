@@ -48,6 +48,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
+      glbUrl: 'https://storage.googleapis.com/abernate-public-models/flower-transformed.glb',
     },
     clusters: [],
   }));

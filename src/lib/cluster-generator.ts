@@ -1,6 +1,6 @@
 
 import { v4 as uuidv4 } from 'uuid';
-import { Cluster, InkexObject, Shape, Level, ShapeType } from './world-types';
+import { Cluster, InkexObject, Shape, Level, ShapeType, GLBModel } from './world-types';
 
 // Helper function to get random number in a range
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
@@ -10,7 +10,7 @@ const createRandomObject = (
   params: any,
   levelParams: Level['levelParameters'],
   coherentRotation?: [number, number, number]
-): Shape => {
+): InkexObject => {
   const size = randomInRange(levelParams.minObjectScale, levelParams.maxObjectScale);
   const verticalScatter = levelParams.verticalScatter || 0;
   
@@ -21,20 +21,36 @@ const createRandomObject = (
   ];
 
   const useCoherentRotation = params.rotationMode === 'layer' || params.rotationMode === 'subcluster';
+  const position: [number, number, number] = [
+    randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
+    randomInRange(0, verticalScatter) + randomInRange(0, params.maxProximityBetweenInkexObjects / 2),
+    randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
+  ];
+  const rotation = useCoherentRotation ? coherentRotation! : individualRotation;
+  const scale: [number, number, number] = [size, size, size];
 
-  return {
+  if (levelParams.shapeType === 'glb' && levelParams.glbUrl) {
+    const glbObject: GLBModel = {
+      uuid: uuidv4(),
+      type: 'glb',
+      url: levelParams.glbUrl,
+      position,
+      rotation,
+      scale,
+    };
+    return glbObject;
+  }
+  
+  const shapeObject: Shape = {
     uuid: uuidv4(),
     type: 'shape',
     shapeType: levelParams.shapeType,
-    position: [
-      randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
-      randomInRange(0, verticalScatter) + randomInRange(0, params.maxProximityBetweenInkexObjects / 2),
-      randomInRange(-params.maxProximityBetweenInkexObjects, params.maxProximityBetweenInkexObjects),
-    ],
-    rotation: useCoherentRotation ? coherentRotation! : individualRotation,
-    scale: [size, size, size],
+    position,
+    rotation,
+    scale,
     colorRGBA: [Math.random(), Math.random(), Math.random(), 1.0],
   };
+  return shapeObject;
 };
 
 

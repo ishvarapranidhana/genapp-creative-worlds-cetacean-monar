@@ -1,9 +1,10 @@
 
-import React, { useRef, useMemo, useEffect } from 'react';
+import React, { useRef, useMemo, useEffect, Suspense } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { InkexObject, Shape, LLMBasedImage, ShapeType, SurfaceType } from '../../lib/world-types';
+import { InkexObject, Shape, LLMBasedImage, GLBModel, ShapeType, SurfaceType } from '../../lib/world-types';
 import { useWorldState } from '@/stores/useWorldState';
+import { GLBRenderer } from './GLBRenderer';
 
 interface ObjectRendererProps {
   object: InkexObject;
@@ -179,6 +180,12 @@ export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick,
       return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
     case 'llmBasedImage':
       return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
+    case 'glb':
+      return (
+        <Suspense fallback={null}>
+            <GLBRenderer glbModel={object as GLBModel} onClick={onClick} />
+        </Suspense>
+      );
     default:
       return null;
   }

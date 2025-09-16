@@ -341,6 +341,7 @@ export const ConfigPanel: React.FC = () => {
                                   <SelectItem value="square">Square</SelectItem>
                                   <SelectItem value="circle">Circle</SelectItem>
                                   <SelectItem value="triangle">Triangle</SelectItem>
+                                  <SelectItem value="glb">GLB Model</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -363,6 +364,17 @@ export const ConfigPanel: React.FC = () => {
                               </Select>
                             </div>
                           </div>
+                          {level.levelParameters.shapeType === 'glb' && (
+                            <div>
+                                <Label>GLB Model URL</Label>
+                                <Input
+                                    value={level.levelParameters.glbUrl || ''}
+                                    onChange={(e) => updateLevelParameters(index, { glbUrl: e.target.value })}
+                                    className="mt-1 bg-white/10 border-white/20 text-white text-xs"
+                                    placeholder="https://..."
+                                />
+                            </div>
+                          )}
                            <div>
                             <Label>Vertical Scatter</Label>
                             <Slider
