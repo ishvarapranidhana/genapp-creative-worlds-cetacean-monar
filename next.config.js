@@ -39,6 +39,12 @@ const nextConfig = {
         hostname: 'market-assets.fra1.cdn.digitaloceanspaces.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.inspiractional.space',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

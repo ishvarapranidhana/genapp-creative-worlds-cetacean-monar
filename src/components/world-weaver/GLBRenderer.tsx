@@ -66,4 +66,4 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ glbModel, onClick }) =
   );
 };
 
-useGLTF.preload('https://market-assets.fra1.cdn.digitaloceanspaces.com/market-assets/models/suzanne-high-poly/model.gltf');
+useGLTF.preload('https://www.inspiractional.space/wp-content/uploads/2025/09/flower-transformed.glb');
