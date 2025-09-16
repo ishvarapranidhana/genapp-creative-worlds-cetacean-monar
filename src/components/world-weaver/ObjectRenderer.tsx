@@ -41,6 +41,18 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
         return new THREE.IcosahedronGeometry(1.2, 0);
       case 'torus':
         return new THREE.TorusGeometry(0.8, 0.3, 16, 100);
+      case 'square':
+        return new THREE.PlaneGeometry(1.5, 1.5);
+      case 'circle':
+        return new THREE.CircleGeometry(1, 32);
+      case 'triangle': {
+        const triShape = new THREE.Shape();
+        triShape.moveTo(-1, -1);
+        triShape.lineTo(1, -1);
+        triShape.lineTo(0, 1);
+        triShape.closePath();
+        return new THREE.ShapeGeometry(triShape);
+      }
       default:
         return new THREE.SphereGeometry(1, 32, 32); // Default to sphere
     }

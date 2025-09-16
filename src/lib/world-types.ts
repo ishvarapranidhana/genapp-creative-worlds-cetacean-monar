@@ -8,7 +8,7 @@ export interface InkexObject {
     scale: [number, number, number];
 }
 
-export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus';
+export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square';
 export type SurfaceType = 'liquidPlastic' | 'mirror' | 'wireframe';
 
 // Specific object types
@@ -58,12 +58,15 @@ export interface Level {
         verticalScatter: number;
         shapeType: ShapeType;
         surfaceType: SurfaceType;
+        minObjectScale: number;
+        maxObjectScale: number;
     };
     clusters: Cluster[];
 }
 
 export interface GeneralParameters {
     pagePaddingPercent: number;
+    backgroundColor: string;
 }
 
 // Main world configuration structure

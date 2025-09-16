@@ -1,8 +1,8 @@
 
 "use client";
 
-import React, { Suspense, useRef, useMemo } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React, { Suspense, useRef, useMemo, useEffect } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Environment, PerspectiveCamera, Grid, Stats } from '@react-three/drei';
 import * as THREE from 'three';
 import { useWorldState } from '../../stores/useWorldState';
@@ -66,6 +66,8 @@ const LiquidPlasticLighting: React.FC = () => {
 
 const Scene: React.FC = () => {
   const { configuration, clusterSeparation } = useWorldState();
+  const { gl } = useThree();
+
   const floorTexture = useMemo(() => {
     const textureUrl = getRandomTexture();
     if (textureUrl) {
@@ -74,6 +76,13 @@ const Scene: React.FC = () => {
     }
     return null;
   }, []);
+
+  useEffect(() => {
+    if (configuration) {
+      gl.setClearColor(configuration.extension.generalParameters.backgroundColor, 1);
+    }
+  }, [configuration, gl]);
+
 
   if (!configuration) return null;
 
@@ -191,7 +200,6 @@ export const Scene3D: React.FC = () => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.4;
           gl.shadowMap.enabled = false; // Start with shadows disabled
-          gl.setClearColor('#000011', 1);
         }}
       >
         <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />

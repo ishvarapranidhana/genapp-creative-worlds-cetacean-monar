@@ -46,6 +46,8 @@ const createDefaultWorld = (): WorldConfiguration => {
       verticalScatter: 4.0,
       shapeType: 'sphere',
       surfaceType: 'liquidPlastic',
+      minObjectScale: 0.5,
+      maxObjectScale: 1.5,
     },
     clusters: [],
   }));
@@ -57,6 +59,7 @@ const createDefaultWorld = (): WorldConfiguration => {
     extension: {
       generalParameters: {
         pagePaddingPercent: 10,
+        backgroundColor: '#000011',
       },
       levels,
       backgroundLevel: null,
@@ -100,6 +103,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
       };
       return newState;
     });
+    if (!params.pagePaddingPercent) {
+      // Avoid regenerating for background color changes alone
+      return;
+    }
     setTimeout(() => get().regenerateWithCircularClusters(), 100);
   },
   
@@ -134,7 +141,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
       const updateClusterRecursively = (cluster: Cluster): Cluster => {
         let updatedCluster = { ...cluster };
-        if (cluster.uuid === clusterId) {
+        if (cluster.uuid === clusterId || !clusterId) { // Also update if no specific clusterId is given
           updatedCluster.clusterParameters = {
             ...cluster.clusterParameters,
             ...params,
@@ -145,7 +152,15 @@ export const useWorldState = create<WorldState>((set, get) => ({
       };
       
       if (level) {
-        level.clusters = level.clusters.map(updateClusterRecursively);
+        // If a specific cluster ID is provided, update it. If not, update all clusters in the level.
+        if (clusterId) {
+            level.clusters = level.clusters.map(updateClusterRecursively);
+        } else if (level.clusters.length > 0) {
+            level.clusters.forEach(c => {
+                 c.clusterParameters = { ...c.clusterParameters, ...params };
+                 c.clusters.forEach(sc => updateClusterRecursively(sc));
+            });
+        }
       }
       
       return {

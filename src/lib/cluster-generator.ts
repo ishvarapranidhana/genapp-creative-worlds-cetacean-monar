@@ -11,7 +11,7 @@ const createRandomObject = (
   levelParams: Level['levelParameters'],
   coherentRotation?: [number, number, number]
 ): Shape => {
-  const size = randomInRange(0.3, 0.8);
+  const size = randomInRange(levelParams.minObjectScale, levelParams.maxObjectScale);
   const verticalScatter = levelParams.verticalScatter || 0;
   
   const individualRotation: [number, number, number] = [

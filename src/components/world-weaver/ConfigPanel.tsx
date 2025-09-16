@@ -213,6 +213,15 @@ export const ConfigPanel: React.FC = () => {
               </AccordionTrigger>
               <AccordionContent className="space-y-6 px-1 pt-4">
                 <div>
+                  <Label>Background Color</Label>
+                  <Input 
+                    type="color"
+                    value={configuration.extension.generalParameters.backgroundColor}
+                    onChange={(e) => updateGeneralParameters({ backgroundColor: e.target.value })}
+                    className="mt-2 w-full h-10 p-1"
+                  />
+                </div>
+                <div>
                   <Label>World Scale (%)</Label>
                   <Slider
                     value={[
@@ -329,6 +338,9 @@ export const ConfigPanel: React.FC = () => {
                                   <SelectItem value="cylinder">Cylinder</SelectItem>
                                   <SelectItem value="icosahedron">Icosahedron</SelectItem>
                                   <SelectItem value="torus">Torus</SelectItem>
+                                  <SelectItem value="square">Square</SelectItem>
+                                  <SelectItem value="circle">Circle</SelectItem>
+                                  <SelectItem value="triangle">Triangle</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -361,6 +373,25 @@ export const ConfigPanel: React.FC = () => {
                               min={0}
                               max={20}
                               step={0.5}
+                              className="mt-2 large-slider"
+                            />
+                          </div>
+                          <div>
+                            <div>Object Scale: {level.levelParameters.minObjectScale.toFixed(2)} - {level.levelParameters.maxObjectScale.toFixed(2)}</div>
+                            <Slider
+                              value={[
+                                level.levelParameters.minObjectScale,
+                                level.levelParameters.maxObjectScale,
+                              ]}
+                              onValueChange={([min, max]) =>
+                                updateLevelParameters(index, {
+                                    minObjectScale: min,
+                                    maxObjectScale: max,
+                                })
+                              }
+                              min={0.1}
+                              max={5}
+                              step={0.1}
                               className="mt-2 large-slider"
                             />
                           </div>
