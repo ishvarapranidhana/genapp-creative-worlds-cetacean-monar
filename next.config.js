@@ -40,6 +40,12 @@ const nextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'www.inspiractional.space',
+        port: '',
+        pathname: '/**',
+      }
     ],
   },
 };

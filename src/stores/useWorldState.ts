@@ -48,7 +48,7 @@ const createDefaultWorld = (): WorldConfiguration => {
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
-      glbUrl: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Flower-transformed.glb',
+      glbUrl: 'https://www.inspiractional.space/wp-content/uploads/2025/09/flower-transformed.glb',
     },
     clusters: [],
   }));
