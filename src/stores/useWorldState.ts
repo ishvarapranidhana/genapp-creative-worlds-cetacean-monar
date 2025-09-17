@@ -331,68 +331,63 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
 
   generateNewWorld: () => {
-    // This function is now idempotent and safe to call multiple times.
     if (get().isGenerating || get().isLoaded) return;
-    
     set({ isGenerating: true, generationProgress: null });
 
-    // Use a short timeout to allow the UI to update to the generating state
-    setTimeout(() => {
-      const { worldMode, clusterSeparation } = get();
-      const newConfig = createDefaultWorld(worldMode);
+    const { worldMode, clusterSeparation } = get();
+    const newConfig = createDefaultWorld(worldMode);
 
-      if (worldMode === 'abstract') {
-        newConfig.extension.levels.forEach((level, index) => {
-          if (level.levelParameters.enabled) {
-            const clusterParams = {
-              minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
-              minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
-              rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
-              minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
-            };
-            const numClusters = 3;
-            const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
-            newConfig.extension.levels[index].clusters = newClusters;
-          }
-        });
-        set({
-            configuration: newConfig,
-            houseLayouts: [],
-            treeLayouts: [],
-            cars: {},
-            isGenerating: false,
-            selectedLevel: 0,
-            selectedCluster: null,
-            selectedObject: null,
-            generationProgress: null,
-            isLoaded: true,
-        });
-      } else { // Builder mode
-        set({isLoaded: false, configuration: null});
-        const onObjectPlaced = (placed: number, total: number) => {
-          set({ generationProgress: `(${placed}/${total})` });
-        };
-        const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
-        const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
-        newConfig.extension.levels[0].clusters = []; // Clusters not used in builder mode
-        newConfig.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
+    if (worldMode === 'abstract') {
+      newConfig.extension.levels.forEach((level, index) => {
+        if (level.levelParameters.enabled) {
+          const clusterParams = {
+            minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+            minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+            rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+            minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
+          };
+          const numClusters = 3;
+          const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
+          newConfig.extension.levels[index].clusters = newClusters;
+        }
+      });
+      set({
+          configuration: newConfig,
+          houseLayouts: [],
+          treeLayouts: [],
+          cars: {},
+          isGenerating: false,
+          selectedLevel: 0,
+          selectedCluster: null,
+          selectedObject: null,
+          generationProgress: null,
+          isLoaded: true,
+      });
+    } else { // Builder mode
+      set({isLoaded: false, configuration: null});
+      const onObjectPlaced = (placed: number, total: number) => {
+        set({ generationProgress: `(${placed}/${total})` });
+      };
+      const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
+      const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
+      newConfig.extension.levels[0].clusters = []; // Clusters not used in builder mode
+      newConfig.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
 
-        set({
-            configuration: newConfig,
-            houseLayouts: houseLayouts,
-            treeLayouts: treeLayouts,
-            cars: {},
-            isGenerating: false,
-            selectedLevel: 0,
-            selectedCluster: null,
-            selectedObject: null,
-            generationProgress: null,
-            cameraPosition: null, // Reset saved position
-            carDirection: null,
-            travellingCameraActive: false,
-            isLoaded: true,
-        });
-      }
-    }, 50);
+      set({
+          configuration: newConfig,
+          houseLayouts: houseLayouts,
+          treeLayouts: treeLayouts,
+          cars: {},
+          isGenerating: false,
+          selectedLevel: 0,
+          selectedCluster: null,
+          selectedObject: null,
+          generationProgress: null,
+          cameraPosition: null, // Reset saved position
+          carDirection: null,
+          travellingCameraActive: false,
+          isLoaded: true,
+      });
+    }
   },
 }));
