@@ -249,38 +249,42 @@ export const useWorldState = create<WorldState>((set, get) => ({
   }),
 
   generateNewWorld: (initialLoad = false) => {
-    const { configuration, worldMode } = get();
+    const { worldMode } = get();
     
-    // For the very first load, just set up an empty world quickly.
     if (initialLoad) {
-        const newWorld = createDefaultWorld([], worldMode);
-        set({ configuration: newWorld, isGenerating: false });
-        return;
+      const newWorld = createDefaultWorld([], worldMode);
+      set({ configuration: newWorld });
+      return;
     }
 
     set({ isGenerating: true, generationProgress: null });
     
-    // Use setTimeout to allow UI to update and show loading state
     setTimeout(() => {
-        const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
-        const newWorld = createDefaultWorld(activeLayers, worldMode);
+      const { configuration } = get();
+      const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
+      let newWorld = createDefaultWorld(activeLayers, worldMode);
         
-        if (worldMode === 'abstract') {
-            set({ configuration: newWorld });
-            get().regenerateWithCircularClusters();
-        } else if (worldMode === 'builder') {
-            const onObjectPlaced = (placed: number, total: number) => {
-                set({ generationProgress: `(${placed}/${total})` });
-            };
-            const builderClusters = houseGenerator.generateScene(onObjectPlaced);
-            
-            newWorld.extension.levels[0].clusters = builderClusters;
-            newWorld.extension.levels.slice(1).forEach(level => level.clusters = []);
-            newWorld.timestamp = new Date().toISOString();
-            
-            set({ configuration: newWorld });
-        }
-        set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null, generationProgress: null });
+      if (worldMode === 'abstract') {
+        get().regenerateWithCircularClusters();
+      } else if (worldMode === 'builder') {
+        const onObjectPlaced = (placed: number, total: number) => {
+          set({ generationProgress: `(${placed}/${total})` });
+        };
+        const builderClusters = houseGenerator.generateScene(onObjectPlaced);
+        
+        newWorld.extension.levels[0].clusters = builderClusters;
+        newWorld.extension.levels.slice(1).forEach(level => level.clusters = []);
+        newWorld.timestamp = new Date().toISOString();
+        
+        set({
+          configuration: newWorld,
+          isGenerating: false,
+          selectedLevel: 0,
+          selectedCluster: null,
+          selectedObject: null,
+          generationProgress: null,
+        });
+      }
     }, 50);
   },
 
@@ -331,7 +335,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
             levels: newLevels,
           },
           timestamp: new Date().toISOString(),
-        }
+        },
+        isGenerating: false,
+        generationProgress: null
       };
     });
   },
