@@ -102,10 +102,15 @@ const buildTree = (
 
   // Build canopy (a sphere-like shape), only the outer shell
   const canopyBaseY = currentY;
-  for (let y = -canopyRadius; y <= canopyRadius; y++) {
+  for (let y = 0; y <= canopyRadius * 2; y++) {
     for (let x = -canopyRadius; x <= canopyRadius; x++) {
       for (let z = -canopyRadius; z <= canopyRadius; z++) {
-        const dist = Math.sqrt(x*x + y*y + z*z);
+        // Center the sphere on its radius
+        const relativeX = x;
+        const relativeY = y - canopyRadius;
+        const relativeZ = z;
+        const dist = Math.sqrt(relativeX*relativeX + relativeY*relativeY + relativeZ*relativeZ);
+        
         // Only create a block if it's on the surface of the sphere
         if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
           const blockHeight = scale[1];
@@ -374,4 +379,5 @@ export const houseGenerator = {
   generateScene,
 };
 
+    
     
