@@ -458,7 +458,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
     
       try {
         const history = get().chatMessages.map(m => ({ role: m.role, content: [{ text: m.text }] }));
-        const worldConfig = JSON.stringify(configuration);
+        const worldConfig = JSON.stringify(configuration, null, 2); // Pretty-print for readability in prompt
         const responseString = await continueConversation(history, worldConfig);
         
         const response = JSON.parse(responseString);
@@ -486,12 +486,12 @@ export const useWorldState = create<WorldState>((set, get) => ({
             addChatMessage(modelMessage);
         }
     
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error in chat flow:", error);
         addChatMessage({
           id: uuidv4(),
           role: 'model',
-          text: 'Sorry, I encountered an error. Please try again.',
+          text: `Sorry, I encountered an error. ${error.message || ''}`,
         });
       } finally {
         set({ isChatProcessing: false });
