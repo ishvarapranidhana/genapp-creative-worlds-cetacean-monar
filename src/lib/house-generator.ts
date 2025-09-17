@@ -216,9 +216,9 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
   const placementGridSize = 40; 
   const lotSize = 35; 
 
-  const numTrees = randomIntInRange(60, 84);
-  const numHouses = randomIntInRange(18, 48);
-  const numCars = randomIntInRange(24, 48);
+  const numTrees = randomIntInRange(36, 50);
+  const numHouses = randomIntInRange(11, 29);
+  const numCars = randomIntInRange(14, 29);
   const totalObjects = numTrees + numHouses + numCars;
   let placedCount = 0;
 
