@@ -7,6 +7,7 @@ import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator'
 import * as THREE from 'three';
 import { continueConversation } from '@/ai/flows/chat';
 import { ToolRequestPart } from 'genkit/generate';
+import { logError } from '@/lib/server-logger';
 
 
 interface TravellingCameraState {
@@ -330,10 +331,11 @@ export const useWorldState = create<WorldState>((set, get) => ({
               rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
               minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
             };
+            const numClusters = 3;
             const newClusters = clusterGenerator.generateClustersForLevel(
               clusterParams,
               level.levelParameters,
-              3, 
+              numClusters, 
               state.clusterSeparation
             );
             return { ...level, clusters: newClusters };
@@ -458,7 +460,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
       const worldConfig = JSON.stringify(configuration, null, 2);
       const history = get().chatMessages.map(m => ({ role: m.role as 'user' | 'model', content: [{ text: m.text }] }));
       
-      // Add the current world state as a user message for context
       const fullHistory = [
         ...history,
         {
@@ -502,17 +503,19 @@ export const useWorldState = create<WorldState>((set, get) => ({
         }
     
       } catch (error: any) {
-        console.error("Error in chat flow. The following context was sent to the AI:", {
+        const errorContext = {
             history: fullHistory,
-            error,
-        });
+            error: error.message || error,
+        };
+        await logError('Error in chat flow', errorContext);
         addChatMessage({
           id: uuidv4(),
           role: 'model',
-          text: `Sorry, I encountered an error. ${error.message || ''}`,
+          text: `Sorry, I encountered an error. This has been logged for review.`,
         });
       } finally {
         set({ isChatProcessing: false });
       }
     },
   }));
+

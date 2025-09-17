@@ -5,35 +5,54 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle, Clipboard } from 'lucide-react';
+import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle, Clipboard, RefreshCw } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { Button } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
 
+interface ServerLog {
+    timestamp: string;
+    message: string;
+    context: any;
+}
+
 export const DebugPanel: React.FC = () => {
   const { configuration, updateLevelParameters } = useWorldState();
   const [isOpen, setIsOpen] = useState(false);
-  const [consoleErrors, setConsoleErrors] = useState<string[]>([]);
+  const [serverLogs, setServerLogs] = useState<ServerLog[]>([]);
   const { toast } = useToast();
 
-  useEffect(() => {
-    const originalConsoleError = console.error;
-    console.error = (...args) => {
-      setConsoleErrors(prevErrors => [...prevErrors, args.map(arg => typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)).join(' ')]);
-      originalConsoleError.apply(console, args);
-    };
+  const fetchLogs = async () => {
+    try {
+      const response = await fetch('/api/logs');
+      if (response.ok) {
+        const logs = await response.json();
+        setServerLogs(logs);
+      }
+    } catch (error) {
+      console.error("Failed to fetch server logs:", error);
+    }
+  };
 
-    return () => {
-      console.error = originalConsoleError;
-    };
-  }, []);
+  useEffect(() => {
+    if (!isOpen) return;
+
+    fetchLogs(); // Initial fetch
+    const interval = setInterval(fetchLogs, 5000); // Poll every 5 seconds
+
+    return () => clearInterval(interval);
+  }, [isOpen]);
 
   const handleCopyLog = () => {
-    const logText = consoleErrors.map((error, index) => `[Error ${index + 1}]:\n${error}`).join('\n\n');
+    const logText = serverLogs.map((log, index) => 
+        `[Log ${index + 1} at ${new Date(log.timestamp).toLocaleString()}]:\n` +
+        `Message: ${log.message}\n` +
+        `Context: ${JSON.stringify(log.context, null, 2)}`
+    ).join('\n\n---\n\n');
     navigator.clipboard.writeText(logText).then(() => {
       toast({
         title: "Log Copied",
-        description: "The console error log has been copied to your clipboard.",
+        description: "The server error log has been copied to your clipboard.",
       });
     });
   };
@@ -63,10 +82,10 @@ export const DebugPanel: React.FC = () => {
                 <CardTitle className="text-white flex items-center gap-2 text-sm">
                   <Bug className="w-4 h-4" />
                   Debug Panel
-                  {consoleErrors.length > 0 && (
+                  {serverLogs.length > 0 && (
                     <span className="flex items-center gap-1 text-red-400">
                       <AlertCircle className="w-4 h-4" />
-                      {consoleErrors.length}
+                      {serverLogs.length}
                     </span>
                   )}
                 </CardTitle>
@@ -79,28 +98,45 @@ export const DebugPanel: React.FC = () => {
           
           <CollapsibleContent>
             <CardContent className="space-y-4 pt-2">
-               {/* Console Errors */}
-              {consoleErrors.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-red-400 text-sm font-medium flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4" /> Console Errors
-                    </Label>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={handleCopyLog}>
+               {/* Server-side Errors */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-red-400 text-sm font-medium flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4" /> Server-Side Errors
+                  </Label>
+                  <div className="flex items-center">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={fetchLogs}>
+                      <RefreshCw className="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={handleCopyLog} disabled={serverLogs.length === 0}>
                       <Clipboard className="w-4 h-4" />
                     </Button>
                   </div>
-                  <ScrollArea className="h-40 w-full bg-black/30 rounded-md p-2">
+                </div>
+                <ScrollArea className="h-40 w-full bg-black/30 rounded-md p-2">
+                  {serverLogs.length > 0 ? (
                     <div className="space-y-2">
-                      {consoleErrors.map((error, index) => (
-                        <pre key={index} className="text-xs text-red-300 whitespace-pre-wrap font-mono break-all">
-                          {`[${index + 1}] ${error}`}
-                        </pre>
+                      {serverLogs.map((log, index) => (
+                        <div key={log.timestamp}>
+                          <pre className="text-xs text-red-300 whitespace-pre-wrap font-mono break-all">
+                            {`[${index + 1} - ${new Date(log.timestamp).toLocaleTimeString()}] ${log.message}`}
+                          </pre>
+                          <details>
+                            <summary className="text-xs text-gray-400 cursor-pointer">View Context</summary>
+                            <pre className="text-xs text-gray-400 whitespace-pre-wrap font-mono break-all mt-1 p-2 bg-black/50 rounded">
+                                {JSON.stringify(log.context, null, 2)}
+                            </pre>
+                          </details>
+                        </div>
                       ))}
                     </div>
-                  </ScrollArea>
-                </div>
-              )}
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-xs text-gray-500">
+                        No server errors logged.
+                    </div>
+                  )}
+                </ScrollArea>
+              </div>
 
               {/* World Stats */}
               <div className="space-y-2">
