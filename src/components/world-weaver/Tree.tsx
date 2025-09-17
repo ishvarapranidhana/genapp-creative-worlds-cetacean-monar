@@ -1,21 +1,51 @@
 
 import React from 'react';
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 interface TreeProps {
   position: [number, number, number];
 }
 
 const trunkGeometry = new THREE.BoxGeometry(0.5, 3, 0.5);
-const foliageGeometry = new THREE.BoxGeometry(2, 4, 2);
 const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#6B4226', roughness: 0.8, metalness: 0.1 });
 const foliageMaterial = new THREE.MeshStandardMaterial({ color: '#22C55E', roughness: 0.8, metalness: 0.1 });
+
+// Function to generate a sphere from cubes
+const createVoxelSphere = (radius: number, size: number): THREE.BufferGeometry => {
+    const geometries: THREE.BufferGeometry[] = [];
+    const voxelSize = 0.5;
+    const sphereRadiusSq = (radius * size) * (radius * size);
+
+    for (let x = -radius; x <= radius; x++) {
+        for (let y = -radius; y <= radius; y++) {
+            for (let z = -radius; z <= radius; z++) {
+                const pos = new THREE.Vector3(x, y, z);
+                if (pos.lengthSq() < sphereRadiusSq) {
+                    // Add some randomness to make it look more natural
+                    if(Math.random() > 0.15) {
+                        const voxel = new THREE.BoxGeometry(voxelSize * size, voxelSize * size, voxelSize * size);
+                        voxel.translate(x * voxelSize * size, y * voxelSize * size, z * voxelSize * size);
+                        geometries.push(voxel);
+                    }
+                }
+            }
+        }
+    }
+    if (geometries.length === 0) return new THREE.BufferGeometry();
+    const merged = BufferGeometryUtils.mergeGeometries(geometries);
+    geometries.forEach(g => g.dispose());
+    return merged;
+};
+
+
+const foliageGeometry = createVoxelSphere(3, 0.8);
 
 export const Tree: React.FC<TreeProps> = ({ position }) => {
   return (
     <group position={position}>
       <mesh geometry={trunkGeometry} material={trunkMaterial} position={[0, 1.5, 0]} castShadow />
-      <mesh geometry={foliageGeometry} material={foliageMaterial} position={[0, 5, 0]} castShadow />
+      <mesh geometry={foliageGeometry} material={foliageMaterial} position={[0, 4.5, 0]} castShadow />
     </group>
   );
 };
