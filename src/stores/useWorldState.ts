@@ -31,6 +31,7 @@ interface WorldState extends TravellingCameraState {
   worldMode: WorldMode;
   isWireframe: boolean;
   usePlasticTrees: boolean;
+  isFisheye: boolean;
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
@@ -45,6 +46,7 @@ interface WorldState extends TravellingCameraState {
   setWorldMode: (mode: WorldMode) => void;
   toggleWireframe: () => void;
   togglePlasticTrees: () => void;
+  toggleFisheye: () => void;
   
   updateGeneralParameters: (params: Partial<GeneralParameters>) => void;
   updateLevelParameters: (levelIndex: number, params: Partial<Level['levelParameters']>) => void;
@@ -118,6 +120,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   worldMode: 'abstract',
   isWireframe: false,
   usePlasticTrees: false,
+  isFisheye: false,
   // Travelling Camera State
   travellingCameraActive: false,
   targetCarId: null,
@@ -142,6 +145,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
   toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
   togglePlasticTrees: () => set((state) => ({ usePlasticTrees: !state.usePlasticTrees })),
+  toggleFisheye: () => set((state) => ({ isFisheye: !state.isFisheye })),
   
   toggleTravellingCamera: () => {
     set(state => {
@@ -326,8 +330,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
   generateNewWorld: () => {
     const { isGenerating, worldMode, clusterSeparation } = get();
     if (isGenerating) return;
-    
-    set({ isGenerating: true, generationProgress: null });
+
+    set({ isGenerating: true, isLoaded: false, generationProgress: "Initializing..." });
 
     const newConfig = createDefaultWorld(worldMode);
 
@@ -382,3 +386,5 @@ export const useWorldState = create<WorldState>((set, get) => ({
     }
   },
 }));
+
+    

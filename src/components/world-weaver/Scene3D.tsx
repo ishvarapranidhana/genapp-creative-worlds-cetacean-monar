@@ -11,7 +11,7 @@ import { getRandomTexture } from '@/lib/texture-store';
 import { GLBRenderer } from './GLBRenderer';
 import { TravellingCamera } from './TravellingCamera';
 import { Button } from '../ui/button';
-import { Car as CarIcon, Box, Droplet, X } from 'lucide-react';
+import { Car as CarIcon, Box, Droplet, Aperture } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
 import { House } from './House';
 import { Tree } from './Tree';
@@ -42,6 +42,25 @@ const BackgroundColorManager = () => {
 
   return null;
 }
+
+const FisheyeController = () => {
+    const { camera } = useThree();
+    const { isFisheye } = useWorldState();
+    const defaultFov = 50;
+    const fisheyeFov = 120;
+
+    useFrame(() => {
+        if (camera instanceof THREE.PerspectiveCamera) {
+            const targetFov = isFisheye ? fisheyeFov : defaultFov;
+            if (camera.fov !== targetFov) {
+                camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.1);
+                camera.updateProjectionMatrix();
+            }
+        }
+    });
+
+    return null;
+};
 
 
 // Enhanced lighting component for brilliant liquid plastic materials
@@ -357,12 +376,13 @@ const SceneContent: React.FC = () => {
             </Suspense>
 
             {travellingCameraActive && <TravellingCamera />}
+            <FisheyeController />
         </>
     );
 }
 
 export const Scene3D: React.FC = () => {
-  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, usePlasticTrees, togglePlasticTrees } = useWorldState();
+  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, usePlasticTrees, togglePlasticTrees, isFisheye, toggleFisheye } = useWorldState();
   
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
@@ -397,6 +417,15 @@ export const Scene3D: React.FC = () => {
         <SceneContent />
       </Canvas>
       <div className="absolute top-4 right-4 z-10 flex gap-2">
+        <Button 
+          onClick={toggleFisheye} 
+          variant={isFisheye ? 'secondary' : 'outline'}
+          size="icon"
+          className={isFisheye ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
+        >
+          <Aperture className="w-5 h-5" />
+          <span className="sr-only">Toggle Fisheye Lens</span>
+        </Button>
         <Button 
           onClick={toggleWireframe} 
           variant={isWireframe ? 'secondary' : 'outline'}
