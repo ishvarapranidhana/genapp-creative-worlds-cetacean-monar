@@ -82,7 +82,7 @@ const continueConversationFlow = ai.defineFlow(
             },
         });
 
-        // Return the full response as a string, including tool calls
-        return JSON.stringify(llmResponse.toJSON());
+        // Return the structured output as a JSON string
+        return JSON.stringify(llmResponse.output());
     }
 );
