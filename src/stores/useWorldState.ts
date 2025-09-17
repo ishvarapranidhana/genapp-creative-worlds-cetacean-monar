@@ -403,7 +403,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
             selectedLevel: 0,
             selectedCluster: null,
             selectedObject: null,
-            generationProgress: null,
             cameraPosition: null, // Reset saved position
             carDirection: null,
             travellingCameraActive: false,
@@ -462,6 +461,11 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const responseString = await continueConversation(history, worldConfig);
         
         const response = JSON.parse(responseString);
+        
+        if (!response.candidates || response.candidates.length === 0) {
+            throw new Error("The AI model returned an empty response. This may be due to safety filters or an internal error.");
+        }
+        
         const content = response.candidates[0].message.content;
         
         let modelResponseText = '';
