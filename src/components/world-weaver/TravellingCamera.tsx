@@ -13,6 +13,7 @@ export const TravellingCamera: React.FC = () => {
         setTravellingCameraState,
         cameraPosition,
         carDirection,
+        houseLayouts,
     } = useWorldState();
     
     const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.4, 0));
@@ -20,6 +21,23 @@ export const TravellingCamera: React.FC = () => {
     const lookAtTarget = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.4, 1));
     const speed = 7.5; 
     const lastDecisionPoint = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+
+    const worldBounds = useRef({ minX: -150, maxX: 150, minZ: -150, maxZ: 150 });
+
+    useEffect(() => {
+        if (houseLayouts.length > 0) {
+            let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+            for (const layout of houseLayouts) {
+                const x = layout.position[0];
+                const z = layout.position[2];
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (z < minZ) minZ = z;
+                if (z > maxZ) maxZ = z;
+            }
+            worldBounds.current = { minX: minX - 10, maxX: maxX + 10, minZ: minZ - 10, maxZ: maxZ + 10 };
+        }
+    }, [houseLayouts]);
     
     // Initialize or restore state
     useEffect(() => {
@@ -43,7 +61,22 @@ export const TravellingCamera: React.FC = () => {
     useFrame((state, delta) => {
         // Move the "car"
         const moveDelta = internalCarDirection.current.clone().multiplyScalar(speed * delta);
-        internalCarPosition.current.add(moveDelta);
+        const nextPosition = internalCarPosition.current.clone().add(moveDelta);
+        
+        // Boundary check
+        if (
+            nextPosition.x < worldBounds.current.minX ||
+            nextPosition.x > worldBounds.current.maxX ||
+            nextPosition.z < worldBounds.current.minZ ||
+            nextPosition.z > worldBounds.current.maxZ
+        ) {
+            // Out of bounds, force a 180 turn
+            internalCarDirection.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+            lastDecisionPoint.current.copy(internalCarPosition.current); // Reset decision point
+        } else {
+            internalCarPosition.current.copy(nextPosition);
+        }
+
 
         // Check if we have travelled far enough to make a new decision
         const distFromLastDecision = internalCarPosition.current.distanceTo(lastDecisionPoint.current);
