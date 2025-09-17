@@ -479,22 +479,13 @@ export const useWorldState = create<WorldState>((set, get) => ({
       const worldConfig = JSON.stringify(configuration, null, 2);
       const history = get().chatMessages.map(m => ({ role: m.role as 'user' | 'model', content: [{ text: m.text }] }));
       
-      const fullHistory = [
-        ...history,
-        {
-            role: 'user' as const,
-            content: [{ text: `Current World Configuration:\n\`\`\`json\n${worldConfig}\n\`\`\`` }]
-        }
-      ];
-
-    
       try {
-        const responseString = await continueConversation(fullHistory);
+        const responseString = await continueConversation(history, worldConfig);
         
         const response = JSON.parse(responseString);
         
-        if (!response) {
-            throw new Error("The AI model returned an empty response.");
+        if (!response || !response.candidates || !response.candidates[0] || !response.candidates[0].message) {
+            throw new Error("The AI model returned an invalid response structure.");
         }
         
         const content = response.candidates[0].message.content;

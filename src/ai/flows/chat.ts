@@ -38,6 +38,7 @@ const ConversationHistorySchema = z.array(z.object({
 
 const ConversationInputSchema = z.object({
   history: ConversationHistorySchema,
+  worldConfig: z.string(),
 });
 
 
@@ -57,8 +58,8 @@ const updateWorldTool = ai.defineTool(
 );
 
 
-export async function continueConversation(history: MessageData[]): Promise<string> {
-    return continueConversationFlow({history});
+export async function continueConversation(history: MessageData[], worldConfig: string): Promise<string> {
+    return continueConversationFlow({history, worldConfig});
 }
 
 const continueConversationFlow = ai.defineFlow(
@@ -67,10 +68,19 @@ const continueConversationFlow = ai.defineFlow(
         inputSchema: ConversationInputSchema,
         outputSchema: z.string(),
     },
-    async ({history}) => {
+    async ({history, worldConfig}) => {
+
+        const fullHistory: MessageData[] = [
+            ...history,
+            {
+                role: 'user',
+                content: [{ text: `Current World Configuration:\n\`\`\`json\n${worldConfig}\n\`\`\`` }]
+            }
+        ];
+
         const llmResponse = await ai.generate({
             model: 'googleai/gemini-1.5-flash-preview',
-            history,
+            history: fullHistory,
             tools: [updateWorldTool],
             system: systemPrompt,
             config: {
