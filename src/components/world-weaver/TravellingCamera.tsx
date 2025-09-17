@@ -18,7 +18,7 @@ export const TravellingCamera: React.FC = () => {
     const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     const internalCarDirection = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
     const lookAtTarget = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
-    const speed = 5.0; // Reduced speed by 50%
+    const speed = 2.5; // Reduced speed by 50%
     const lastDecisionPoint = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     
     // Initialize or restore state
@@ -70,7 +70,7 @@ export const TravellingCamera: React.FC = () => {
         }
 
         // Update camera
-        const cameraHeight = 4.0; // Fixed car-driver height
+        const cameraHeight = 2.0; // Reduced height by 50%
         const lookAheadDistance = 15.0;
 
         const camPos = internalCarPosition.current.clone();
