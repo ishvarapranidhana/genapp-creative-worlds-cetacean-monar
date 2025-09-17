@@ -105,14 +105,54 @@ const Scene: React.FC = () => {
   
   const cars = useMemo(() => {
     if (worldMode !== 'builder') return [];
-    const numCars = 50; // Or any number you want
+    const numCars = 50;
+    const carSize = new THREE.Vector3(2, 1, 4);
+    const placedCars: THREE.Box3[] = [];
+
+    const checkCarCollision = (carBBox: THREE.Box3) => {
+        for (const house of houseLayouts) {
+            const houseSize = new THREE.Vector3(house.baseWidth * house.scale[0], 5, house.baseDepth * house.scale[2]);
+            const houseBBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...house.position), houseSize);
+            if (carBBox.intersectsBox(houseBBox)) return true;
+        }
+
+        for (const tree of treeLayouts) {
+            const treeSize = new THREE.Vector3(2 * tree.scale, 6 * tree.scale, 2 * tree.scale);
+            const treeBBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...tree.position), treeSize);
+            if (carBBox.intersectsBox(treeBBox)) return true;
+        }
+        
+        for (const placedCarBBox of placedCars) {
+            if (carBBox.intersectsBox(placedCarBBox)) return true;
+        }
+
+        return false;
+    };
+
     return Array.from({ length: numCars }).map((_, i) => {
       const gridCell = clusterSeparation;
-      const x = (Math.floor(Math.random() * 20) - 10) * gridCell;
-      const z = (Math.floor(Math.random() * 20) - 10) * gridCell;
-      return <Car key={i} initialPosition={[x, 1, z]} />;
-    });
-  }, [worldMode, clusterSeparation]);
+      let position: [number, number, number] | null = null;
+      let attempts = 0;
+      
+      while (position === null && attempts < 50) {
+        attempts++;
+        const x = (Math.floor(Math.random() * 20) - 10) * gridCell;
+        const z = (Math.floor(Math.random() * 20) - 10) * gridCell;
+        const potentialPos = new THREE.Vector3(x, 1, z);
+        const carBBox = new THREE.Box3().setFromCenterAndSize(potentialPos, carSize);
+
+        if (!checkCarCollision(carBBox)) {
+          position = [x, 1, z];
+          placedCars.push(carBBox);
+        }
+      }
+
+      if (position) {
+        return <Car key={i} initialPosition={position} />;
+      }
+      return null;
+    }).filter(Boolean);
+  }, [worldMode, clusterSeparation, houseLayouts, treeLayouts]);
 
 
   const groundMaterial = useMemo(() => {
