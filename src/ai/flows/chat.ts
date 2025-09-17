@@ -27,9 +27,6 @@ You: "There are 5 spheres in the current scene."
 If the user asks a question that doesn't involve changing the world, answer it conversationally without using the tool.
 
 Keep your responses concise and to the point. The user is in a creative flow.
-
-Current World Configuration:
-{{{worldConfig}}}
 `;
 
 const ConversationHistorySchema = z.array(z.object({
@@ -41,7 +38,6 @@ const ConversationHistorySchema = z.array(z.object({
 
 const ConversationInputSchema = z.object({
   history: ConversationHistorySchema,
-  worldConfig: z.string().describe("A JSON string representing the current state of the 3D world."),
 });
 
 
@@ -61,8 +57,8 @@ const updateWorldTool = ai.defineTool(
 );
 
 
-export async function continueConversation(history: MessageData[], worldConfig: string): Promise<string> {
-    return continueConversationFlow({history, worldConfig});
+export async function continueConversation(history: MessageData[]): Promise<string> {
+    return continueConversationFlow({history});
 }
 
 const continueConversationFlow = ai.defineFlow(
@@ -71,12 +67,12 @@ const continueConversationFlow = ai.defineFlow(
         inputSchema: ConversationInputSchema,
         outputSchema: z.string(),
     },
-    async ({history, worldConfig}) => {
+    async ({history}) => {
         const llmResponse = await ai.generate({
             model: 'googleai/gemini-1.5-flash-preview',
             history,
             tools: [updateWorldTool],
-            system: systemPrompt.replace('{{{worldConfig}}}', worldConfig),
+            system: systemPrompt,
             config: {
                 apiKey: process.env.WORLD_WEAVER_API_TOKEN,
             },
