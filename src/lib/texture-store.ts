@@ -15,7 +15,7 @@ export const getBrickTexture = (): string | null => {
         return null;
     }
     if (!brickTextureUrl) {
-        brickTextureUrl = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_brick_02/castle_brick_02_diff_1k.jpg';
+        brickTextureUrl = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerated_concrete/aerated_concrete_diff_1k.jpg';
     }
     return brickTextureUrl;
 }
