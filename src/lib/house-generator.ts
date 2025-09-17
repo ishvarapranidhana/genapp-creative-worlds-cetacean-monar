@@ -110,8 +110,8 @@ const buildTree = (
         // Only create a block if it's on the surface of the sphere
         if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
           const blockHeight = scale[1];
-          const finalY = canopyBaseY + canopyRadius + y + blockHeight / 2;
-          objects.push(createBlock([x, finalY - canopyRadius, z], scale, leavesColor));
+          const finalY = canopyBaseY + y + blockHeight / 2;
+          objects.push(createBlock([x, finalY, z], scale, leavesColor));
         }
       }
     }
