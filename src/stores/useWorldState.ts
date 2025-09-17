@@ -45,6 +45,7 @@ interface WorldState extends TravellingCameraState {
   updateClusterParameters: (levelIndex: number, clusterId: string, params: Partial<Cluster['clusterParameters']>) => void;
   updateCenterpiece: (params: Partial<Centerpiece>) => void;
   toggleCenterpiece: () => void;
+  regenerateWithCircularClusters: () => void;
 
   toggleTravellingCamera: () => void;
   setTravellingCameraState: (state: Partial<TravellingCameraState>) => void;
@@ -274,6 +275,41 @@ export const useWorldState = create<WorldState>((set, get) => ({
       configuration: { ...state.configuration, frozen: false },
     };
   }),
+
+  regenerateWithCircularClusters: () => {
+    set(state => {
+      if (!state.configuration || state.worldMode !== 'abstract') return {};
+      
+      const newLevels = state.configuration.extension.levels.map((level, index) => {
+        if (level.levelParameters.enabled) {
+          const clusterParams = level.clusters[0]?.clusterParameters || {
+            minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+            minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+            rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+            minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
+          };
+          const newClusters = clusterGenerator.generateClustersForLevel(
+            clusterParams,
+            level.levelParameters,
+            3, 
+            state.clusterSeparation
+          );
+          return { ...level, clusters: newClusters };
+        }
+        return level;
+      });
+
+      return {
+        configuration: {
+          ...state.configuration,
+          extension: {
+            ...state.configuration.extension,
+            levels: newLevels,
+          },
+        },
+      };
+    });
+  },
 
   generateNewWorld: (initialLoad = false) => {
     const currentConfig = get().configuration;

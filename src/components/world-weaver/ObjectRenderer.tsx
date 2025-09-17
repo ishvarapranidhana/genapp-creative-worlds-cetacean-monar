@@ -12,7 +12,7 @@ interface ObjectRendererProps {
   levelIndex: number;
 }
 
-const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
+const ShapeRenderer: React.FC<{ shape: Shape & { geometry?: THREE.BufferGeometry }; onClick?: (event: any) => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const { configuration, selectedObject, worldMode, isWireframe } = useWorldState();
   const level = configuration?.extension.levels[levelIndex];
@@ -30,6 +30,9 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
   });
 
   const geometry = useMemo(() => {
+    if (shape.geometry) {
+      return shape.geometry;
+    }
     switch (shape.shapeType) {
       case 'box':
         return new THREE.BoxGeometry(1.5, 1.5, 1.5);
@@ -56,7 +59,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
       default:
         return new THREE.SphereGeometry(1, 32, 32);
     }
-  }, [shape.shapeType]);
+  }, [shape.shapeType, shape.geometry]);
 
   const color = useMemo(() => new THREE.Color(`rgb(${Math.floor(shape.colorRGBA[0] * 255)}, ${Math.floor(shape.colorRGBA[1] * 255)}, ${Math.floor(shape.colorRGBA[2] * 255)})`), [shape.colorRGBA]);
   
@@ -188,7 +191,7 @@ export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick,
     case 'shape':
       return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
     case 'llmBasedImage':
-      return <LLMImage_Renderer llmImage={object as LLMBasedImage} onClick={onClick} />;
+      return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
     case 'glb':
       return (
         <Suspense fallback={null}>

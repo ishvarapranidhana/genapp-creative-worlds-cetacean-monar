@@ -1,13 +1,12 @@
-
 import { v4 as uuidv4 } from 'uuid';
 import { Cluster, InkexObject, Shape } from './world-types';
 import * as THREE from 'three';
+import { BufferGeometryUtils } from 'three-stdlib';
 
-// Helper function to get random number in a range
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 const randomIntInRange = (min: number, max: number) => Math.floor(randomInRange(min, max + 1));
 
-const createBlock = (
+const createSingleBlockAsObject = (
   position: [number, number, number],
   scale: [number, number, number],
   color?: [number, number, number, number]
@@ -17,22 +16,89 @@ const createBlock = (
     type: 'shape',
     shapeType: 'box',
     position,
-    rotation: [0, 0, 0], // No rotation for builder mode objects
+    rotation: [0, 0, 0],
     scale,
     colorRGBA: color || [0.8, 0.8, 0.9, 1.0],
   };
 };
 
-// NOTE: This is a temporary stable version to fix a server startup loop.
-// The complex mesh generation will be re-implemented.
 const buildHouse = (
-  width: number,
-  depth: number,
-  height: number
+  baseWidth: number,
+  baseDepth: number,
+  numFloors: number
 ): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
-  const objects: InkexObject[] = [];
-  objects.push(createBlock([0, height/2, 0], [width, height, depth]));
-  return { objects, dimensions: { width, depth, height } };
+  const wallThickness = 1;
+  const floorHeight = 4;
+  const totalHeight = numFloors * floorHeight;
+
+  let allGeometries: THREE.BoxGeometry[] = [];
+
+  for (let y = 0; y < totalHeight; y++) {
+    const layerGeometries: THREE.BoxGeometry[] = [];
+    const isRoofLayer = y >= totalHeight - 2;
+    const isFloorLayer = y % floorHeight === 0;
+
+    for (let x = 0; x < baseWidth; x++) {
+      for (let z = 0; z < baseDepth; z++) {
+        const isWall = x === 0 || x === baseWidth - 1 || z === 0 || z === baseDepth - 1;
+        
+        let shouldPlaceBlock = false;
+        
+        if (isRoofLayer) {
+            const roofWidth = baseWidth - (y - (totalHeight - 2));
+            const roofDepth = baseDepth - (y - (totalHeight - 2));
+            if (x >= (baseWidth - roofWidth) / 2 && x < (baseWidth + roofWidth) / 2 &&
+                z >= (baseDepth - roofDepth) / 2 && z < (baseDepth + roofDepth) / 2) {
+                shouldPlaceBlock = true;
+            }
+        } else if (isFloorLayer) {
+          shouldPlaceBlock = true; // Solid floor
+        } else if (isWall) {
+          shouldPlaceBlock = true;
+        }
+
+        if (shouldPlaceBlock) {
+          const blockGeo = new THREE.BoxGeometry(1, 1, 1);
+          blockGeo.translate(
+            x - baseWidth / 2 + 0.5,
+            y + 0.5,
+            z - baseDepth / 2 + 0.5
+          );
+          layerGeometries.push(blockGeo);
+        }
+      }
+    }
+    if(layerGeometries.length > 0) {
+        allGeometries.push(...layerGeometries);
+    }
+  }
+
+  if (allGeometries.length === 0) {
+    return { objects: [], dimensions: { width: baseWidth, depth: baseDepth, height: totalHeight } };
+  }
+
+  const mergedGeometry = BufferGeometryUtils.mergeGeometries(allGeometries);
+  mergedGeometry.computeBoundingSphere(); // Important for rendering
+
+  const houseMesh = new THREE.Mesh(mergedGeometry);
+  
+  const finalObject: InkexObject = {
+      uuid: uuidv4(),
+      type: 'shape',
+      shapeType: 'box', // conceptually it is a box, but the geometry is complex
+      position: [0, 0, 0], // The geometry is already centered
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      // @ts-ignore
+      geometry: mergedGeometry, // Pass the merged geometry
+      colorRGBA: [0.9, 0.9, 1.0, 1.0]
+  };
+
+
+  return { 
+    objects: [finalObject], 
+    dimensions: { width: baseWidth, depth: baseDepth, height: totalHeight } 
+  };
 };
 
 const buildTree = (
@@ -40,8 +106,8 @@ const buildTree = (
   canopyRadius: number
 ): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
     const objects: InkexObject[] = [];
-    objects.push(createBlock([0, trunkHeight / 2, 0], [1, trunkHeight, 1]));
-    objects.push(createBlock([0, trunkHeight + canopyRadius, 0], [canopyRadius*2, canopyRadius*2, canopyRadius*2]));
+    objects.push(createSingleBlockAsObject([0, trunkHeight / 2, 0], [1, trunkHeight, 1]));
+    objects.push(createSingleBlockAsObject([0, trunkHeight + canopyRadius, 0], [canopyRadius*2, canopyRadius*2, canopyRadius*2]));
     return { objects, dimensions: { width: canopyRadius * 2, depth: canopyRadius * 2, height: trunkHeight + canopyRadius * 2 } };
 };
 
@@ -51,10 +117,9 @@ const buildCar = (
   baseHeight: number
 ): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
     const objects: InkexObject[] = [];
-     objects.push(createBlock([0, baseHeight / 2, 0], [baseWidth, baseHeight, baseDepth]));
+     objects.push(createSingleBlockAsObject([0, baseHeight / 2, 0], [baseWidth, baseHeight, baseDepth]));
     return { objects, dimensions: { width: baseWidth, depth: baseDepth, height: baseHeight } };
 };
-
 
 type PlacedObject = {
   x: number;
@@ -63,9 +128,8 @@ type PlacedObject = {
   depth: number;
 };
 
-// AABB collision check
 const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
-    const buffer = 2; // Keep a small buffer between objects
+    const buffer = 2; 
     return (
         a.x < b.x + b.width + buffer &&
         a.x + a.width + buffer > b.x &&
@@ -74,11 +138,10 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
     );
 };
 
-// Generates a city scene using a grid layout.
 const generateScene = (onObjectPlaced?: (placed: number, total: number) => void): { clusters: Cluster[], carClusters: Cluster[] } => {
   const clusters: Cluster[] = [];
   const carClusters: Cluster[] = [];
-  const MAX_GRID_AREA = 100; // The max area we want the city to occupy
+  const MAX_GRID_AREA = 100;
   const placementGridSize = 40; 
   const lotSize = 35; 
 
@@ -153,22 +216,21 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
         minZ = Math.min(minZ, newObject.z);
         maxZ = Math.max(maxZ, newObject.z + newObject.depth);
 
-        return; // Success, exit loop
+        return; 
       }
     }
-    // Failed to place after max attempts
   };
 
   const objectsToPlace = [
       ...Array(numHouses).fill(() => placeObject(() => {
           const width = randomIntInRange(8, 14);
           const depth = randomIntInRange(10, 16);
-          const height = randomIntInRange(5, 8);
+          const height = randomIntInRange(2, 4);
           return buildHouse(width, depth, height);
       }, 'house')),
       ...Array(numCars).fill(() => placeObject(() => buildCar(4, 8, 2), 'car')),
       ...Array(numTrees).fill(() => {
-        const isGiant = Math.random() < 0.15; // 15% chance to be a giant tree
+        const isGiant = Math.random() < 0.15;
         placeObject(() => {
             const trunkHeight = randomIntInRange(4, 10);
             const canopyRadius = randomIntInRange(3, 6);
@@ -177,10 +239,8 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
       }),
   ];
 
-  // Shuffle and place
   objectsToPlace.sort(() => Math.random() - 0.5).forEach(placeFn => placeFn());
 
-  // --- Auto-scaling logic ---
   const cityWidth = maxX - minX;
   const cityDepth = maxZ - minZ;
 
@@ -196,21 +256,18 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
         const originalX = cluster.position[0];
         const originalZ = cluster.position[2];
 
-        // Translate to origin, scale, then translate back
         const newX = (originalX - centerX) * scaleFactor + centerX * scaleFactor;
         const newZ = (originalZ - centerZ) * scaleFactor + centerZ * scaleFactor;
 
         cluster.position[0] = newX;
         cluster.position[2] = newZ;
         
-        // Also scale the cluster itself down
         cluster.scale = [cluster.scale[0] * scaleFactor, cluster.scale[1] * scaleFactor, cluster.scale[2] * scaleFactor];
     }
   }
   
   return { clusters, carClusters };
 };
-
 
 export const houseGenerator = {
   generateScene,
