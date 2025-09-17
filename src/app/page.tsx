@@ -39,17 +39,15 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const [clientLoaded, setClientLoaded] = useState(false);
-  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
 
   useEffect(() => {
     generateNewWorld();
-    setClientLoaded(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
-  if (!clientLoaded) {
+  if (!isLoaded) {
     const message = isGenerating 
       ? 'Generating World...' 
       : 'Initializing Scene...';
