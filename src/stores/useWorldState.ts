@@ -19,7 +19,6 @@ interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
   treeLayouts: TreeLayout[];
-  cars: { [id: string]: CarState };
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
@@ -34,7 +33,6 @@ interface WorldState extends TravellingCameraState {
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
-  setCars: (id: string, state: CarState) => void;
   toggleConfigPanel: () => void;
   setSelectedLevel: (level: number) => void;
   setSelectedCluster: (clusterId: string | null) => void;
@@ -106,7 +104,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
   treeLayouts: [],
-  cars: {},
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -126,14 +123,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
 
   setConfiguration: (config) => set({ configuration: config }),
-  setCars: (id, carState) => {
-    set(state => ({
-      cars: {
-        ...state.cars,
-        [id]: carState
-      }
-    }));
-  },
   toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
   setSelectedLevel: (level) => set({ selectedLevel: level, selectedCluster: null }),
   setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId, selectedObject: null }),
@@ -355,7 +344,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
           configuration: newConfig,
           houseLayouts: [],
           treeLayouts: [],
-          cars: {},
           isGenerating: false,
           selectedLevel: 0,
           selectedCluster: null,
@@ -377,7 +365,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
           configuration: newConfig,
           houseLayouts: houseLayouts,
           treeLayouts: treeLayouts,
-          cars: {},
           isGenerating: false,
           selectedLevel: 0,
           selectedCluster: null,

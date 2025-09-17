@@ -23,12 +23,11 @@ export interface CarState {
 
 interface CarProps {
   carData: CarData;
-  onUpdate: (id: string, state: CarState) => void;
 }
 
 const worldBoundary = 150;
 
-export const Car: React.FC<CarProps> = ({ carData, onUpdate }) => {
+export const Car: React.FC<CarProps> = ({ carData }) => {
   const { id, initialPosition, color } = carData;
   const groupRef = useRef<THREE.Group>(null);
   const { clusterSeparation, houseLayouts, treeLayouts } = useWorldState();
@@ -156,7 +155,6 @@ export const Car: React.FC<CarProps> = ({ carData, onUpdate }) => {
     }
 
     groupRef.current.position.copy(nextPosition);
-    onUpdate(id, { position: groupRef.current.position.clone() });
 
 
     const gridCell = clusterSeparation;

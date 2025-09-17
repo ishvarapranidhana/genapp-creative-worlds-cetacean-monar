@@ -88,7 +88,7 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const CarManager: React.FC = () => {
-  const { worldMode, clusterSeparation, houseLayouts, treeLayouts, setCars } = useWorldState();
+  const { worldMode, clusterSeparation, houseLayouts, treeLayouts } = useWorldState();
 
   const cars = useMemo(() => {
     if (worldMode !== 'builder') return [];
@@ -148,7 +148,7 @@ const CarManager: React.FC = () => {
   return (
     <>
       {cars.map((carData) => (
-        <Car key={carData.id} carData={carData} onUpdate={setCars} />
+        <Car key={carData.id} carData={carData} />
       ))}
     </>
   );
@@ -156,7 +156,7 @@ const CarManager: React.FC = () => {
 
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts, cars } = useWorldState();
+  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts } = useWorldState();
 
   if (!configuration) return null;
 
@@ -400,5 +400,3 @@ export const Scene3D: React.FC = () => {
     </div>
   );
 };
-
-    
