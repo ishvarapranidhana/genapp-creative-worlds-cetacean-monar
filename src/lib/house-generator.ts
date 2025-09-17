@@ -16,6 +16,17 @@ export interface HouseLayout {
   numFloors: number;
 }
 
+export interface TreeLayout {
+  uuid: string;
+  position: [number, number, number];
+}
+
+export interface CarLayout {
+  uuid: string;
+  position: [number, number, number];
+  rotation: [number, number, number];
+}
+
 type PlacedObject = {
   x: number;
   z: number;
@@ -24,7 +35,7 @@ type PlacedObject = {
 };
 
 const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
-    const buffer = 4; // Increased buffer for better spacing
+    const buffer = 4; 
     return (
         a.x < b.x + b.width + buffer &&
         a.x + a.width + buffer > b.x &&
@@ -35,10 +46,10 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 
 const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) => void): HouseLayout[] => {
   const layouts: HouseLayout[] = [];
-  const placementGridSize = 25; 
-  const lotSize = 30;
+  const placementGridSize = 12; 
+  const lotSize = 25;
 
-  const numHouses = randomIntInRange(80, 160);
+  const numHouses = randomIntInRange(40, 80);
   let placedCount = 0;
 
   const placedObjects: PlacedObject[] = [];
@@ -91,12 +102,12 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
         });
         placedCount++;
         onObjectPlaced?.(placedCount, numHouses);
-        break; // Exit while loop and go to next house
+        break; 
       }
     }
   }
 
-  // --- Normalize and Scale Positions ---
+  
   if (layouts.length === 0) return [];
 
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -112,7 +123,7 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
   const actualWidth = maxX - minX;
   const actualDepth = maxZ - minZ;
 
-  const targetSize = placementGridSize * lotSize * 0.5; // The target area to fit into
+  const targetSize = placementGridSize * lotSize * 0.5;
   
   const scaleFactor = Math.min(targetSize / actualWidth, targetSize / actualDepth);
 
@@ -138,9 +149,8 @@ const generateHouseGeometries = (layout: HouseLayout) => {
     const wallThickness = 1; 
     const buildingGeometries: THREE.BufferGeometry[] = [];
 
-    // --- Generate Walls (Hollow with Windows) ---
     for (let y = 0; y < numFloors * floorHeight; y += wallThickness) {
-        // Create floors
+        
         if (y > 0 && y % floorHeight === 0) {
             const floorGeom = new THREE.BoxGeometry(baseWidth - wallThickness, wallThickness, baseDepth - wallThickness);
             floorGeom.translate(0, y - wallThickness/2, 0);
@@ -148,7 +158,7 @@ const generateHouseGeometries = (layout: HouseLayout) => {
         }
 
         for (let x = -baseWidth / 2; x < baseWidth / 2; x += wallThickness) {
-            // Front and Back walls
+            
             const isWindow = y > 0 && y < (numFloors * floorHeight - wallThickness) && Math.random() > 0.4;
             if (isWindow) continue;
             
@@ -162,7 +172,7 @@ const generateHouseGeometries = (layout: HouseLayout) => {
         }
 
         for (let z = -baseDepth / 2 + wallThickness; z < baseDepth / 2 - wallThickness; z += wallThickness) {
-             // Side walls
+            
             const isWindow = y > 0 && y < (numFloors * floorHeight - wallThickness) && Math.random() > 0.5;
             if (isWindow) continue;
 
@@ -176,7 +186,7 @@ const generateHouseGeometries = (layout: HouseLayout) => {
         }
     }
 
-    // --- Generate Roof ---
+    
     const totalHeight = numFloors * floorHeight;
     const roofHeight = Math.min(baseWidth, baseDepth) * 0.4;
     const roofOverhang = 0.5;
@@ -209,7 +219,58 @@ const generateHouseGeometries = (layout: HouseLayout) => {
     }
 };
 
+const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
+    const treeLayouts: TreeLayout[] = [];
+    const numTrees = houseLayouts.length * randomIntInRange(1, 3);
+    const placedHouses: PlacedObject[] = houseLayouts.map(h => ({
+        x: h.position[0],
+        z: h.position[2],
+        width: h.baseWidth * h.scale[0],
+        depth: h.baseDepth * h.scale[2],
+    }));
+
+    for (let i = 0; i < numTrees; i++) {
+        const house = houseLayouts[Math.floor(Math.random() * houseLayouts.length)];
+        const offsetX = randomInRange(-20, 20);
+        const offsetZ = randomInRange(-20, 20);
+        const treePos: PlacedObject = { x: house.position[0] + offsetX, z: house.position[2] + offsetZ, width: 2, depth: 2 };
+        
+        let hasCollision = placedHouses.some(h => checkCollision(treePos, h));
+        if (!hasCollision) {
+            treeLayouts.push({
+                uuid: uuidv4(),
+                position: [treePos.x, 0, treePos.z],
+            });
+        }
+    }
+    return treeLayouts;
+};
+
+const generateCarLayouts = (houseLayouts: HouseLayout[]): CarLayout[] => {
+    const carLayouts: CarLayout[] = [];
+    const numCars = houseLayouts.length * randomIntInRange(0, 2);
+    
+    for (let i = 0; i < numCars; i++) {
+        const house = houseLayouts[Math.floor(Math.random() * houseLayouts.length)];
+        const side = Math.random() > 0.5 ? 1 : -1;
+        const offsetX = (house.baseWidth / 2 + 5) * side;
+        const offsetZ = randomInRange(-house.baseDepth/2, house.baseDepth/2);
+
+        const pos = new THREE.Vector3(offsetX, 0, offsetZ).applyAxisAngle(new THREE.Vector3(0,1,0), house.rotation[1]);
+        pos.add(new THREE.Vector3(...house.position));
+
+        carLayouts.push({
+            uuid: uuidv4(),
+            position: [pos.x, 0.5, pos.z],
+            rotation: [0, house.rotation[1] + (side > 0 ? Math.PI : 0), 0],
+        });
+    }
+    return carLayouts;
+};
+
 export const houseGenerator = {
   generateSceneLayout,
   generateHouseGeometries,
+  generateTreeLayouts,
+  generateCarLayouts,
 };

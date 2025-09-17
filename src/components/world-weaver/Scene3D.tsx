@@ -11,9 +11,11 @@ import { getRandomTexture } from '@/lib/texture-store';
 import { GLBRenderer } from './GLBRenderer';
 import { TravellingCamera } from './TravellingCamera';
 import { Button } from '../ui/button';
-import { Car, Box } from 'lucide-react';
+import { Car as CarIcon, Box } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
 import { House } from './House';
+import { Tree } from './Tree';
+import { Car } from './Car';
 import { houseGenerator } from '@/lib/house-generator';
 
 // WebGL capability detection for sandboxed environments
@@ -72,7 +74,7 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode, houseLayouts } = useWorldState();
+  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts, carLayouts } = useWorldState();
   const { gl } = useThree();
 
   useEffect(() => {
@@ -177,6 +179,8 @@ const Scene: React.FC = () => {
                 roofGeometry={geom.roofGeometry} 
               />
             )}
+            {treeLayouts.map(layout => <Tree key={layout.uuid} position={layout.position} />)}
+            {carLayouts.map(layout => <Car key={layout.uuid} position={layout.position} rotation={layout.rotation} />)}
             </>
         ) 
         : (
@@ -312,7 +316,7 @@ export const Scene3D: React.FC = () => {
             size="icon"
             className={travellingCameraActive ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
           >
-            <Car className="w-5 h-5" />
+            <CarIcon className="w-5 h-5" />
             <span className="sr-only">Toggle Travelling Camera</span>
           </Button>
         )}

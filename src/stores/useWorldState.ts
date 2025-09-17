@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
-import { houseGenerator, HouseLayout } from '../lib/house-generator';
+import { houseGenerator, HouseLayout, TreeLayout, CarLayout } from '../lib/house-generator';
 import * as THREE from 'three';
 
 interface TravellingCameraState {
@@ -16,6 +16,8 @@ interface TravellingCameraState {
 interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
+  treeLayouts: TreeLayout[];
+  carLayouts: CarLayout[];
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
@@ -99,6 +101,8 @@ const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfigurati
 export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
+  treeLayouts: [],
+  carLayouts: [],
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -319,7 +323,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
       return; 
     }
 
-    set({ isGenerating: true, generationProgress: null, houseLayouts: [] });
+    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], carLayouts: [] });
 
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();
@@ -352,13 +356,17 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
-        const layouts = houseGenerator.generateSceneLayout(onObjectPlaced);
+        const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
+        const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
+        const carLayouts = houseGenerator.generateCarLayouts(houseLayouts);
         newWorld.extension.levels[0].clusters = []; // Clusters not used in builder mode
         newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
 
         set({
             configuration: newWorld,
-            houseLayouts: layouts,
+            houseLayouts: houseLayouts,
+            treeLayouts: treeLayouts,
+            carLayouts: carLayouts,
             isGenerating: false,
             selectedLevel: 0,
             selectedCluster: null,
