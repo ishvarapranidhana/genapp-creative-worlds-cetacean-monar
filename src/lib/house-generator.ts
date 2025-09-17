@@ -50,7 +50,7 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
   const placementGridSize = 12; 
   const lotSize = 25;
 
-  const numHouses = randomIntInRange(40, 80);
+  const numHouses = randomIntInRange(56, 112);
   let placedCount = 0;
 
   const placedObjects: PlacedObject[] = [];
