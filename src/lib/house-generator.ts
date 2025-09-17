@@ -84,7 +84,7 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
             uuid: uuidv4(),
             position: [positionX, 0, positionZ],
             rotation: [0, rotationY, 0],
-            scale: [0.7, 0.7, 0.7],
+            scale: [0.21, 0.21, 0.21],
             baseWidth,
             baseDepth,
             numFloors,
