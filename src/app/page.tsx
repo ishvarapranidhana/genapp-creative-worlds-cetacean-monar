@@ -40,22 +40,14 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState(
-    (state) => ({
-        isConfigPanelOpen: state.isConfigPanelOpen,
-        toggleConfigPanel: state.toggleConfigPanel,
-        isGenerating: state.isGenerating,
-        generationProgress: state.generationProgress,
-        generateNewWorld: state.generateNewWorld,
-        isLoaded: state.isLoaded,
-    })
-  );
+  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
 
   useEffect(() => {
     if (!isLoaded && !isGenerating) {
         generateNewWorld();
     }
-  }, [isLoaded, isGenerating, generateNewWorld]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 
   if (!isLoaded) {
