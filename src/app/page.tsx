@@ -5,14 +5,11 @@ import React, { useState, useEffect } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
-import { RenderLogPanel } from '../components/world-weaver/RenderLogPanel';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
 import { Progress } from '@/components/ui/progress';
-import { useRenderLog } from '@/hooks/useRenderLog';
 
 function LoadingScreen({ message, counter }: { message: string, counter?: string }) {
-  useRenderLog('LoadingScreen');
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -42,7 +39,6 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  useRenderLog('App');
   const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
 
   useEffect(() => {
@@ -74,7 +70,6 @@ function App() {
         
         {/* Debug Panels */}
         <DebugPanel />
-        <RenderLogPanel />
         
         {/* Panel Toggle Button (when collapsed) */}
         {!isConfigPanelOpen && (

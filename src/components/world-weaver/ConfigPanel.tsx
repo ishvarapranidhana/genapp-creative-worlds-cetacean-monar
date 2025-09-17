@@ -52,10 +52,8 @@ import {
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
 import { ShapeType, SurfaceType, RotationMode } from '../../lib/world-types';
-import { useRenderLog } from '@/hooks/useRenderLog';
 
 export const ConfigPanel: React.FC = () => {
-  useRenderLog('ConfigPanel');
   const {
     configuration,
     isConfigPanelOpen,

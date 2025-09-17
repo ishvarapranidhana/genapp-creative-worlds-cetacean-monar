@@ -7,10 +7,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
-import { useRenderLog } from '@/hooks/useRenderLog';
 
 export const DebugPanel: React.FC = () => {
-  useRenderLog('DebugPanel');
   const { configuration, updateLevelParameters, regenerateWithCircularClusters } = useWorldState();
   const [isOpen, setIsOpen] = useState(false);
   const [consoleErrors, setConsoleErrors] = useState<string[]>([]);
