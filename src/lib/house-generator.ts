@@ -212,7 +212,8 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 // Generates a city scene using a grid layout.
 const generateScene = (onObjectPlaced?: (placed: number, total: number) => void): Cluster[] => {
   const clusters: Cluster[] = [];
-  const gridSize = 40; // Increased grid size
+  const MAX_GRID_AREA = 100; // The max area we want the city to occupy
+  const placementGridSize = 40; 
   const lotSize = 35; 
 
   const numTrees = randomIntInRange(60, 84);
@@ -223,6 +224,8 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
 
   const placedObjects: PlacedObject[] = [];
   const maxPlacementAttempts = 20;
+  
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 
   const placeObject = (
     builder: () => { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } },
@@ -238,10 +241,10 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
       const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
       
       const isCentral = Math.random() < 0.4;
-      const placementGridSize = isCentral ? gridSize * 0.5 : gridSize;
+      const currentPlacementGridSize = isCentral ? placementGridSize * 0.5 : placementGridSize;
 
-      const positionX = (randomIntInRange(0, placementGridSize - 1) - placementGridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
-      const positionZ = (randomIntInRange(0, placementGridSize - 1) - placementGridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
+      const positionX = (randomIntInRange(0, currentPlacementGridSize - 1) - currentPlacementGridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
+      const positionZ = (randomIntInRange(0, currentPlacementGridSize - 1) - currentPlacementGridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
 
       const newObject: PlacedObject = {
         x: positionX - w / 2,
@@ -272,10 +275,16 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
         clusters.push(cluster);
         placedCount++;
         onObjectPlaced?.(placedCount, totalObjects);
-        return cluster; // Return the placed cluster
+        
+        minX = Math.min(minX, newObject.x);
+        maxX = Math.max(maxX, newObject.x + newObject.width);
+        minZ = Math.min(minZ, newObject.z);
+        maxZ = Math.max(maxZ, newObject.z + newObject.depth);
+
+        return; // Success, exit loop
       }
     }
-    return null; // Failed to place
+    // Failed to place after max attempts
   };
 
   const objectsToPlace = [
@@ -296,7 +305,34 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
   // Shuffle and place
   objectsToPlace.sort(() => Math.random() - 0.5).forEach(placeFn => placeFn());
 
+  // --- Auto-scaling logic ---
+  const cityWidth = maxX - minX;
+  const cityDepth = maxZ - minZ;
 
+  const scaleFactorX = cityWidth > MAX_GRID_AREA ? MAX_GRID_AREA / cityWidth : 1;
+  const scaleFactorZ = cityDepth > MAX_GRID_AREA ? MAX_GRID_AREA / cityDepth : 1;
+  const scaleFactor = Math.min(scaleFactorX, scaleFactorZ, 1);
+
+  if (scaleFactor < 1) {
+    const centerX = (minX + maxX) / 2;
+    const centerZ = (minZ + maxZ) / 2;
+
+    for (const cluster of clusters) {
+        const originalX = cluster.position[0];
+        const originalZ = cluster.position[2];
+
+        // Translate to origin, scale, then translate back
+        const newX = (originalX - centerX) * scaleFactor + centerX * scaleFactor;
+        const newZ = (originalZ - centerZ) * scaleFactor + centerZ * scaleFactor;
+
+        cluster.position[0] = newX;
+        cluster.position[2] = newZ;
+        
+        // Also scale the cluster itself down
+        cluster.scale = [scaleFactor, scaleFactor, scaleFactor];
+    }
+  }
+  
   return clusters;
 };
 

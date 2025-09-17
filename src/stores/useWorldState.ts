@@ -146,11 +146,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
         extension: { ...state.configuration.extension, levels: newLevels },
       };
       
-      // Regenerate the world after updating params
-      get().generateNewWorld();
-
       return { configuration: newConfig };
     });
+    get().generateNewWorld();
   },
 
   updateClusterParameters: (levelIndex, clusterId, params) => {
@@ -180,10 +178,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
         extension: { ...state.configuration.extension, levels: newLevels },
       };
        
-      get().generateNewWorld();
-      
       return { configuration: newConfig };
     });
+    get().generateNewWorld();
   },
 
   updateCenterpiece: (params) => {
@@ -249,28 +246,26 @@ export const useWorldState = create<WorldState>((set, get) => ({
       const newWorld = createDefaultWorld(worldMode);
 
       if (worldMode === 'abstract') {
-        const newLevels = newWorld.extension.levels.map((level) => {
-          if (!level.levelParameters.enabled) {
-            return level;
+        newWorld.extension.levels.forEach((level, index) => {
+          if (level.levelParameters.enabled) {
+            const clusterParams = {
+              minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+              minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+              rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+              minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
+            };
+            const numClusters = 3;
+            const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
+            newWorld.extension.levels[index].clusters = newClusters;
           }
-          const clusterParams = {
-            minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
-            minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
-            rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
-            minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
-          };
-          const numClusters = 3;
-          const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
-          return { ...level, clusters: newClusters };
         });
-        newWorld.extension.levels = newLevels;
       } else { // Builder mode
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
         const builderClusters = houseGenerator.generateScene(onObjectPlaced);
         newWorld.extension.levels[0].clusters = builderClusters;
-        newWorld.extension.levels[0].levelParameters.enabled = true;
+        newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
       }
 
       newWorld.timestamp = new Date().toISOString();
