@@ -131,9 +131,20 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
   
   toggleTravellingCamera: () => {
-    set(state => ({
-      travellingCameraActive: !state.travellingCameraActive,
-    }));
+    set(state => {
+      // When activating for the first time or after a world change, reset position
+      const shouldResetPosition = !state.travellingCameraActive && (state.targetCarId === null);
+      if (shouldResetPosition) {
+        return {
+          travellingCameraActive: true,
+          cameraPosition: null,
+          carDirection: null,
+        }
+      }
+      return {
+        travellingCameraActive: !state.travellingCameraActive,
+      }
+    });
   },
   
   setTravellingCameraState: (newState) => set(state => ({...newState})),
@@ -299,15 +310,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
-        const { clusters: builderClusters, carClusters } = houseGenerator.generateScene(onObjectPlaced);
+        const { clusters: builderClusters } = houseGenerator.generateScene(onObjectPlaced);
         newWorld.extension.levels[0].clusters = builderClusters;
         newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
-
-        let targetCarId = null;
-        if (carClusters.length > 0) {
-            const randomCar = carClusters[Math.floor(Math.random() * carClusters.length)];
-            targetCarId = randomCar.uuid;
-        }
 
         set({
             configuration: newWorld,
@@ -316,8 +321,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
             selectedCluster: null,
             selectedObject: null,
             generationProgress: null,
-            targetCarId: targetCarId, // Set the target car
-            travellingCameraActive: false, // Reset camera on new world
+            targetCarId: null, // No car is targeted now
+            cameraPosition: null, // Reset saved position
+            carDirection: null,
+            travellingCameraActive: false,
         });
       }
 

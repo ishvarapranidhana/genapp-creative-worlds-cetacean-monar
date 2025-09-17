@@ -9,40 +9,35 @@ import { useWorldState } from '../../stores/useWorldState';
 export const TravellingCamera: React.FC = () => {
     const { camera } = useThree();
     const {
-        configuration,
-        targetCarId,
         clusterSeparation,
         setTravellingCameraState,
         cameraPosition,
         carDirection,
     } = useWorldState();
     
-    const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3());
+    const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     const internalCarDirection = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
-    const speed = 10.0;
-    const lastDecisionPoint = useRef<THREE.Vector3>(new THREE.Vector3());
+    const lookAtTarget = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
+    const speed = 5.0; // Reduced speed by 50%
+    const lastDecisionPoint = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     
     // Initialize or restore state
     useEffect(() => {
-        const targetCarCluster = configuration?.extension.levels[0].clusters.find(c => c.uuid === targetCarId);
-        if (targetCarCluster) {
-            const carPos = new THREE.Vector3().fromArray(targetCarCluster.position);
-            
-            if (cameraPosition && carDirection) {
-                // Restore from saved state
-                internalCarPosition.current.fromArray(cameraPosition);
-                internalCarDirection.current.copy(carDirection);
-            } else {
-                // Initialize to car's starting position
-                internalCarPosition.current.copy(carPos);
-                internalCarDirection.current.set(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), targetCarCluster.rotation[1]);
-            }
-            lastDecisionPoint.current.copy(internalCarPosition.current);
-            lastDecisionPoint.current.x = Math.round(lastDecisionPoint.current.x / clusterSeparation) * clusterSeparation;
-            lastDecisionPoint.current.z = Math.round(lastDecisionPoint.current.z / clusterSeparation) * clusterSeparation;
-
+        if (cameraPosition && carDirection) {
+            // Restore from saved state
+            internalCarPosition.current.fromArray(cameraPosition);
+            internalCarDirection.current.copy(carDirection);
+        } else {
+            // Initialize to grid center
+            internalCarPosition.current.set(0, 0, 0);
+            internalCarDirection.current.set(0, 0, 1);
         }
-    }, [targetCarId, configuration, cameraPosition, carDirection, clusterSeparation]);
+        lastDecisionPoint.current.copy(internalCarPosition.current);
+        lastDecisionPoint.current.x = Math.round(lastDecisionPoint.current.x / clusterSeparation) * clusterSeparation;
+        lastDecisionPoint.current.z = Math.round(lastDecisionPoint.current.z / clusterSeparation) * clusterSeparation;
+        lookAtTarget.current.copy(internalCarPosition.current).add(internalCarDirection.current.clone().multiplyScalar(15.0));
+
+    }, [cameraPosition, carDirection, clusterSeparation]);
 
     useFrame((state, delta) => {
         // Move the "car"
@@ -53,7 +48,9 @@ export const TravellingCamera: React.FC = () => {
         const currentGridX = Math.round(internalCarPosition.current.x / clusterSeparation) * clusterSeparation;
         const currentGridZ = Math.round(internalCarPosition.current.z / clusterSeparation) * clusterSeparation;
         
-        if (Math.abs(currentGridX - lastDecisionPoint.current.x) > 0.1 || Math.abs(currentGridZ - lastDecisionPoint.current.z) > 0.1) {
+        const distFromLastDecision = internalCarPosition.current.distanceTo(lastDecisionPoint.current);
+
+        if (distFromLastDecision > clusterSeparation) {
             // Snap to grid point to correct drift
             internalCarPosition.current.x = currentGridX;
             internalCarPosition.current.z = currentGridZ;
@@ -73,16 +70,17 @@ export const TravellingCamera: React.FC = () => {
         }
 
         // Update camera
-        const cameraHeight = 4.0;
+        const cameraHeight = 4.0; // Fixed car-driver height
         const lookAheadDistance = 15.0;
 
         const camPos = internalCarPosition.current.clone();
         camPos.y = cameraHeight;
 
         const lookAtPos = camPos.clone().add(internalCarDirection.current.clone().multiplyScalar(lookAheadDistance));
+        lookAtTarget.current.lerp(lookAtPos, 0.05); // Smoothed look-at
 
         camera.position.lerp(camPos, 0.1);
-        camera.lookAt(lookAtPos);
+        camera.lookAt(lookAtTarget.current);
     });
 
     // Save state on dismount
