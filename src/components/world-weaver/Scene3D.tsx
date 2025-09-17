@@ -17,7 +17,6 @@ import { House } from './House';
 import { Tree } from './Tree';
 import { Car, CarData } from './Car';
 import { houseGenerator } from '@/lib/house-generator';
-import { ScratchPad } from './ScratchPad';
 import { useRenderLog } from '@/hooks/useRenderLog';
 
 // WebGL capability detection for sandboxed environments
@@ -237,7 +236,6 @@ const Scene: React.FC = () => {
             fadeStrength={1.5}
             followCamera={false}
           />
-          <ScratchPad carPositions={Object.values(cars).map(c => c.position)} />
         </>
       )}
       
@@ -409,3 +407,5 @@ export const Scene3D: React.FC = () => {
     </div>
   );
 };
+
+    
