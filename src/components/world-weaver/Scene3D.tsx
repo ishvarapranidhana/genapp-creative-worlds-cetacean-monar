@@ -207,11 +207,55 @@ const Scene: React.FC = () => {
   );
 };
 
-export const Scene3D: React.FC = () => {
-  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, cameraPosition, carDirection } = useWorldState();
-  const controlsRef = useRef<any>();
-  const { camera } = useThree();
+const SceneContent: React.FC = () => {
+    const { travellingCameraActive, cameraPosition, carDirection } = useWorldState();
+    const controlsRef = useRef<any>();
+    const { camera } = useThree();
 
+    useEffect(() => {
+        if (!travellingCameraActive && cameraPosition && carDirection && controlsRef.current) {
+            camera.position.fromArray(cameraPosition);
+            const newTarget = new THREE.Vector3().fromArray(cameraPosition).add(carDirection);
+            controlsRef.current.target.copy(newTarget);
+            controlsRef.current.update();
+        }
+    }, [travellingCameraActive, cameraPosition, carDirection, camera]);
+
+    return (
+        <>
+            <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
+            <OrbitControls
+                ref={controlsRef}
+                enabled={!travellingCameraActive}
+                enablePan={true}
+                enableZoom={true}
+                enableRotate={true}
+                minDistance={10}
+                maxDistance={200}
+                maxPolarAngle={Math.PI * 0.8}
+                minPolarAngle={Math.PI * 0.05}
+                enableDamping={true}
+                dampingFactor={0.06}
+                autoRotate={false}
+                autoRotateSpeed={0.3}
+                target={[0, 5, 0]}
+            />
+            
+            {/* Performance stats */}
+            <Stats showPanel={0} className="stats" />
+            
+            <Suspense fallback={null}>
+                <Scene />
+            </Suspense>
+
+            {travellingCameraActive && <TravellingCamera />}
+        </>
+    );
+}
+
+export const Scene3D: React.FC = () => {
+  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe } = useWorldState();
+  
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
     return (
@@ -224,20 +268,10 @@ export const Scene3D: React.FC = () => {
       </div>
     );
   }
-  
-  useEffect(() => {
-    if (!travellingCameraActive && cameraPosition && carDirection && controlsRef.current) {
-      camera.position.fromArray(cameraPosition);
-      const newTarget = new THREE.Vector3().fromArray(cameraPosition).add(carDirection);
-      controlsRef.current.target.copy(newTarget);
-      controlsRef.current.update();
-    }
-  }, [travellingCameraActive, cameraPosition, carDirection, camera]);
 
   return (
     <div className="w-full h-full relative">
       <Canvas
-        camera={{ position: [25, 18, 25], fov: 50 }}
         dpr={[1, 1.5]}
         gl={{
           antialias: true,
@@ -252,32 +286,7 @@ export const Scene3D: React.FC = () => {
           gl.shadowMap.enabled = false;
         }}
       >
-        <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
-        <OrbitControls
-          ref={controlsRef}
-          enabled={!travellingCameraActive}
-          enablePan={true}
-          enableZoom={true}
-          enableRotate={true}
-          minDistance={10}
-          maxDistance={200}
-          maxPolarAngle={Math.PI * 0.8}
-          minPolarAngle={Math.PI * 0.05}
-          enableDamping={true}
-          dampingFactor={0.06}
-          autoRotate={false}
-          autoRotateSpeed={0.3}
-          target={[0, 5, 0]}
-        />
-        
-        {/* Performance stats */}
-        <Stats showPanel={0} className="stats" />
-        
-        <Suspense fallback={null}>
-          <Scene />
-        </Suspense>
-
-        {travellingCameraActive && <TravellingCamera />}
+        <SceneContent />
       </Canvas>
       <div className="absolute top-4 right-4 z-10 flex gap-2">
         <Button 
