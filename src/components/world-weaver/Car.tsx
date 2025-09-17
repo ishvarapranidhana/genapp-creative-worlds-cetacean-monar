@@ -30,11 +30,11 @@ export const Car: React.FC<CarProps> = ({ position, rotation }) => {
       {/* Cabin */}
       <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.9, -0.2]} castShadow />
 
-      {/* Wheels - Rotated 90 degrees on Y-axis */}
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-1.1, -0.3, 1.2]} rotation={[Math.PI / 2, 0, 0]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[1.1, -0.3, 1.2]} rotation={[Math.PI / 2, 0, 0]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-1.1, -0.3, -1.2]} rotation={[Math.PI / 2, 0, 0]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[1.1, -0.3, -1.2]} rotation={[Math.PI / 2, 0, 0]} />
+      {/* Wheels - Rotated 90 degrees on Z-axis for correct orientation */}
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-1.1, -0.3, 1.2]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[1.1, -0.3, 1.2]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-1.1, -0.3, -1.2]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[1.1, -0.3, -1.2]} rotation={[0, 0, Math.PI / 2]} />
     </group>
   );
 };

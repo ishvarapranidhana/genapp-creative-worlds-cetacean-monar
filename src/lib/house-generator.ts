@@ -50,7 +50,7 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
   const placementGridSize = 12; 
   const lotSize = 25;
 
-  const numHouses = randomIntInRange(56, 112);
+  const numHouses = randomIntInRange(78, 156);
   let placedCount = 0;
 
   const placedObjects: PlacedObject[] = [];
@@ -242,7 +242,7 @@ const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
             treeLayouts.push({
                 uuid: uuidv4(),
                 position: [treePos.x, 0, treePos.z],
-                scale: Math.random() < 0.1 ? 3.0 : 1.0, // 10% chance to be 300% bigger
+                scale: Math.random() < 0.1 ? 3.0 : 1.0,
             });
         }
     }
@@ -252,21 +252,46 @@ const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
 const generateCarLayouts = (houseLayouts: HouseLayout[]): CarLayout[] => {
     const carLayouts: CarLayout[] = [];
     if (houseLayouts.length === 0) return [];
-    const numCars = houseLayouts.length * randomIntInRange(0, 2);
+    const numCars = Math.floor(houseLayouts.length * randomInRange(0.5, 1.5));
     
     for (let i = 0; i < numCars; i++) {
         const house = houseLayouts[Math.floor(Math.random() * houseLayouts.length)];
-        const side = Math.random() > 0.5 ? 1 : -1;
-        const offsetX = (house.baseWidth / 2 + 5) * side;
-        const offsetZ = randomInRange(-house.baseDepth/2, house.baseDepth/2);
+        
+        // Decide which side of the house to park on
+        const sideIsX = Math.random() > 0.5; // Park along X-axis relative to house or Z-axis
+        const sideSign = Math.random() > 0.5 ? 1 : -1;
 
-        const pos = new THREE.Vector3(offsetX, 0, offsetZ).applyAxisAngle(new THREE.Vector3(0,1,0), house.rotation[1]);
-        pos.add(new THREE.Vector3(...house.position));
+        let carRotation = house.rotation[1];
+        let positionOffset: THREE.Vector3;
+
+        const houseWidth = house.baseWidth * house.scale[0];
+        const houseDepth = house.baseDepth * house.scale[2];
+        const carLength = 4; 
+
+        if (sideIsX) {
+            // Park parallel to the house's depth (along Z-axis of house)
+            const offsetX = (houseWidth / 2 + 3) * sideSign;
+            const offsetZ = randomInRange(-houseDepth / 2, houseDepth / 2);
+            positionOffset = new THREE.Vector3(offsetX, 0.5, offsetZ);
+            carRotation += sideSign > 0 ? 0 : Math.PI;
+        } else {
+            // Park parallel to the house's width (along X-axis of house)
+            const offsetX = randomInRange(-houseWidth / 2, houseWidth / 2);
+            const offsetZ = (houseDepth / 2 + carLength/2 + 1) * sideSign;
+            positionOffset = new THREE.Vector3(offsetX, 0.5, offsetZ);
+            carRotation += sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+        }
+
+        // Apply the house's rotation to the offset vector
+        positionOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), house.rotation[1]);
+        
+        // Final car position
+        const carPosition = new THREE.Vector3(...house.position).add(positionOffset);
 
         carLayouts.push({
             uuid: uuidv4(),
-            position: [pos.x, 0.5, pos.z],
-            rotation: [0, house.rotation[1] + (side > 0 ? Math.PI : 0), 0],
+            position: carPosition.toArray(),
+            rotation: [0, carRotation, 0],
         });
     }
     return carLayouts;
