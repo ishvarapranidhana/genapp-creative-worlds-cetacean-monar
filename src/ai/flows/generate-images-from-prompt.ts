@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Generates images from a text prompt using a generative AI model.
