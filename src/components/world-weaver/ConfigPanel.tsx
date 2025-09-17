@@ -48,6 +48,7 @@ import {
   Building,
   Atom,
   AlertTriangle,
+  Car,
 } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
@@ -77,12 +78,15 @@ export const ConfigPanel: React.FC = () => {
     updateCenterpiece,
     toggleCenterpiece,
     setWorldMode,
+    selectedObject,
+    startManualCarControl,
   } = useWorldState();
   const [errorModalOpen, setErrorModalOpen] = React.useState(false);
 
   if (!configuration) return null;
 
   const centerpiece = configuration.extension.centerpiece;
+  const isCarSelected = selectedObject?.startsWith('car-');
 
   const handleGenerateClustersForLevel = async (levelIndex: number) => {
     setIsGenerating(true);
@@ -199,6 +203,19 @@ export const ConfigPanel: React.FC = () => {
         </CardHeader>
 
         <CardContent className="space-y-4">
+           {isCarSelected && (
+            <div className="p-2 border border-cyan-400 rounded-lg bg-cyan-900/50">
+              <h3 className="font-semibold text-cyan-300 mb-2">Car Selected</h3>
+              <Button 
+                className="w-full bg-cyan-500 hover:bg-cyan-600 text-black"
+                onClick={() => selectedObject && startManualCarControl(selectedObject)}
+              >
+                <Car className="w-4 h-4 mr-2" />
+                Drive Car
+              </Button>
+            </div>
+           )}
+
           {/* World Mode Toggle */}
           <div className="space-y-2">
              <Label>World Mode</Label>

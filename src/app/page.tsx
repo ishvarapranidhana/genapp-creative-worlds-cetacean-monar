@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
+import { CarControls } from '../components/world-weaver/CarControls';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
 import { Progress } from '@/components/ui/progress';
@@ -39,12 +40,20 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState(
+    (state) => ({
+        isConfigPanelOpen: state.isConfigPanelOpen,
+        toggleConfigPanel: state.toggleConfigPanel,
+        isGenerating: state.isGenerating,
+        generationProgress: state.generationProgress,
+        generateNewWorld: state.generateNewWorld,
+        isLoaded: state.isLoaded,
+    })
+  );
 
   useEffect(() => {
     generateNewWorld();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [generateNewWorld]);
 
 
   if (!isLoaded) {
@@ -65,6 +74,9 @@ function App() {
         {/* 3D Scene */}
         <Scene3D />
         
+        {/* Car Controls Overlay */}
+        <CarControls />
+
         {/* Configuration Panel */}
         <ConfigPanel />
         
@@ -92,6 +104,7 @@ function App() {
             <li>• Scroll: Zoom in/out</li>
             <li>• Right-click + drag: Pan</li>
             <li>• Click objects: Select</li>
+            <li>• WASD: Drive selected car</li>
           </ul>
         </div>
       </div>

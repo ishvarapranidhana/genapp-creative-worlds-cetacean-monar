@@ -5,7 +5,7 @@ import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, Sha
 import { clusterGenerator } from '../lib/cluster-generator';
 import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator';
 import * as THREE from 'three';
-import { CarData, CarState } from '@/components/world-weaver/Car';
+import { CarData } from '@/components/world-weaver/Car';
 
 
 interface TravellingCameraState {
@@ -15,7 +15,24 @@ interface TravellingCameraState {
     carDirection: THREE.Vector3 | null;
 }
 
-interface WorldState extends TravellingCameraState {
+interface CarControlState {
+    forward: boolean;
+    backward: boolean;
+    left: boolean;
+    right: boolean;
+}
+
+interface ManualCarControlState {
+    isManualCarControl: boolean;
+    manualControlCarId: string | null;
+    carControlState: CarControlState;
+    controlledCarState: {
+        position: THREE.Vector3;
+        quaternion: THREE.Quaternion;
+    } | null;
+}
+
+interface WorldState extends TravellingCameraState, ManualCarControlState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
   treeLayouts: TreeLayout[];
@@ -55,6 +72,11 @@ interface WorldState extends TravellingCameraState {
 
   toggleTravellingCamera: () => void;
   setTravellingCameraState: (state: Partial<Omit<TravellingCameraState, 'targetCarId'>>) => void;
+
+  startManualCarControl: (carId: string) => void;
+  stopManualCarControl: () => void;
+  setCarControl: (key: keyof CarControlState, value: boolean) => void;
+  setCarState: (carId: string, position: THREE.Vector3, quaternion: THREE.Quaternion) => void;
   
   freezeWorld: () => void;
   unfreezeWorld: () => void;
@@ -123,6 +145,11 @@ export const useWorldState = create<WorldState>((set, get) => ({
   targetCarId: null,
   cameraPosition: null,
   carDirection: null,
+  // Manual Car Control State
+  isManualCarControl: false,
+  manualControlCarId: null,
+  carControlState: { forward: false, backward: false, left: false, right: false },
+  controlledCarState: null,
 
 
   setConfiguration: (config) => set({ configuration: config }),
@@ -137,7 +164,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setWorldMode: (mode) => {
     if (get().worldMode === mode) return;
 
-    set({ worldMode: mode, travellingCameraActive: false, isLoaded: false }); // Disable travelling cam and force reload
+    set({ worldMode: mode, travellingCameraActive: false, isManualCarControl: false, isLoaded: false }); // Disable special cameras and force reload
     get().generateNewWorld();
   },
   toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
@@ -150,6 +177,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
       if (shouldResetPosition) {
         return {
           travellingCameraActive: true,
+          isManualCarControl: false, // Ensure manual is off
           cameraPosition: null,
           carDirection: null,
         }
@@ -161,6 +189,31 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
   
   setTravellingCameraState: (newState) => set(state => ({...newState})),
+
+  startManualCarControl: (carId) => set({
+    isManualCarControl: true,
+    manualControlCarId: carId,
+    travellingCameraActive: false // Ensure travelling is off
+  }),
+
+  stopManualCarControl: () => set({
+    isManualCarControl: false,
+    manualControlCarId: null,
+    carControlState: { forward: false, backward: false, left: false, right: false }, // Reset controls
+  }),
+
+  setCarControl: (key, value) => set(state => ({
+    carControlState: {
+      ...state.carControlState,
+      [key]: value,
+    }
+  })),
+
+  setCarState: (carId, position, quaternion) => {
+    if (get().manualControlCarId === carId) {
+      set({ controlledCarState: { position, quaternion } });
+    }
+  },
 
   updateGeneralParameters: (params) => {
     set((state) => {
@@ -376,6 +429,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
           cameraPosition: null, // Reset saved position
           carDirection: null,
           travellingCameraActive: false,
+          isManualCarControl: false,
           isLoaded: true,
       });
     }
