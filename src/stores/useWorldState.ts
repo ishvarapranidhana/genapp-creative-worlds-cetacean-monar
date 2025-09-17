@@ -17,7 +17,6 @@ interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
   treeLayouts: TreeLayout[];
-  carLayouts: CarLayout[];
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
@@ -102,7 +101,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
   treeLayouts: [],
-  carLayouts: [],
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -323,7 +321,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
       return; 
     }
 
-    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], carLayouts: [] });
+    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [] });
 
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();
@@ -358,7 +356,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
         };
         const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
         const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
-        const carLayouts = houseGenerator.generateCarLayouts(houseLayouts);
         newWorld.extension.levels[0].clusters = []; // Clusters not used in builder mode
         newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
 
@@ -366,7 +363,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
             configuration: newWorld,
             houseLayouts: houseLayouts,
             treeLayouts: treeLayouts,
-            carLayouts: carLayouts,
             isGenerating: false,
             selectedLevel: 0,
             selectedCluster: null,

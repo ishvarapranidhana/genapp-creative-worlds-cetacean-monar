@@ -74,7 +74,7 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts, carLayouts } = useWorldState();
+  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts } = useWorldState();
   const { gl } = useThree();
 
   useEffect(() => {
@@ -102,6 +102,17 @@ const Scene: React.FC = () => {
         };
     });
   }, [houseLayouts, worldMode]);
+  
+  const cars = useMemo(() => {
+    if (worldMode !== 'builder') return [];
+    const numCars = 50; // Or any number you want
+    return Array.from({ length: numCars }).map((_, i) => {
+      const gridCell = clusterSeparation;
+      const x = (Math.floor(Math.random() * 20) - 10) * gridCell;
+      const z = (Math.floor(Math.random() * 20) - 10) * gridCell;
+      return <Car key={i} initialPosition={[x, 1, z]} />;
+    });
+  }, [worldMode, clusterSeparation]);
 
 
   const groundMaterial = useMemo(() => {
@@ -180,7 +191,7 @@ const Scene: React.FC = () => {
               />
             )}
             {treeLayouts.map(layout => <Tree key={layout.uuid} position={layout.position} scale={layout.scale} />)}
-            {carLayouts.map(layout => <Car key={layout.uuid} position={layout.position} rotation={layout.rotation} />)}
+            {cars}
             </>
         ) 
         : (
