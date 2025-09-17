@@ -62,7 +62,7 @@ interface WorldState extends TravellingCameraState {
 
   freezeWorld: () => void;
   unfreezeWorld: () => void;
-  generateNewWorld: (initialLoad?: boolean) => void;
+  generateNewWorld: () => void;
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
@@ -106,7 +106,7 @@ const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfigurati
   };
 };
 
-export const useWorldState = create<WorldState>()((set, get) => ({
+export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
   treeLayouts: [],
@@ -165,18 +165,15 @@ export const useWorldState = create<WorldState>()((set, get) => ({
   setTravellingCameraState: (newState) => set(state => ({...newState})),
   
   addTrailPoint: (carId, point, color) => {
-    set(state => {
-      const newTrails = { ...state.trails };
-      if (!newTrails[carId]) {
-        newTrails[carId] = { points: [], color: color };
+    set(state => ({
+      trails: {
+        ...state.trails,
+        [carId]: {
+          points: [...(state.trails[carId]?.points || []), point.clone()].slice(-500),
+          color: state.trails[carId]?.color || color,
+        }
       }
-      const newPoints = [...newTrails[carId].points, point.clone()];
-      if (newPoints.length > 500) {
-        newPoints.shift();
-      }
-      newTrails[carId].points = newPoints;
-      return { trails: newTrails };
-    });
+    }));
   },
 
 
@@ -341,12 +338,7 @@ export const useWorldState = create<WorldState>()((set, get) => ({
     });
   },
 
-  generateNewWorld: (initialLoad = false) => {
-    const currentConfig = get().configuration;
-    if (initialLoad && currentConfig) {
-      return; 
-    }
-
+  generateNewWorld: () => {
     set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], trails: {} });
 
     setTimeout(() => {

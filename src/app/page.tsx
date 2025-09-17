@@ -7,7 +7,6 @@ import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
-import { WorldInitializer } from '@/components/world-weaver/WorldInitializer';
 import { Progress } from '@/components/ui/progress';
 
 function LoadingScreen({ message, counter }: { message: string, counter?: string }) {
@@ -40,26 +39,29 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating, generationProgress } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating, generationProgress, generateNewWorld } = useWorldState();
+
+  useEffect(() => {
+    if (!configuration) {
+      generateNewWorld();
+    }
+  }, [configuration, generateNewWorld]);
+
 
   if (!configuration || isGenerating) {
     const message = isGenerating 
       ? 'Generating World...' 
       : 'Initializing Scene...';
     return (
-      <>
-        <WorldInitializer />
-        <LoadingScreen 
-            message={message} 
-            counter={generationProgress || undefined}
-        />
-      </>
+      <LoadingScreen 
+          message={message} 
+          counter={generationProgress || undefined}
+      />
     );
   }
 
   return (
     <>
-      <WorldInitializer />
       <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 relative overflow-hidden">
         {/* 3D Scene */}
         <Scene3D />
