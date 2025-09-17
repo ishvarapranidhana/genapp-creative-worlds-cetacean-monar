@@ -15,7 +15,7 @@ export const getBrickTexture = (): string | null => {
         return null;
     }
     if (!brickTextureUrl) {
-        brickTextureUrl = 'https://upload.wikimedia.org/wikipedia/commons/2/2f/Red_brick_wall_texture.JPG';
+        brickTextureUrl = 'https://upload.wikimedia.org/wikipedia/commons/d/d1/Brick_wall_close-up_view.jpg';
     }
     return brickTextureUrl;
 }
