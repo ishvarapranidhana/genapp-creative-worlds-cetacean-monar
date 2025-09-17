@@ -13,12 +13,12 @@ interface ClusterVisualizationProps {
 
 export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ cluster, level }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { setSelectedCluster, selectedCluster, setSelectedObject } = useWorldState();
+  const { setSelectedCluster, selectedCluster, setSelectedObject, worldMode } = useWorldState();
   
   const isSelected = selectedCluster === cluster.uuid;
 
   useFrame((state) => {
-    if (groupRef.current) {
+    if (groupRef.current && worldMode === 'abstract') {
       // Gentle floating animation
       groupRef.current.position.y = cluster.position[1] + Math.sin(state.clock.elapsedTime + level) * 0.2;
     }
