@@ -117,23 +117,18 @@ export const useWorldState = create<WorldState>((set, get) => ({
   updateGeneralParameters: (params) => {
     set((state) => {
       if (!state.configuration) return {};
-      const newState = {
-        configuration: {
-          ...state.configuration,
-          extension: {
-            ...state.configuration.extension,
-            generalParameters: {
-              ...state.configuration.extension.generalParameters,
-              ...params,
-            },
+      const newConfig = {
+        ...state.configuration,
+        extension: {
+          ...state.configuration.extension,
+          generalParameters: {
+            ...state.configuration.extension.generalParameters,
+            ...params,
           },
         },
       };
-      return newState;
+      return { configuration: newConfig };
     });
-    if (params.pagePaddingPercent) {
-      setTimeout(() => get().generateNewWorld(), 100);
-    }
   },
   
   updateLevelParameters: (levelIndex, params) => {
@@ -149,14 +144,16 @@ export const useWorldState = create<WorldState>((set, get) => ({
           },
         };
       }
-      return {
-        configuration: {
-          ...state.configuration,
-          extension: { ...state.configuration.extension, levels: newLevels },
-        },
+      const newConfig = {
+        ...state.configuration,
+        extension: { ...state.configuration.extension, levels: newLevels },
       };
+      
+      // After updating params, regenerate the world
+      setTimeout(() => get().generateNewWorld(), 50);
+
+      return { configuration: newConfig };
     });
-    setTimeout(() => get().generateNewWorld(), 100);
   },
 
   updateClusterParameters: (levelIndex, clusterId, params) => {
@@ -167,7 +164,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
       const updateClusterRecursively = (cluster: Cluster): Cluster => {
         let updatedCluster = { ...cluster };
-        if (cluster.uuid === clusterId || !clusterId) { // Also update if no specific clusterId is given
+        if (cluster.uuid === clusterId || !clusterId) { 
           updatedCluster.clusterParameters = {
             ...cluster.clusterParameters,
             ...params,
@@ -178,24 +175,18 @@ export const useWorldState = create<WorldState>((set, get) => ({
       };
       
       if (level) {
-        if (clusterId) {
-            level.clusters = level.clusters.map(updateClusterRecursively);
-        } else if (level.clusters.length > 0) {
-            level.clusters.forEach(c => {
-                 c.clusterParameters = { ...c.clusterParameters, ...params };
-                 c.clusters.forEach(sc => updateClusterRecursively(sc));
-            });
-        }
+        level.clusters = level.clusters.map(updateClusterRecursively);
       }
       
-      return {
-        configuration: {
-          ...state.configuration,
-          extension: { ...state.configuration.extension, levels: newLevels },
-        },
+      const newConfig = {
+        ...state.configuration,
+        extension: { ...state.configuration.extension, levels: newLevels },
       };
+       
+      setTimeout(() => get().generateNewWorld(), 50);
+      
+      return { configuration: newConfig };
     });
-    setTimeout(() => get().generateNewWorld(), 100);
   },
 
   updateCenterpiece: (params) => {
@@ -250,56 +241,54 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   generateNewWorld: (initialLoad = false) => {
     if (initialLoad) {
-        set({ configuration: createDefaultWorld([], get().worldMode) });
-        return;
+      set({ configuration: createDefaultWorld([], get().worldMode) });
+      return;
     }
-
+  
     set({ isGenerating: true, generationProgress: null });
-
+  
     setTimeout(() => {
-        const { worldMode, clusterSeparation, configuration } = get();
-        
-        const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
-        const newWorld = createDefaultWorld(activeLayers, worldMode);
-
-        if (worldMode === 'abstract') {
-            const newLevels = newWorld.extension.levels.map((level) => {
-                if (!level.levelParameters.enabled) {
-                    return { ...level, clusters: [] };
-                }
-                const clusterParams = {
-                    minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
-                    minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
-                    rotationMode: 'object', minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
-                    minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
-                };
-                const levelParams = level.levelParameters;
-                const numClusters = 3;
-                const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, levelParams, numClusters, clusterSeparation);
-                return { ...level, clusters: newClusters };
-            });
-
-            newWorld.extension.levels = newLevels;
-
-        } else { // Builder mode
-            const onObjectPlaced = (placed: number, total: number) => {
-                set({ generationProgress: `(${placed}/${total})` });
-            };
-            const builderClusters = houseGenerator.generateScene(onObjectPlaced);
-            newWorld.extension.levels[0].clusters = builderClusters;
-            newWorld.extension.levels[0].levelParameters.enabled = true;
-        }
-
-        newWorld.timestamp = new Date().toISOString();
-        set({
-            configuration: newWorld,
-            isGenerating: false,
-            selectedLevel: 0,
-            selectedCluster: null,
-            selectedObject: null,
-            generationProgress: null,
+      const { worldMode, clusterSeparation, configuration } = get();
+      const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled) ?? [];
+      const newWorld = createDefaultWorld(activeLayers, worldMode);
+  
+      if (worldMode === 'abstract') {
+        const newLevels = newWorld.extension.levels.map((level) => {
+          if (!level.levelParameters.enabled) {
+            return { ...level, clusters: [] };
+          }
+          const clusterParams = {
+            minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+            minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+            rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+            minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
+          };
+          const numClusters = 3;
+          const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
+          return { ...level, clusters: newClusters };
         });
-
+        newWorld.extension.levels = newLevels;
+      } else { // Builder mode
+        const onObjectPlaced = (placed: number, total: number) => {
+          set({ generationProgress: `(${placed}/${total})` });
+        };
+        const builderClusters = houseGenerator.generateScene(onObjectPlaced);
+        newWorld.extension.levels[0].clusters = builderClusters;
+        // Ensure builder level is always enabled
+        newWorld.extension.levels.forEach((level, index) => {
+            level.levelParameters.enabled = index === 0;
+        });
+      }
+  
+      newWorld.timestamp = new Date().toISOString();
+      set({
+        configuration: newWorld,
+        isGenerating: false,
+        selectedLevel: 0,
+        selectedCluster: null,
+        selectedObject: null,
+        generationProgress: null,
+      });
     }, 50);
   },
 }));
