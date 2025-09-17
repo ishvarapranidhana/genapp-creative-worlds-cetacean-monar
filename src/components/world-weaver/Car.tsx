@@ -5,9 +5,9 @@ import { useFrame } from '@react-three/fiber';
 import TWEEN from '@tweenjs/tween.js';
 import { useWorldState } from '@/stores/useWorldState';
 
-const bodyGeometry = new THREE.BoxGeometry(0.7, 0.35, 1.4);
-const cabinGeometry = new THREE.BoxGeometry(0.63, 0.28, 0.875);
-const wheelGeometry = new THREE.CylinderGeometry(0.14, 0.14, 0.07, 16);
+const bodyGeometry = new THREE.BoxGeometry(0.7 * 0.7, 0.35 * 0.7, 1.4 * 0.7);
+const cabinGeometry = new THREE.BoxGeometry(0.63 * 0.7, 0.28 * 0.7, 0.875 * 0.7);
+const wheelGeometry = new THREE.CylinderGeometry(0.14 * 0.7, 0.14 * 0.7, 0.07 * 0.7, 16);
 const carColors = ['#DC2626', '#2563EB', '#FBBF24', '#EC4899', '#F9FAFB'];
 const wheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
 const cabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
@@ -31,10 +31,13 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
   const speed = useMemo(() => Math.random() * 5 + 5, []);
   const direction = useRef(new THREE.Vector3(0, 0, 1));
   const isTurning = useRef(false);
+  const lastTurnPosition = useRef<THREE.Vector3>(new THREE.Vector3());
+
 
   useEffect(() => {
     if (groupRef.current) {
         groupRef.current.position.set(...initialPosition);
+        lastTurnPosition.current.set(...initialPosition);
         // Random initial direction
         const initialAngle = Math.floor(Math.random() * 4) * (Math.PI / 2);
         direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), initialAngle);
@@ -45,18 +48,15 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
   const checkCollisions = (nextPosition: THREE.Vector3): boolean => {
     if (!groupRef.current) return false;
 
-    // Create a bounding box for the car's current position
     const carBBox = new THREE.Box3().setFromObject(groupRef.current);
     const carSize = new THREE.Vector3();
     carBBox.getSize(carSize);
     
-    // Create the next bounding box based on the next position
     let nextCarBBox = new THREE.Box3().setFromCenterAndSize(nextPosition, carSize);
     
-    // Extend the bounding box in the direction of movement by 30% of the car's length
-    const carLength = carSize.z;
+    const carLength = carSize.z > carSize.x ? carSize.z : carSize.x;
     const extension = direction.current.clone().multiplyScalar(carLength * 0.3);
-    nextCarBBox.expandByVector(extension.multiplyScalar(0.5)); // Expand in the direction
+    nextCarBBox.expandByVector(extension.multiplyScalar(0.5));
     const centerWithOffset = nextPosition.clone().add(extension.clone().multiplyScalar(0.5));
     nextCarBBox = new THREE.Box3().setFromCenterAndSize(centerWithOffset, carSize);
 
@@ -86,11 +86,9 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
     
     if (!groupRef.current || isTurning.current) return;
 
-    // Calculate next position
     const moveDelta = direction.current.clone().multiplyScalar(speed * delta);
     const nextPosition = groupRef.current.position.clone().add(moveDelta);
     
-    // Boundary check
     if (Math.abs(nextPosition.x) > worldBoundary || Math.abs(nextPosition.z) > worldBoundary) {
         isTurning.current = true;
         const turnAngle = Math.PI; // 180-degree turn
@@ -110,6 +108,7 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
             if (groupRef.current) {
               groupRef.current.rotation.y = endRotation.y;
               direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+              lastTurnPosition.current.copy(groupRef.current.position);
               isTurning.current = false;
             }
           })
@@ -118,9 +117,8 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
     }
 
     if (checkCollisions(nextPosition)) {
-        // Collision detected, turn randomly
         isTurning.current = true;
-        const turnAngle = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2; // Turn left or right
+        const turnAngle = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2;
         
         const startRotation = groupRef.current.rotation.clone();
         const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
@@ -137,80 +135,78 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
             if (groupRef.current) {
               groupRef.current.rotation.y = endRotation.y;
               direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+              lastTurnPosition.current.copy(groupRef.current.position);
               isTurning.current = false;
             }
           })
           .start(state.clock.elapsedTime * 1000);
 
-        return; // Stop this frame's movement
+        return;
     }
 
-
-    // No collision, move the car
     groupRef.current.position.copy(nextPosition);
 
-    // Check for grid intersection
     const gridCell = clusterSeparation;
-    const isAtIntersectionX = Math.abs(groupRef.current.position.x % gridCell) < 0.5;
-    const isAtIntersectionZ = Math.abs(groupRef.current.position.z % gridCell) < 0.5;
+    const distSinceLastTurn = groupRef.current.position.distanceTo(lastTurnPosition.current);
 
-    if (isAtIntersectionX && isAtIntersectionZ) {
-      // Snap to grid
-      const snappedX = Math.round(groupRef.current.position.x / gridCell) * gridCell;
-      const snappedZ = Math.round(groupRef.current.position.z / gridCell) * gridCell;
-      groupRef.current.position.x = snappedX;
-      groupRef.current.position.z = snappedZ;
+    if (distSinceLastTurn > gridCell / 2) {
+        const isAtIntersectionX = Math.abs(groupRef.current.position.x % gridCell) < 0.5;
+        const isAtIntersectionZ = Math.abs(groupRef.current.position.z % gridCell) < 0.5;
 
+        if (isAtIntersectionX && isAtIntersectionZ) {
+          const snappedX = Math.round(groupRef.current.position.x / gridCell) * gridCell;
+          const snappedZ = Math.round(groupRef.current.position.z / gridCell) * gridCell;
+          groupRef.current.position.x = snappedX;
+          groupRef.current.position.z = snappedZ;
 
-      const choice = Math.random();
-      let turnAngle = 0;
+          const choice = Math.random();
+          let turnAngle = 0;
 
-      if (choice < 0.33) { // Turn Left
-        turnAngle = Math.PI / 2;
-      } else if (choice < 0.66) { // Turn Right
-        turnAngle = -Math.PI / 2;
-      }
-      
-      if (turnAngle !== 0) {
-        isTurning.current = true;
-        
-        const startRotation = groupRef.current.rotation.clone();
-        const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
+          if (choice < 0.33) {
+            turnAngle = Math.PI / 2;
+          } else if (choice < 0.66) {
+            turnAngle = -Math.PI / 2;
+          }
+          
+          if (turnAngle !== 0) {
+            isTurning.current = true;
+            
+            const startRotation = groupRef.current.rotation.clone();
+            const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
 
-        new TWEEN.Tween({ y: startRotation.y })
-          .to({ y: endRotation.y }, 700)
-          .easing(TWEEN.Easing.Quadratic.Out)
-          .onUpdate(({ y }) => {
-            if (groupRef.current) {
-              groupRef.current.rotation.y = y;
-            }
-          })
-          .onComplete(() => {
-            if (groupRef.current) {
-              groupRef.current.rotation.y = endRotation.y;
-              direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
-              isTurning.current = false;
-            }
-          })
-          .start(state.clock.elapsedTime * 1000);
-      }
+            new TWEEN.Tween({ y: startRotation.y })
+              .to({ y: endRotation.y }, 700)
+              .easing(TWEEN.Easing.Quadratic.Out)
+              .onUpdate(({ y }) => {
+                if (groupRef.current) {
+                  groupRef.current.rotation.y = y;
+                }
+              })
+              .onComplete(() => {
+                if (groupRef.current) {
+                  groupRef.current.rotation.y = endRotation.y;
+                  direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+                  lastTurnPosition.current.copy(groupRef.current.position);
+                  isTurning.current = false;
+                }
+              })
+              .start(state.clock.elapsedTime * 1000);
+          }
+        }
     }
   });
 
 
   return (
     <group ref={groupRef} position={initialPosition} rotation={[0, Math.PI, 0]}>
-      {/* Body */}
       <mesh geometry={bodyGeometry} material={carMaterial} castShadow />
       
-      {/* Cabin */}
-      <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.315, -0.07]} castShadow />
+      <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.315 * 0.7, -0.07 * 0.7]} castShadow />
 
-      {/* Wheels */}
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.385, -0.105, 0.49]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.385, -0.105, 0.49]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.385, -0.105, -0.49]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.385, -0.105, -0.49]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.385 * 0.7, -0.105 * 0.7, 0.49 * 0.7]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.385 * 0.7, -0.105 * 0.7, 0.49 * 0.7]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.385 * 0.7, -0.105 * 0.7, -0.49 * 0.7]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.385 * 0.7, -0.105 * 0.7, -0.49 * 0.7]} rotation={[0, 0, Math.PI / 2]} />
     </group>
   );
 };
