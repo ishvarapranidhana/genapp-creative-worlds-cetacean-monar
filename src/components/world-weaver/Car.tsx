@@ -5,9 +5,9 @@ import { useFrame } from '@react-three/fiber';
 import TWEEN from '@tweenjs/tween.js';
 import { useWorldState } from '@/stores/useWorldState';
 
-const bodyGeometry = new THREE.BoxGeometry(2, 1, 4);
-const cabinGeometry = new THREE.BoxGeometry(1.8, 0.8, 2.5);
-const wheelGeometry = new THREE.CylinderGeometry(0.4, 0.4, 0.2, 16);
+const bodyGeometry = new THREE.BoxGeometry(1.4, 0.7, 2.8);
+const cabinGeometry = new THREE.BoxGeometry(1.26, 0.56, 1.75);
+const wheelGeometry = new THREE.CylinderGeometry(0.28, 0.28, 0.14, 16);
 const carColors = ['#DC2626', '#2563EB', '#FBBF24', '#EC4899', '#F9FAFB'];
 const wheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
 const cabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
@@ -166,13 +166,13 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
       <mesh geometry={bodyGeometry} material={carMaterial} castShadow />
       
       {/* Cabin */}
-      <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.9, -0.2]} castShadow />
+      <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.63, -0.14]} castShadow />
 
       {/* Wheels */}
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-1.1, -0.3, 1.2]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[1.1, -0.3, 1.2]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-1.1, -0.3, -1.2]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[1.1, -0.3, -1.2]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.77, -0.21, 0.84]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.77, -0.21, 0.84]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.77, -0.21, -0.84]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.77, -0.21, -0.84]} rotation={[0, 0, Math.PI / 2]} />
     </group>
   );
 };

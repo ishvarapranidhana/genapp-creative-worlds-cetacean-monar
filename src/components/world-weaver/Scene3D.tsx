@@ -106,7 +106,7 @@ const Scene: React.FC = () => {
   const cars = useMemo(() => {
     if (worldMode !== 'builder') return [];
     const numCars = 50;
-    const carSize = new THREE.Vector3(2, 1, 4);
+    const carSize = new THREE.Vector3(1.4, 0.7, 2.8);
     const placedCars: THREE.Box3[] = [];
 
     const checkCarCollision = (carBBox: THREE.Box3) => {

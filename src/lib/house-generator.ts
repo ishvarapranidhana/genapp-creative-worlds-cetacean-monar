@@ -223,7 +223,7 @@ const generateHouseGeometries = (layout: HouseLayout) => {
 const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
     const treeLayouts: TreeLayout[] = [];
     if (houseLayouts.length === 0) return [];
-    const numTrees = houseLayouts.length * randomIntInRange(1, 3);
+    const numTrees = houseLayouts.length * randomIntInRange(1, 3) * 1.5;
     const placedHouses: PlacedObject[] = houseLayouts.map(h => ({
         x: h.position[0],
         z: h.position[2],
