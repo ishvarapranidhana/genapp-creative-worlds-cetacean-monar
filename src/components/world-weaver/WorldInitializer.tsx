@@ -1,16 +1,14 @@
 
 "use client";
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useWorldState } from '../../stores/useWorldState';
 
 export const WorldInitializer = () => {
   const { configuration, generateNewWorld } = useWorldState();
-  const initialized = useRef(false);
 
   useEffect(() => {
-    if (!configuration && !initialized.current) {
-      initialized.current = true;
+    if (!configuration) {
       generateNewWorld(true); // Pass true for initial load
     }
   }, [configuration, generateNewWorld]);
