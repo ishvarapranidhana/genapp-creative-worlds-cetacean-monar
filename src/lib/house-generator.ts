@@ -19,6 +19,7 @@ export interface HouseLayout {
 export interface TreeLayout {
   uuid: string;
   position: [number, number, number];
+  scale: number;
 }
 
 export interface CarLayout {
@@ -221,6 +222,7 @@ const generateHouseGeometries = (layout: HouseLayout) => {
 
 const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
     const treeLayouts: TreeLayout[] = [];
+    if (houseLayouts.length === 0) return [];
     const numTrees = houseLayouts.length * randomIntInRange(1, 3);
     const placedHouses: PlacedObject[] = houseLayouts.map(h => ({
         x: h.position[0],
@@ -240,6 +242,7 @@ const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
             treeLayouts.push({
                 uuid: uuidv4(),
                 position: [treePos.x, 0, treePos.z],
+                scale: Math.random() < 0.1 ? 3.0 : 1.0, // 10% chance to be 300% bigger
             });
         }
     }
@@ -248,6 +251,7 @@ const generateTreeLayouts = (houseLayouts: HouseLayout[]): TreeLayout[] => {
 
 const generateCarLayouts = (houseLayouts: HouseLayout[]): CarLayout[] => {
     const carLayouts: CarLayout[] = [];
+    if (houseLayouts.length === 0) return [];
     const numCars = houseLayouts.length * randomIntInRange(0, 2);
     
     for (let i = 0; i < numCars; i++) {

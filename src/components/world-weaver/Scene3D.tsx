@@ -179,7 +179,7 @@ const Scene: React.FC = () => {
                 roofGeometry={geom.roofGeometry} 
               />
             )}
-            {treeLayouts.map(layout => <Tree key={layout.uuid} position={layout.position} />)}
+            {treeLayouts.map(layout => <Tree key={layout.uuid} position={layout.position} scale={layout.scale} />)}
             {carLayouts.map(layout => <Car key={layout.uuid} position={layout.position} rotation={layout.rotation} />)}
             </>
         ) 

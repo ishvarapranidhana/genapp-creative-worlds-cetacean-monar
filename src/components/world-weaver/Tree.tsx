@@ -5,6 +5,7 @@ import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUti
 
 interface TreeProps {
   position: [number, number, number];
+  scale: number;
 }
 
 const trunkGeometry = new THREE.BoxGeometry(0.5, 3, 0.5);
@@ -41,9 +42,9 @@ const createVoxelSphere = (radius: number, size: number): THREE.BufferGeometry =
 
 const foliageGeometry = createVoxelSphere(3, 0.94);
 
-export const Tree: React.FC<TreeProps> = ({ position }) => {
+export const Tree: React.FC<TreeProps> = ({ position, scale }) => {
   return (
-    <group position={position}>
+    <group position={position} scale={[scale, scale, scale]}>
       <mesh geometry={trunkGeometry} material={trunkMaterial} position={[0, 1.5, 0]} castShadow />
       <mesh geometry={foliageGeometry} material={foliageMaterial} position={[0, 4.5, 0]} castShadow />
     </group>
