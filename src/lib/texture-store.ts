@@ -15,7 +15,8 @@ export const getBrickTexture = (): string | null => {
         return null;
     }
     if (!brickTextureUrl) {
-        brickTextureUrl = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerated_concrete/aerated_concrete_diff_1k.jpg';
+        // AI-generated seamless brick texture as a Data URI
+        brickTextureUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAAEnQAABJ0Ad5mH3gAAAB0SURBVHic7cExAQAAAMKg9U9tCF+gAAAAAAAAAAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAECgDAAAAACgZXwAATAAAZVv3gAAAABJRU5ErkJggg==';
     }
     return brickTextureUrl;
 }
