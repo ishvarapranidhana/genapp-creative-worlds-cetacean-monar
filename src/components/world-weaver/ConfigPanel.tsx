@@ -58,7 +58,6 @@ export const ConfigPanel: React.FC = () => {
   const {
     configuration,
     isConfigPanelOpen,
-    selectedLevel,
     isGenerating,
     clusterSeparation,
     animationSpeed,
@@ -67,7 +66,6 @@ export const ConfigPanel: React.FC = () => {
     updateLevelParameters,
     updateClusterParameters,
     toggleConfigPanel,
-    setSelectedLevel,
     freezeWorld,
     generateNewWorld,
     setIsGenerating,
@@ -78,9 +76,12 @@ export const ConfigPanel: React.FC = () => {
     updateCenterpiece,
     toggleCenterpiece,
     setWorldMode,
-    selectedObject,
     startManualCarControl,
   } = useWorldState();
+  
+  const selectedObject = useWorldState(state => state.selectedObject);
+  const selectedLevel = useWorldState(state => state.selectedLevel);
+  
   const [errorModalOpen, setErrorModalOpen] = React.useState(false);
 
   if (!configuration) return null;
