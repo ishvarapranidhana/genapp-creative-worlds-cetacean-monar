@@ -36,7 +36,7 @@ interface WorldState {
   freezeWorld: () => void;
   unfreezeWorld: () => void;
   generateNewWorld: (initialLoad?: boolean) => void;
-  regenerateWithCircularClusters: (config?: WorldConfiguration) => WorldConfiguration | null;
+  regenerateWithCircularClusters: () => void;
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
@@ -259,8 +259,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const newWorld = createDefaultWorld(activeLayers, worldMode);
         
         if (worldMode === 'abstract') {
-            const finalWorld = get().regenerateWithCircularClusters(newWorld);
-            set({ configuration: finalWorld });
+            set({ configuration: newWorld });
+            get().regenerateWithCircularClusters();
         } else if (worldMode === 'builder') {
             const builderClusters = houseGenerator.generateScene();
             
@@ -286,51 +286,55 @@ export const useWorldState = create<WorldState>((set, get) => ({
     }, 50);
   },
 
-  regenerateWithCircularClusters: (config) => {
-    const state = get();
-    const activeConfig = config || state.configuration;
-    
-    if (!activeConfig || activeConfig.frozen || state.worldMode !== 'abstract') return activeConfig;
-    
-    const { clusterSeparation } = state;
-    const newLevels = activeConfig.extension.levels.map((level, levelIndex) => {
-      if (!level.levelParameters.enabled) {
-        return { ...level, clusters: [] };
-      }
-
-      // Use existing cluster parameters if available, otherwise use defaults
-      const clusterParams = level.clusters[0]?.clusterParameters || {
-        minProximityBetweenInkexObjects: 2,
-        maxProximityBetweenInkexObjects: 5,
-        minProximityBetweenClusters: 8,
-        maxProximityBetweenClusters: 15,
-        rotationMode: 'object',
-        minObjectsPerCluster: 5,
-        maxObjectsPerCluster: 10,
-        minObjectsPerSubCluster: 2,
-        maxObjectsPerSubCluster: 5,
-      };
+  regenerateWithCircularClusters: () => {
+    set((state) => {
+      const activeConfig = state.configuration;
       
-      const levelParams = level.levelParameters;
-      const numClusters = 3; // Example: generate 3 top-level clusters per level
+      if (!activeConfig || activeConfig.frozen || state.worldMode !== 'abstract') {
+        return {};
+      }
+      
+      const { clusterSeparation } = state;
+      const newLevels = activeConfig.extension.levels.map((level) => {
+        if (!level.levelParameters.enabled) {
+          return { ...level, clusters: [] };
+        }
 
-      const newClusters = clusterGenerator.generateClustersForLevel(
-        clusterParams,
-        levelParams,
-        numClusters,
-        clusterSeparation
-      );
+        const clusterParams = level.clusters[0]?.clusterParameters || {
+          minProximityBetweenInkexObjects: 2,
+          maxProximityBetweenInkexObjects: 5,
+          minProximityBetweenClusters: 8,
+          maxProximityBetweenClusters: 15,
+          rotationMode: 'object',
+          minObjectsPerCluster: 5,
+          maxObjectsPerCluster: 10,
+          minObjectsPerSubCluster: 2,
+          maxObjectsPerSubCluster: 5,
+        };
+        
+        const levelParams = level.levelParameters;
+        const numClusters = 3;
 
-      return { ...level, clusters: newClusters };
+        const newClusters = clusterGenerator.generateClustersForLevel(
+          clusterParams,
+          levelParams,
+          numClusters,
+          clusterSeparation
+        );
+
+        return { ...level, clusters: newClusters };
+      });
+
+      return {
+        configuration: {
+          ...activeConfig,
+          extension: {
+            ...activeConfig.extension,
+            levels: newLevels,
+          },
+          timestamp: new Date().toISOString(),
+        }
+      };
     });
-
-    return {
-      ...activeConfig,
-      extension: {
-        ...activeConfig.extension,
-        levels: newLevels,
-      },
-      timestamp: new Date().toISOString(),
-    };
   },
 }));
