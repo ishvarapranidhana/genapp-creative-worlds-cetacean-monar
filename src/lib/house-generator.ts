@@ -26,14 +26,13 @@ const buildHouse = (
   width: number,
   depth: number,
   height: number
-): { objects: InkexObject[]; blockCount: number } => {
+): { objects: InkexObject[] } => {
   const objects: InkexObject[] = [];
-  let blockCount = 0;
 
   const wallColor: [number, number, number, number] = [0.85, 0.78, 0.7, 1.0];
   const roofColor: [number, number, number, number] = [0.4, 0.25, 0.2, 1.0];
 
-  // Build walls
+  // Build walls with non-uniform blocks
   for (let y = 0; y < height; y++) {
     for (let x = -width / 2; x <= width / 2; x++) {
       for (let z = -depth / 2; z <= depth / 2; z++) {
@@ -45,8 +44,8 @@ const buildHouse = (
           const isWindowAreaRight = x === width / 2 && y >= 2 && y <= 3 && z >= -2 && z <= 2;
           if (isWindowAreaRight) continue;
 
-          objects.push(createBlock([x, y, z], wallColor));
-          blockCount++;
+          const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), randomInRange(0.8, 1.2), randomInRange(0.8, 1.2)];
+          objects.push(createBlock([x, y, z], wallColor, blockScale));
         }
       }
     }
@@ -58,24 +57,22 @@ const buildHouse = (
     for (let z = -depth / 2; z <= depth / 2; z++) {
       const leftX = -width / 2 + y;
       const rightX = width / 2 - y;
-      objects.push(createBlock([leftX, height + y, z], roofColor));
-      blockCount++;
+      const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), randomInRange(0.8, 1.2), randomInRange(0.8, 1.2)];
+      objects.push(createBlock([leftX, height + y, z], roofColor, blockScale));
       if (leftX !== rightX) {
-        objects.push(createBlock([rightX, height + y, z], roofColor));
-        blockCount++;
+        objects.push(createBlock([rightX, height + y, z], roofColor, blockScale));
       }
     }
   }
 
-  return { objects, blockCount };
+  return { objects };
 };
 
 const buildTree = (
   trunkHeight: number,
   canopyRadius: number
-): { objects: InkexObject[]; blockCount: number } => {
+): { objects: InkexObject[] } => {
   const objects: InkexObject[] = [];
-  let blockCount = 0;
 
   const trunkColor: [number, number, number, number] = [0.4, 0.25, 0.15, 1.0];
   const leavesColor: [number, number, number, number] = [0.2, 0.6, 0.2, 1.0];
@@ -83,7 +80,6 @@ const buildTree = (
   // Build trunk
   for (let y = 0; y < trunkHeight; y++) {
     objects.push(createBlock([0, y, 0], trunkColor));
-    blockCount++;
   }
 
   // Build canopy (a sphere-like shape)
@@ -92,25 +88,23 @@ const buildTree = (
       for (let z = -canopyRadius; z <= canopyRadius; z++) {
         if (x * x + y * y + z * z <= canopyRadius * canopyRadius) {
           objects.push(createBlock([x, y + trunkHeight + canopyRadius, z], leavesColor));
-          blockCount++;
         }
       }
     }
   }
-  return { objects, blockCount };
+  return { objects };
 };
 
 const buildCar = (
   baseWidth: number,
   baseDepth: number,
   baseHeight: number
-): { objects: InkexObject[]; blockCount: number } => {
+): { objects: InkexObject[] } => {
     const objects: InkexObject[] = [];
-    let blockCount = 0;
     const scale: [number, number, number] = [0.5, 0.5, 0.5];
     const s = scale[0]; // Cube size
 
-    const bodyColor: [number, number, number, number] = [0.8, 0.1, 0.1, 1.0];
+    const bodyColor: [number, number, number, number] = [randomInRange(0.5, 0.9), randomInRange(0.1, 0.4), randomInRange(0.1, 0.4), 1.0];
     const wheelColor: [number, number, number, number] = [0.1, 0.1, 0.1, 1.0];
     const glassColor: [number, number, number, number] = [0.6, 0.8, 1.0, 0.7];
     const lightColor: [number, number, number, number] = [1.0, 1.0, 0.6, 1.0];
@@ -126,7 +120,6 @@ const buildCar = (
         for (let x = -width / 2; x <= width / 2; x++) {
             for (let z = -depth / 2; z <= depth / 2; z++) {
                 objects.push(createBlock([x * s, y * s, z * s], bodyColor, scale));
-                blockCount++;
             }
         }
     }
@@ -147,7 +140,6 @@ const buildCar = (
                 } else {
                     objects.push(createBlock([x * s, y * s, z * s], bodyColor, scale));
                 }
-                blockCount++;
             }
         }
     }
@@ -178,7 +170,6 @@ const buildCar = (
                          (pos[2]/s + wx) * s,
                      ];
                      objects.push(createBlock(finalPos, wheelColor, scale));
-                     blockCount++;
                  }
             }
         }
@@ -186,37 +177,54 @@ const buildCar = (
 
     // Headlights
     objects.push(createBlock([(width/2-1)*s, s, (depth/2 + 1)*s], lightColor, scale));
-    blockCount++;
     objects.push(createBlock([(-width/2+1)*s, s, (depth/2 + 1)*s], lightColor, scale));
-    blockCount++;
 
     // Brake lights
     objects.push(createBlock([(width/2-1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
-    blockCount++;
     objects.push(createBlock([(-width/2+1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
-    blockCount++;
 
 
-    return { objects, blockCount };
+    return { objects };
 };
 
-// Generates a cloud of houses, trees, and cars.
+// Generates a city scene using a grid layout.
 const generateScene = (): Cluster[] => {
   const clusters: Cluster[] = [];
+  const gridSize = 10;
+  const lotSize = 30;
 
-  const numTrees = randomIntInRange(10, 14);
-  const numHouses = randomIntInRange(3, 8);
-  const numCars = randomIntInRange(4, 8);
+  const numTrees = randomIntInRange(30, 42);
+  const numHouses = randomIntInRange(9, 24);
+  const numCars = randomIntInRange(12, 24);
 
-  // Generate Houses
+  const availableHouseLots: {x: number, z: number}[] = [];
+  for (let i = 0; i < gridSize; i++) {
+    for (let j = 0; j < gridSize; j++) {
+      if (Math.random() > 0.4) { // 60% chance of being a house lot
+        availableHouseLots.push({x: i, z: j});
+      }
+    }
+  }
+
+  // Generate Houses on the grid
   for (let i = 0; i < numHouses; i++) {
+    if (availableHouseLots.length === 0) break;
+    
+    const lotIndex = randomIntInRange(0, availableHouseLots.length - 1);
+    const lot = availableHouseLots.splice(lotIndex, 1)[0];
+
     const width = randomIntInRange(8, 14);
     const depth = randomIntInRange(10, 16);
     const height = randomIntInRange(5, 8);
     const houseData = buildHouse(width, depth, height);
+
     const houseCluster: Cluster = {
       uuid: uuidv4(),
-      position: [0, 0, 0], // Position will be set by useWorldState
+      position: [
+        (lot.x - gridSize / 2) * lotSize + randomInRange(-5, 5), 
+        0, 
+        (lot.z - gridSize / 2) * lotSize + randomInRange(-5, 5)
+      ],
       rotation: [0, randomInRange(0, Math.PI * 2), 0],
       scale: [1, 1, 1],
       clusterParameters: {} as any,
@@ -224,16 +232,39 @@ const generateScene = (): Cluster[] => {
       clusters: [],
     };
     clusters.push(houseCluster);
-  }
 
-  // Generate Trees
+    // Place a car near the house
+    if (i < numCars) {
+      const carData = buildCar(4, 8, 2);
+      const carCluster: Cluster = {
+        uuid: uuidv4(),
+        position: [
+          houseCluster.position[0] + randomInRange(-15, 15),
+          0.5, 
+          houseCluster.position[2] + randomInRange(-15, 15)
+        ],
+        rotation: [0, randomInRange(0, Math.PI * 2), 0],
+        scale: [1, 1, 1],
+        clusterParameters: {} as any,
+        objects: carData.objects,
+        clusters: [],
+      };
+      clusters.push(carCluster);
+    }
+  }
+  
+  // Generate Trees along the grid lanes
   for (let i = 0; i < numTrees; i++) {
     const trunkHeight = randomIntInRange(4, 10);
     const canopyRadius = randomIntInRange(3, 6);
     const treeData = buildTree(trunkHeight, canopyRadius);
+    
+    const x = (randomIntInRange(0, gridSize) - gridSize / 2) * lotSize - (lotSize/2);
+    const z = (randomIntInRange(0, gridSize) - gridSize / 2) * lotSize + randomInRange(-gridSize*lotSize/2, gridSize*lotSize/2);
+
     const treeCluster: Cluster = {
       uuid: uuidv4(),
-      position: [0, 0, 0], // Position will be set by useWorldState
+      position: Math.random() > 0.5 ? [x, 0, z] : [z, 0, x], // Place along X or Z grid lines
       rotation: [0, 0, 0],
       scale: [1, 1, 1],
       clusterParameters: {} as any,
@@ -241,21 +272,6 @@ const generateScene = (): Cluster[] => {
       clusters: [],
     };
     clusters.push(treeCluster);
-  }
-  
-  // Generate Cars
-  for (let i = 0; i < numCars; i++) {
-    const carData = buildCar(4, 8, 2);
-    const carCluster: Cluster = {
-      uuid: uuidv4(),
-      position: [0, 0.5, 0], // Position will be set by useWorldState
-      rotation: [0, randomInRange(0, Math.PI * 2), 0],
-      scale: [1, 1, 1],
-      clusterParameters: {} as any,
-      objects: carData.objects,
-      clusters: [],
-    };
-    clusters.push(carCluster);
   }
 
   return clusters;

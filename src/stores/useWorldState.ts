@@ -255,13 +255,17 @@ export const useWorldState = create<WorldState>((set, get) => ({
       // Arrange the generated building clusters in a circular pattern
       const numClusters = builderClusters.length;
       const angleStep = (2 * Math.PI) / numClusters;
-      const radius = clusterSeparation * 2; // Use more separation for buildings
+      const radius = clusterSeparation * 2.5; // Use more separation for buildings
 
       builderClusters.forEach((cluster, i) => {
-        const angle = i * angleStep + randomInRange(-0.1, 0.1);
-        const x = radius * Math.cos(angle) * randomInRange(0.8, 1.2);
-        const z = radius * Math.sin(angle) * randomInRange(0.8, 1.2);
-        cluster.position = [x, cluster.position[1], z];
+        // Overwrite position if it wasn't set by the grid generator
+        if (cluster.position[0] === 0 && cluster.position[2] === 0) {
+            const angle = i * angleStep + randomInRange(-0.1, 0.1);
+            const x = radius * Math.cos(angle) * randomInRange(0.8, 1.2);
+            const z = radius * Math.sin(angle) * randomInRange(0.8, 1.2);
+            cluster.position[0] = x;
+            cluster.position[2] = z;
+        }
       });
 
       const newLevels = newWorld.extension.levels.map((level, i) => {
