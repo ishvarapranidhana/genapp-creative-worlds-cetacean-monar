@@ -45,11 +45,11 @@ const randomInRange = (min: number, max: number) => Math.random() * (max - min) 
 
 
 // Initial default world configuration
-const createDefaultWorld = (activeLayers?: boolean[], worldMode: WorldMode = 'abstract'): WorldConfiguration => {
+const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfiguration => {
   const levels: Level[] = Array.from({ length: 5 }, (_, i) => ({
     uuid: uuidv4(),
     levelParameters: {
-      enabled: activeLayers ? activeLayers[i] : i === 0,
+      enabled: i === 0, // Only first level is active by default
       llmPrompt: `A vibrant and colorful abstract shape, style of Wassily Kandinsky, level ${i + 1}`,
       apiRequestKeywords: `abstract,art,level${i+1}`,
       apiKey: '',
@@ -59,7 +59,7 @@ const createDefaultWorld = (activeLayers?: boolean[], worldMode: WorldMode = 'ab
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
     },
-    clusters: [], // Start with no clusters for a fast initial load
+    clusters: [], // Start with no clusters
   }));
 
   return {
@@ -107,11 +107,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setWorldMode: (mode) => {
     if (get().worldMode === mode) return;
 
-    set({ worldMode: mode, isGenerating: true, generationProgress: null });
-    
-    setTimeout(() => {
-        get().generateNewWorld();
-    }, 50);
+    set({ worldMode: mode });
+    get().generateNewWorld();
   },
 
   updateGeneralParameters: (params) => {
@@ -149,8 +146,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
         extension: { ...state.configuration.extension, levels: newLevels },
       };
       
-      // After updating params, regenerate the world
-      setTimeout(() => get().generateNewWorld(), 50);
+      // Regenerate the world after updating params
+      get().generateNewWorld();
 
       return { configuration: newConfig };
     });
@@ -183,7 +180,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
         extension: { ...state.configuration.extension, levels: newLevels },
       };
        
-      setTimeout(() => get().generateNewWorld(), 50);
+      get().generateNewWorld();
       
       return { configuration: newConfig };
     });
@@ -240,22 +237,21 @@ export const useWorldState = create<WorldState>((set, get) => ({
   }),
 
   generateNewWorld: (initialLoad = false) => {
-    if (initialLoad) {
-      set({ configuration: createDefaultWorld([], get().worldMode) });
-      return;
+    const currentConfig = get().configuration;
+    if (initialLoad && currentConfig) {
+      return; 
     }
-  
+
     set({ isGenerating: true, generationProgress: null });
-  
+
     setTimeout(() => {
-      const { worldMode, clusterSeparation, configuration } = get();
-      const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled) ?? [];
-      const newWorld = createDefaultWorld(activeLayers, worldMode);
-  
+      const { worldMode, clusterSeparation } = get();
+      const newWorld = createDefaultWorld(worldMode);
+
       if (worldMode === 'abstract') {
         const newLevels = newWorld.extension.levels.map((level) => {
           if (!level.levelParameters.enabled) {
-            return { ...level, clusters: [] };
+            return level;
           }
           const clusterParams = {
             minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
@@ -274,12 +270,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
         };
         const builderClusters = houseGenerator.generateScene(onObjectPlaced);
         newWorld.extension.levels[0].clusters = builderClusters;
-        // Ensure builder level is always enabled
-        newWorld.extension.levels.forEach((level, index) => {
-            level.levelParameters.enabled = index === 0;
-        });
+        newWorld.extension.levels[0].levelParameters.enabled = true;
       }
-  
+
       newWorld.timestamp = new Date().toISOString();
       set({
         configuration: newWorld,

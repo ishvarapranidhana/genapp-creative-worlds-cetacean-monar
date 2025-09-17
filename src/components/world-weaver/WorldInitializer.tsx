@@ -1,17 +1,19 @@
 
 "use client";
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useWorldState } from '../../stores/useWorldState';
 
 export const WorldInitializer = () => {
-  const { configuration, generateNewWorld } = useWorldState();
+  const { generateNewWorld } = useWorldState();
+  const initialized = useRef(false);
 
   useEffect(() => {
-    if (!configuration) {
-      generateNewWorld(true); // Pass true for initial load
+    if (!initialized.current) {
+      initialized.current = true;
+      generateNewWorld(true);
     }
-  }, [configuration, generateNewWorld]);
+  }, [generateNewWorld]);
 
   return null; // This component does not render anything
 };
