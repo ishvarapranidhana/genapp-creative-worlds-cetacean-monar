@@ -119,7 +119,7 @@ export const CommanderChat: React.FC = () => {
                     className="absolute right-2 top-1/2 -translate-y-1/2"
                     disabled={isChatProcessing || !chatInput.trim()}
                   >
-                    Send
+                    Submit Prompt
                     <CornerDownLeft className="w-4 h-4 ml-2" />
                   </Button>
                 </form>
