@@ -47,6 +47,26 @@ function App() {
     if (!isLoaded && !isGenerating) {
       generateNewWorld();
     }
+
+    // Send a request to the webhook when the app loads
+    const sendWebhook = async () => {
+      try {
+        await fetch('/api/webhook', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            event: 'app_loaded',
+            timestamp: new Date().toISOString(),
+          }),
+        });
+      } catch (error) {
+        console.error('Failed to send webhook on app load:', error);
+      }
+    };
+
+    sendWebhook();
   }, []); // Empty dependency array ensures this runs only once.
 
 
