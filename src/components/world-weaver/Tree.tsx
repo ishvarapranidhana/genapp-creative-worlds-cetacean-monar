@@ -39,7 +39,7 @@ const createVoxelSphere = (radius: number, size: number): THREE.BufferGeometry =
 };
 
 
-const foliageGeometry = createVoxelSphere(3, 0.8);
+const foliageGeometry = createVoxelSphere(3, 0.94);
 
 export const Tree: React.FC<TreeProps> = ({ position }) => {
   return (
