@@ -341,10 +341,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
 
   generateNewWorld: () => {
-    if (get().isLoaded) {
-      return;
-    }
-    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], trails: {} });
+    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], trails: {}, isLoaded: false });
 
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();
