@@ -144,11 +144,11 @@ const CarManager: React.FC = () => {
         attempts++;
         const x = (Math.floor(Math.random() * 20) - 10) * gridCell;
         const z = (Math.floor(Math.random() * 20) - 10) * gridCell;
-        const potentialPos = new THREE.Vector3(x, 1, z);
+        const potentialPos = new THREE.Vector3(x, 0.2, z);
         const carBBox = new THREE.Box3().setFromCenterAndSize(potentialPos, carSize);
 
         if (!checkCarCollision(carBBox)) {
-          position = [x, 1, z];
+          position = [x, 0.2, z];
           placedCars.push(carBBox);
         }
       }
@@ -462,4 +462,5 @@ export const Scene3D: React.FC = () => {
   );
 };
 
+    
     
