@@ -33,7 +33,7 @@ const worldBoundary = 150;
 export const Car: React.FC<CarProps> = ({ carData }) => {
   const { id, initialPosition, color } = carData;
   const groupRef = useRef<THREE.Group>(null);
-  const { clusterSeparation, houseLayouts, treeLayouts, selectedObject, isManualCarControl, manualControlCarId, carControlState, setCarState } = useWorldState();
+  const { clusterSeparation, houseLayouts, treeLayouts, selectedObject, isManualCarControl, manualControlCarId, carControlState, setCarState, setSelectedObject } = useWorldState();
   const isSelected = selectedObject === id;
   const isControlled = isManualCarControl && manualControlCarId === id;
 
@@ -252,7 +252,7 @@ export const Car: React.FC<CarProps> = ({ carData }) => {
 
 
   return (
-    <group ref={groupRef} position={initialPosition} rotation={[0, Math.PI, 0]} onClick={(e) => { e.stopPropagation(); useWorldState.getState().setSelectedObject(id); }}>
+    <group ref={groupRef} position={initialPosition} rotation={[0, Math.PI, 0]} onClick={(e) => { e.stopPropagation(); setSelectedObject(id); }}>
       <mesh geometry={bodyGeometry} material={carMaterial} castShadow />
       
       <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.315 * 0.7, -0.07 * 0.7]} castShadow />
