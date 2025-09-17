@@ -453,11 +453,13 @@ export const useWorldState = create<WorldState>((set, get) => ({
     
       const userMessage: ChatMessage = { id: uuidv4(), role: 'user', text: chatInput };
       addChatMessage(userMessage);
+      const currentChatInput = chatInput;
       set({ chatInput: '' });
+      
+      const history = get().chatMessages.map(m => ({ role: m.role as 'user' | 'model', content: [{ text: m.text }] }));
+      const worldConfig = JSON.stringify(configuration, null, 2);
     
       try {
-        const history = get().chatMessages.map(m => ({ role: m.role, content: [{ text: m.text }] }));
-        const worldConfig = JSON.stringify(configuration, null, 2); // Pretty-print for readability in prompt
         const responseString = await continueConversation(history, worldConfig);
         
         const response = JSON.parse(responseString);
@@ -491,7 +493,11 @@ export const useWorldState = create<WorldState>((set, get) => ({
         }
     
       } catch (error: any) {
-        console.error("Error in chat flow:", error);
+        console.error("Error in chat flow. The following context was sent to the AI:", {
+            history,
+            worldConfig,
+            error,
+        });
         addChatMessage({
           id: uuidv4(),
           role: 'model',
