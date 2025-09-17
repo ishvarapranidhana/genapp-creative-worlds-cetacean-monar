@@ -166,7 +166,14 @@ const Scene: React.FC = () => {
       {/* Render levels with circular cluster arrangement */}
       {configuration.extension.levels.map((level, levelIndex) => 
         level.levelParameters.enabled && (
-          <group key={level.uuid} position={[0, level.levelParameters.verticalScatter * (levelIndex + 0.5), 0]}>
+          <group 
+            key={level.uuid} 
+            position={[
+              0, 
+              worldMode === 'builder' ? 0 : level.levelParameters.verticalScatter * (levelIndex + 0.5), 
+              0
+            ]}
+          >
             {level.clusters.map((cluster) => (
               <ClusterVisualization 
                 key={cluster.uuid} 
@@ -222,7 +229,7 @@ export const Scene3D: React.FC = () => {
           // Configure renderer after creation for better compatibility
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.4;
-          gl.shadowMap.enabled = false; // Start with shadows disabled
+          gl.shadowMap.enabled = false;
         }}
       >
         <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
