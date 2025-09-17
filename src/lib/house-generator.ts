@@ -35,8 +35,8 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 
 const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) => void): HouseLayout[] => {
   const layouts: HouseLayout[] = [];
-  const placementGridSize = 40; 
-  const lotSize = 35; 
+  const placementGridSize = 20; // Reduced from 40
+  const lotSize = 25; // Reduced from 35
 
   const numHouses = randomIntInRange(80, 160);
   let placedCount = 0;
@@ -141,9 +141,9 @@ const generateHouseGeometries = (layout: HouseLayout) => {
     const roofOverhang = 0.5;
 
     const roofShape = new THREE.Shape();
-    roofShape.moveTo(-roofOverhang, totalHeight);
-    roofShape.lineTo(baseWidth / 2, totalHeight + roofHeight);
-    roofShape.lineTo(baseWidth + roofOverhang, totalHeight);
+    roofShape.moveTo(-baseWidth / 2 - roofOverhang, totalHeight);
+    roofShape.lineTo(0, totalHeight + roofHeight);
+    roofShape.lineTo(baseWidth / 2 + roofOverhang, totalHeight);
     roofShape.closePath();
 
     const extrudeSettings = {
@@ -153,7 +153,7 @@ const generateHouseGeometries = (layout: HouseLayout) => {
     };
     
     const roofExtrudeGeom = new THREE.ExtrudeGeometry(roofShape, extrudeSettings);
-    roofExtrudeGeom.translate(-baseWidth / 2, 0, -baseDepth / 2 - roofOverhang);
+    roofExtrudeGeom.translate(0, 0, -baseDepth / 2 - roofOverhang);
 
 
     const buildingGeometry = BufferGeometryUtils.mergeGeometries(buildingGeometries);
