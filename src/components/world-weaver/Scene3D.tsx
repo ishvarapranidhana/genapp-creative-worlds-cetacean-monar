@@ -198,9 +198,12 @@ const Scene: React.FC = () => {
           </>
       )}
       
-      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMaterial}>
-        <planeGeometry args={[300, 300]} />
-      </mesh>
+      {worldMode === 'abstract' && (
+        <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMaterial}>
+          <planeGeometry args={[300, 300]} />
+        </mesh>
+      )}
+
 
       <Suspense fallback={null}>
         <MountainCylinder />

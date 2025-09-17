@@ -99,7 +99,6 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
   return layouts;
 };
 
-
 const generateHouseGeometries = (layout: HouseLayout) => {
     const { baseWidth, baseDepth, numFloors } = layout;
     const floorHeight = 3;
@@ -108,74 +107,41 @@ const generateHouseGeometries = (layout: HouseLayout) => {
     const buildingGeometries: THREE.BoxGeometry[] = [];
     const roofGeometries: THREE.BoxGeometry[] = [];
 
-    // Build floors and walls
-    for (let floor = 0; floor < numFloors; floor++) {
-        const yOffset = floor * floorHeight;
-        
-        // Floor
-        for (let x = 0; x < baseWidth; x++) {
-            for (let z = 0; z < baseDepth; z++) {
-                const block = new THREE.BoxGeometry(1, 1, 1);
-                block.translate(
-                    x - baseWidth / 2 + 0.5,
-                    yOffset + 0.5,
-                    z - baseDepth / 2 + 0.5
-                );
-                buildingGeometries.push(block);
-            }
-        }
+    // Main building structure
+    const buildingBox = new THREE.BoxGeometry(baseWidth, totalHeight, baseDepth);
+    buildingBox.translate(0, totalHeight / 2, 0);
+    buildingGeometries.push(buildingBox);
 
-        // Walls
-        for (let y = 1; y < floorHeight; y++) {
-            for (let x = 0; x < baseWidth; x++) {
-                for (let z = 0; z < baseDepth; z++) {
-                    if (x === 0 || x === baseWidth - 1 || z === 0 || z === baseDepth - 1) {
-                         const block = new THREE.BoxGeometry(1, 1, 1);
-                         block.translate(
-                            x - baseWidth / 2 + 0.5,
-                            yOffset + y + 0.5,
-                            z - baseDepth / 2 + 0.5
-                         );
-                         buildingGeometries.push(block);
-                    }
-                }
-            }
-        }
-    }
+    // Gabled Roof
+    const roofHeight = Math.min(baseWidth, baseDepth) / 2;
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(0, totalHeight);
+    roofShape.lineTo(baseWidth / 2, totalHeight + roofHeight);
+    roofShape.lineTo(baseWidth, totalHeight);
+    roofShape.closePath();
 
-    // Build roof
-    const roofLayers = Math.min(Math.floor(baseWidth / 2), Math.floor(baseDepth / 2));
-    for (let y = 0; y < roofLayers; y++) {
-        const roofWidth = baseWidth - y * 2;
-        const roofDepth = baseDepth - y * 2;
-        if (roofWidth <= 0 || roofDepth <= 0) break;
+    const extrudeSettings = {
+        steps: 1,
+        depth: baseDepth,
+        bevelEnabled: false,
+    };
 
-        for (let x = 0; x < roofWidth; x++) {
-            for (let z = 0; z < roofDepth; z++) {
-                const block = new THREE.BoxGeometry(1, 1, 1);
-                block.translate(
-                    x - roofWidth / 2 + 0.5 + y,
-                    totalHeight + y + 0.5,
-                    z - roofDepth / 2 + 0.5 + y
-                );
-                roofGeometries.push(block);
-            }
-        }
-    }
+    const roofGeometry = new THREE.ExtrudeGeometry(roofShape, extrudeSettings);
+    // Center the roof geometry
+    roofGeometry.translate(-baseWidth / 2, 0, -baseDepth / 2);
     
+    // Convert to BufferGeometry for merging
+    const roofBufferGeom = new THREE.BufferGeometry().copy(roofGeometry);
+    roofGeometry.dispose(); // clean up ShapeGeometry
+
     let mergedBuildingGeom = new THREE.BufferGeometry();
     if(buildingGeometries.length > 0) {
       mergedBuildingGeom = BufferGeometryUtils.mergeGeometries(buildingGeometries);
     }
     
-    let mergedRoofGeom = new THREE.BufferGeometry();
-    if(roofGeometries.length > 0) {
-      mergedRoofGeom = BufferGeometryUtils.mergeGeometries(roofGeometries);
-    }
-    
     return {
       buildingGeometry: mergedBuildingGeom,
-      roofGeometry: mergedRoofGeom
+      roofGeometry: roofBufferGeom
     }
 };
 
