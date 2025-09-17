@@ -28,6 +28,7 @@ interface WorldState extends TravellingCameraState {
   selectedCluster: string | null;
   selectedObject: string | null;
   isGenerating: boolean;
+  isLoaded: boolean;
   generationProgress: string | null;
   clusterSeparation: number;
   animationSpeed: number;
@@ -116,6 +117,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   selectedCluster: null,
   selectedObject: null,
   isGenerating: false,
+  isLoaded: false,
   generationProgress: null,
   clusterSeparation: 20,
   animationSpeed: 1,
@@ -140,7 +142,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setWorldMode: (mode) => {
     if (get().worldMode === mode) return;
 
-    set({ worldMode: mode, travellingCameraActive: false }); // Disable travelling cam on mode switch
+    set({ worldMode: mode, travellingCameraActive: false, isLoaded: false }); // Disable travelling cam and force reload
     get().generateNewWorld();
   },
   toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
@@ -367,6 +369,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
             selectedObject: null,
             generationProgress: null,
             travellingCameraActive: false, // Reset camera on new world
+            isLoaded: true,
         });
       } else { // Builder mode
         const onObjectPlaced = (placed: number, total: number) => {
@@ -389,6 +392,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
             cameraPosition: null, // Reset saved position
             carDirection: null,
             travellingCameraActive: false,
+            isLoaded: true,
         });
       }
 

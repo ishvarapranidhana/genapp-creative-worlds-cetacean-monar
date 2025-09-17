@@ -39,16 +39,16 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating, generationProgress, generateNewWorld } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, isLoaded, isGenerating, generationProgress, generateNewWorld } = useWorldState();
 
   useEffect(() => {
-    if (!configuration) {
+    if (!isLoaded) {
       generateNewWorld();
     }
-  }, [configuration, generateNewWorld]);
+  }, [isLoaded, generateNewWorld]);
 
 
-  if (!configuration || isGenerating) {
+  if (!isLoaded) {
     const message = isGenerating 
       ? 'Generating World...' 
       : 'Initializing Scene...';
