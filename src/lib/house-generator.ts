@@ -37,7 +37,8 @@ const buildHouse = (
   // Build walls with non-uniform blocks
   let wallHeight = 0;
   for (let y = 0; y < height; y++) {
-    const blockHeight = randomInRange(0.8, 1.2);
+    const blockHeight = 1.0;
+    let currentY = y * blockHeight;
     for (let x = -width / 2; x <= width / 2; x++) {
       for (let z = -depth / 2; z <= depth / 2; z++) {
         // Only create blocks for the outer walls
@@ -49,23 +50,23 @@ const buildHouse = (
           const isWindowAreaRight = x === width / 2 && y >= 2 && y <= 3 && z >= -2 && z <= 2;
           if (isWindowAreaRight) continue;
 
-          const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), blockHeight, randomInRange(0.8, 1.2)];
-          objects.push(createBlock([x, wallHeight + blockHeight / 2, z], blockScale, wallColor));
+          const blockScale: [number, number, number] = [1.0, blockHeight, 1.0];
+          objects.push(createBlock([x, currentY + blockHeight / 2, z], blockScale, wallColor));
         }
       }
     }
-    wallHeight += blockHeight;
+    wallHeight = (y + 1) * blockHeight;
   }
 
   // Build V-shaped roof
   let roofY = wallHeight;
   const roofSlopeHeight = Math.ceil(width / 2);
   for (let y = 0; y < roofSlopeHeight; y++) {
-    const blockHeight = randomInRange(0.8, 1.2);
+    const blockHeight = 1.0;
     for (let z = -depth / 2; z <= depth / 2; z++) {
       const leftX = -width / 2 + y;
       const rightX = width / 2 - y;
-      const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), blockHeight, randomInRange(0.8, 1.2)];
+      const blockScale: [number, number, number] = [1.0, blockHeight, 1.0];
       
       const posLeft: [number, number, number] = [leftX, roofY + blockHeight / 2, z];
       objects.push(createBlock(posLeft, blockScale, roofColor));
@@ -105,17 +106,17 @@ const buildTree = (
   for (let y = 0; y <= canopyRadius * 2; y++) {
     for (let x = -canopyRadius; x <= canopyRadius; x++) {
       for (let z = -canopyRadius; z <= canopyRadius; z++) {
-        // Center the sphere on its radius
         const relativeX = x;
         const relativeY = y - canopyRadius;
         const relativeZ = z;
         const dist = Math.sqrt(relativeX*relativeX + relativeY*relativeY + relativeZ*relativeZ);
         
-        // Only create a block if it's on the surface of the sphere
         if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
           const blockHeight = scale[1];
           const finalY = canopyBaseY + relativeY + blockHeight / 2;
-          objects.push(createBlock([x, finalY, z], scale, leavesColor));
+          if (finalY >= canopyBaseY) { // Ensure canopy blocks are above the trunk top
+            objects.push(createBlock([x, finalY, z], scale, leavesColor));
+          }
         }
       }
     }
@@ -255,9 +256,9 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
   const placementGridSize = 40; 
   const lotSize = 35; 
 
-  const numTrees = randomIntInRange(60, 100);
-  const numHouses = randomIntInRange(20, 40);
-  const numCars = randomIntInRange(25, 40);
+  const numTrees = randomIntInRange(120, 200);
+  const numHouses = randomIntInRange(40, 80);
+  const numCars = randomIntInRange(50, 80);
   const totalObjects = numTrees + numHouses + numCars;
   let placedCount = 0;
 
@@ -268,7 +269,8 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
 
   const placeObject = (
     builder: () => { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } },
-    type: 'house' | 'car' | 'tree'
+    type: 'house' | 'car' | 'tree',
+    isGiant: boolean = false
   ) => {
     let attempts = 0;
     while (attempts < maxPlacementAttempts) {
@@ -276,8 +278,10 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
       const { objects, dimensions } = builder();
       const rotation = (type === 'house' || type === 'car') ? [0, [0, Math.PI/2, Math.PI, 3*Math.PI/2][randomIntInRange(0,3)], 0] : [0,0,0];
       
-      const w = rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width;
-      const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
+      const scale = isGiant ? 3 : 1;
+
+      const w = (rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width) * scale;
+      const d = (rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth) * scale;
       
       const isCentral = Math.random() < 0.4;
       const currentPlacementGridSize = isCentral ? placementGridSize * 0.5 : placementGridSize;
@@ -306,7 +310,7 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
           uuid: uuidv4(),
           position: [positionX, 0, positionZ],
           rotation: rotation as [number, number, number],
-          scale: [1, 1, 1],
+          scale: [scale, scale, scale],
           clusterParameters: {} as any,
           objects,
           clusters: [],
@@ -337,11 +341,14 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
           return buildHouse(width, depth, height);
       }, 'house')),
       ...Array(numCars).fill(() => placeObject(() => buildCar(4, 8, 2), 'car')),
-      ...Array(numTrees).fill(() => placeObject(() => {
-          const trunkHeight = randomIntInRange(4, 10);
-          const canopyRadius = randomIntInRange(3, 6);
-          return buildTree(trunkHeight, canopyRadius);
-      }, 'tree')),
+      ...Array(numTrees).fill(() => {
+        const isGiant = Math.random() < 0.15; // 15% chance to be a giant tree
+        placeObject(() => {
+            const trunkHeight = randomIntInRange(4, 10);
+            const canopyRadius = randomIntInRange(3, 6);
+            return buildTree(trunkHeight, canopyRadius);
+        }, 'tree', isGiant);
+      }),
   ];
 
   // Shuffle and place
@@ -371,7 +378,7 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
         cluster.position[2] = newZ;
         
         // Also scale the cluster itself down
-        cluster.scale = [scaleFactor, scaleFactor, scaleFactor];
+        cluster.scale = [cluster.scale[0] * scaleFactor, cluster.scale[1] * scaleFactor, cluster.scale[2] * scaleFactor];
     }
   }
   

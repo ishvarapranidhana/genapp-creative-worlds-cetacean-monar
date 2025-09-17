@@ -208,7 +208,9 @@ const Scene: React.FC = () => {
 };
 
 export const Scene3D: React.FC = () => {
-  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe } = useWorldState();
+  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, cameraPosition, carDirection } = useWorldState();
+  const controlsRef = useRef<any>();
+  const { camera } = useThree();
 
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
@@ -222,6 +224,15 @@ export const Scene3D: React.FC = () => {
       </div>
     );
   }
+  
+  useEffect(() => {
+    if (!travellingCameraActive && cameraPosition && carDirection && controlsRef.current) {
+      camera.position.fromArray(cameraPosition);
+      const newTarget = new THREE.Vector3().fromArray(cameraPosition).add(carDirection);
+      controlsRef.current.target.copy(newTarget);
+      controlsRef.current.update();
+    }
+  }, [travellingCameraActive, cameraPosition, carDirection, camera]);
 
   return (
     <div className="w-full h-full relative">
@@ -242,7 +253,8 @@ export const Scene3D: React.FC = () => {
         }}
       >
         <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
-        <OrbitControls 
+        <OrbitControls
+          ref={controlsRef}
           enabled={!travellingCameraActive}
           enablePan={true}
           enableZoom={true}
