@@ -14,7 +14,7 @@ interface GLBRendererProps {
 export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }) => {
   const groupRef = useRef<THREE.Group>(null);
   const { scene } = useGLTF(centerpiece.url);
-  const { selectedObject, worldMode } = useWorldState();
+  const { selectedObject, worldMode, isWireframe } = useWorldState();
   const isSelected = selectedObject === 'centerpiece-glb';
 
   const modelNode = scene.children[0];
@@ -30,13 +30,14 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
       groupRef.current.traverse((child) => {
         if (child instanceof THREE.Mesh) {
           const material = child.material as THREE.MeshPhysicalMaterial;
+          material.wireframe = isWireframe;
           material.emissive = isSelected ? new THREE.Color(0x00ffff) : new THREE.Color(0x000000);
           material.emissiveIntensity = isSelected ? 0.75 : 0;
           material.needsUpdate = true;
         }
       });
     }
-  }, [isSelected, modelNode]);
+  }, [isSelected, modelNode, isWireframe]);
 
 
   return (

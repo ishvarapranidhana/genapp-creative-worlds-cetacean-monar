@@ -12,7 +12,7 @@ import { GLBRenderer } from './GLBRenderer';
 import { GLBModel } from '@/lib/world-types';
 import { TravellingCamera } from './TravellingCamera';
 import { Button } from '../ui/button';
-import { Car } from 'lucide-react';
+import { Car, Box } from 'lucide-react';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -208,7 +208,7 @@ const Scene: React.FC = () => {
 };
 
 export const Scene3D: React.FC = () => {
-  const { travellingCameraActive, toggleTravellingCamera, worldMode } = useWorldState();
+  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe } = useWorldState();
 
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
@@ -267,8 +267,17 @@ export const Scene3D: React.FC = () => {
 
         {travellingCameraActive && <TravellingCamera />}
       </Canvas>
-      {worldMode === 'builder' && (
-        <div className="absolute top-4 right-4 z-10">
+      <div className="absolute top-4 right-4 z-10 flex gap-2">
+        <Button 
+          onClick={toggleWireframe} 
+          variant={isWireframe ? 'secondary' : 'outline'}
+          size="icon"
+          className={isWireframe ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
+        >
+          <Box className="w-5 h-5" />
+          <span className="sr-only">Toggle Wireframe</span>
+        </Button>
+        {worldMode === 'builder' && (
           <Button 
             onClick={toggleTravellingCamera} 
             variant={travellingCameraActive ? 'secondary' : 'outline'}
@@ -278,8 +287,8 @@ export const Scene3D: React.FC = () => {
             <Car className="w-5 h-5" />
             <span className="sr-only">Toggle Travelling Camera</span>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

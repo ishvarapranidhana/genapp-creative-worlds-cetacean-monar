@@ -25,6 +25,7 @@ interface WorldState extends TravellingCameraState {
   clusterSeparation: number;
   animationSpeed: number;
   worldMode: WorldMode;
+  isWireframe: boolean;
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
@@ -37,6 +38,7 @@ interface WorldState extends TravellingCameraState {
   setClusterSeparation: (separation: number) => void;
   setAnimationSpeed: (speed: number) => void;
   setWorldMode: (mode: WorldMode) => void;
+  toggleWireframe: () => void;
   
   updateGeneralParameters: (params: Partial<GeneralParameters>) => void;
   updateLevelParameters: (levelIndex: number, params: Partial<Level['levelParameters']>) => void;
@@ -106,6 +108,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   clusterSeparation: 20,
   animationSpeed: 1,
   worldMode: 'abstract',
+  isWireframe: false,
   // Travelling Camera State
   travellingCameraActive: false,
   targetCarId: null,
@@ -129,6 +132,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
     set({ worldMode: mode, travellingCameraActive: false }); // Disable travelling cam on mode switch
     get().generateNewWorld();
   },
+  toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
   
   toggleTravellingCamera: () => {
     set(state => {
@@ -310,7 +314,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
-        const { clusters: builderClusters } = houseGenerator.generateScene(onObjectPlaced);
+        const { clusters: builderClusters, carClusters } = houseGenerator.generateScene(onObjectPlaced);
         newWorld.extension.levels[0].clusters = builderClusters;
         newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
 

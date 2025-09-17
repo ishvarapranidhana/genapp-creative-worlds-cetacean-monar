@@ -14,7 +14,7 @@ interface ObjectRendererProps {
 
 const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { configuration, selectedObject, worldMode } = useWorldState();
+  const { configuration, selectedObject, worldMode, isWireframe } = useWorldState();
   const level = configuration?.extension.levels[levelIndex];
   
   const isSelected = selectedObject === shape.uuid;
@@ -77,7 +77,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
     if (meshRef.current) {
       const mat = meshRef.current.material as THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
       
-      mat.wireframe = surfaceType === 'wireframe';
+      mat.wireframe = isWireframe || surfaceType === 'wireframe';
       
       if (worldMode === 'abstract' && mat instanceof THREE.MeshPhysicalMaterial) {
         if (surfaceType === 'mirror') {
@@ -113,7 +113,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
       
       mat.needsUpdate = true;
     }
-  }, [surfaceType, isSelected, material, worldMode]);
+  }, [surfaceType, isSelected, material, worldMode, isWireframe]);
 
 
   return (
@@ -203,7 +203,7 @@ export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick,
 const LLMImage_Renderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: any) => void; }> = ({ llmImage, onClick }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const [texture, setTexture] = React.useState<THREE.Texture | null>(null);
-  const { selectedObject, worldMode } = useWorldState();
+  const { selectedObject, worldMode, isWireframe } = useWorldState();
   const isSelected = selectedObject === llmImage.uuid;
 
   React.useEffect(() => {
@@ -218,11 +218,12 @@ const LLMImage_Renderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: a
   useEffect(() => {
     if (meshRef.current && meshRef.current.material) {
         const mat = meshRef.current.material as THREE.MeshStandardMaterial;
+        mat.wireframe = isWireframe;
         mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
         mat.emissiveIntensity = isSelected ? 0.5 : 0;
         mat.needsUpdate = true;
     }
-  }, [isSelected]);
+  }, [isSelected, isWireframe]);
 
 
   useFrame((state) => {
