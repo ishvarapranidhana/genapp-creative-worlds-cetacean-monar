@@ -156,7 +156,7 @@ const CarManager: React.FC = () => {
 
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts } = useWorldState();
+  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts, setSelectedObject } = useWorldState();
 
   if (!configuration) return null;
 
@@ -237,7 +237,7 @@ const Scene: React.FC = () => {
       {/* Render centerpiece GLB model if enabled */}
       {centerpiece?.enabled && centerpiece.url && (
         <Suspense fallback={null}>
-          <GLBRenderer centerpiece={centerpiece} />
+          <GLBRenderer centerpiece={centerpiece} onClick={(e) => { e.stopPropagation(); setSelectedObject('centerpiece-glb'); }} />
         </Suspense>
       )}
 
@@ -280,11 +280,30 @@ const Scene: React.FC = () => {
           </>
       )}
       
-      {worldMode === 'abstract' && (
-        <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMaterial}>
-          <planeGeometry args={[300, 300]} />
-        </mesh>
-      )}
+      <mesh 
+        position={[0, 0, 0]} 
+        rotation={[-Math.PI / 2, 0, 0]} 
+        receiveShadow 
+        onClick={() => setSelectedObject(null)}
+      >
+        <planeGeometry args={[500, 500]} />
+        <meshStandardMaterial 
+          color="#000000" 
+          transparent 
+          opacity={worldMode === 'abstract' ? 0.6 : 1.0}
+          {...(worldMode === 'abstract' ? {
+              roughness: 0.1,
+              metalness: 0.9,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.05,
+              reflectivity: 0.9,
+              ior: 1.8,
+            } : {
+              roughness: 0.8,
+              metalness: 0.1,
+            })}
+        />
+      </mesh>
 
 
       <Suspense fallback={null}>
@@ -413,3 +432,5 @@ export const Scene3D: React.FC = () => {
     </div>
   );
 };
+
+    
