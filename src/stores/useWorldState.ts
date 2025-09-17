@@ -248,10 +248,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
     if (worldMode === 'abstract') {
       get().regenerateWithCircularClusters();
     } else if (worldMode === 'builder') {
-      const houseClusters = houseGenerator.generateHouse(555);
+      const builderClusters = houseGenerator.generateScene(3000);
       const newLevels = newWorld.extension.levels.map((level, i) => {
-        if (i === 0 && level.levelParameters.enabled) { // Place house on first active layer
-          return { ...level, clusters: houseClusters };
+        if (i === 0 && level.levelParameters.enabled) { // Place on first active layer
+          return { ...level, clusters: builderClusters };
         }
         return { ...level, clusters: [] };
       });
