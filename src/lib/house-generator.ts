@@ -49,8 +49,8 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
     while (attempts < maxPlacementAttempts) {
       attempts++;
       
-      const baseWidth = randomIntInRange(8, 14);
-      const baseDepth = randomIntInRange(10, 16);
+      const baseWidth = randomIntInRange(4, 8) * 2; // Ensure even numbers for easier wall construction
+      const baseDepth = randomIntInRange(5, 10) * 2;
       const numFloors = randomIntInRange(2, 4);
       const rotationY = [0, Math.PI/2, Math.PI, 3*Math.PI/2][randomIntInRange(0,3)];
       
@@ -102,46 +102,68 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
 const generateHouseGeometries = (layout: HouseLayout) => {
     const { baseWidth, baseDepth, numFloors } = layout;
     const floorHeight = 3;
+    const wallThickness = 1; // Use a block size as the wall thickness
+    const buildingGeometries: THREE.BufferGeometry[] = [];
+
+    // --- Generate Walls (Hollow with Windows) ---
+    for (let y = 0; y < numFloors * floorHeight; y += wallThickness) {
+        for (let x = -baseWidth / 2; x < baseWidth / 2; x += wallThickness) {
+            // Front and Back walls
+            // Skip a block to create a window? (and not on ground floor)
+            if (y > wallThickness && Math.random() > 0.6) continue;
+            
+            const frontWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
+            frontWallBlock.translate(x + wallThickness / 2, y + wallThickness / 2, baseDepth / 2 - wallThickness / 2);
+            buildingGeometries.push(frontWallBlock);
+
+            const backWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
+            backWallBlock.translate(x + wallThickness / 2, y + wallThickness / 2, -baseDepth / 2 + wallThickness / 2);
+            buildingGeometries.push(backWallBlock);
+        }
+
+        for (let z = -baseDepth / 2 + wallThickness; z < baseDepth / 2 - wallThickness; z += wallThickness) {
+             // Side walls
+             if (y > wallThickness && Math.random() > 0.7) continue;
+
+            const leftWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
+            leftWallBlock.translate(baseWidth / 2 - wallThickness / 2, y + wallThickness / 2, z + wallThickness / 2);
+            buildingGeometries.push(leftWallBlock);
+
+            const rightWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
+            rightWallBlock.translate(-baseWidth / 2 + wallThickness / 2, y + wallThickness / 2, z + wallThickness / 2);
+            buildingGeometries.push(rightWallBlock);
+        }
+    }
+
+    // --- Generate Roof ---
     const totalHeight = numFloors * floorHeight;
+    const roofHeight = Math.min(baseWidth, baseDepth) * 0.4;
+    const roofOverhang = 0.5;
 
-    const buildingGeometries: THREE.BoxGeometry[] = [];
-    const roofGeometries: THREE.BoxGeometry[] = [];
-
-    // Main building structure
-    const buildingBox = new THREE.BoxGeometry(baseWidth, totalHeight, baseDepth);
-    buildingBox.translate(0, totalHeight / 2, 0);
-    buildingGeometries.push(buildingBox);
-
-    // Gabled Roof
-    const roofHeight = Math.min(baseWidth, baseDepth) / 2;
     const roofShape = new THREE.Shape();
-    roofShape.moveTo(0, totalHeight);
+    roofShape.moveTo(-roofOverhang, totalHeight);
     roofShape.lineTo(baseWidth / 2, totalHeight + roofHeight);
-    roofShape.lineTo(baseWidth, totalHeight);
+    roofShape.lineTo(baseWidth + roofOverhang, totalHeight);
     roofShape.closePath();
 
     const extrudeSettings = {
         steps: 1,
-        depth: baseDepth,
+        depth: baseDepth + (roofOverhang * 2),
         bevelEnabled: false,
     };
-
-    const roofGeometry = new THREE.ExtrudeGeometry(roofShape, extrudeSettings);
-    // Center the roof geometry
-    roofGeometry.translate(-baseWidth / 2, 0, -baseDepth / 2);
     
-    // Convert to BufferGeometry for merging
-    const roofBufferGeom = new THREE.BufferGeometry().copy(roofGeometry);
-    roofGeometry.dispose(); // clean up ShapeGeometry
+    const roofExtrudeGeom = new THREE.ExtrudeGeometry(roofShape, extrudeSettings);
+    roofExtrudeGeom.translate(-baseWidth / 2, 0, -baseDepth / 2 - roofOverhang);
 
-    let mergedBuildingGeom = new THREE.BufferGeometry();
-    if(buildingGeometries.length > 0) {
-      mergedBuildingGeom = BufferGeometryUtils.mergeGeometries(buildingGeometries);
-    }
-    
+
+    const buildingGeometry = BufferGeometryUtils.mergeGeometries(buildingGeometries);
+    const roofGeometry = new THREE.BufferGeometry().copy(roofExtrudeGeom);
+    roofExtrudeGeom.dispose();
+
+
     return {
-      buildingGeometry: mergedBuildingGeom,
-      roofGeometry: roofBufferGeom
+      buildingGeometry,
+      roofGeometry
     }
 };
 
