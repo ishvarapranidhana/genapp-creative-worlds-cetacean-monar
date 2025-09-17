@@ -21,11 +21,19 @@ export const House: React.FC<HouseProps> = ({ uuid, buildingGeometry, roofGeomet
   const { selectedObject } = useWorldState();
   const isSelected = selectedObject === uuid;
 
-  const brickTextureUrl = getBrickTexture();
-  const texture = useLoader(THREE.TextureLoader, brickTextureUrl!);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(4, 4);
+  const [texture, setTexture] = React.useState<THREE.Texture | null>(null);
+
+  React.useEffect(() => {
+    const brickTextureUrl = getBrickTexture();
+    if (brickTextureUrl) {
+      new THREE.TextureLoader().load(brickTextureUrl, (loadedTexture) => {
+        loadedTexture.wrapS = THREE.RepeatWrapping;
+        loadedTexture.wrapT = THREE.RepeatWrapping;
+        loadedTexture.repeat.set(4, 4);
+        setTexture(loadedTexture);
+      });
+    }
+  }, []);
 
   const baseBuildingMaterial = React.useMemo(() => new THREE.MeshStandardMaterial({ 
     map: texture,
