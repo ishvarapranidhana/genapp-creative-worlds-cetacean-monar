@@ -8,6 +8,7 @@ import { DebugPanel } from '../components/world-weaver/DebugPanel';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
 import { Progress } from '@/components/ui/progress';
+import { CommanderChat } from '@/components/world-weaver/CommanderChat';
 
 function LoadingScreen({ message, counter }: { message: string, counter?: string }) {
   const [progress, setProgress] = React.useState(0);
@@ -73,6 +74,9 @@ function App() {
         {/* Debug Panels */}
         <DebugPanel />
         
+        {/* Commander Chat */}
+        <CommanderChat />
+
         {/* Panel Toggle Button (when collapsed) */}
         {!isConfigPanelOpen && (
           <button

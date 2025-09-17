@@ -5,6 +5,7 @@ import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, Sha
 import { clusterGenerator } from '../lib/cluster-generator';
 import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator';
 import * as THREE from 'three';
+import { continueConversation } from '@/ai/flows/chat';
 
 
 interface TravellingCameraState {
@@ -14,7 +15,24 @@ interface TravellingCameraState {
     carDirection: THREE.Vector3 | null;
 }
 
-interface WorldState extends TravellingCameraState {
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+}
+
+interface ChatState {
+  isChatOpen: boolean;
+  chatMessages: ChatMessage[];
+  chatInput: string;
+  isChatProcessing: boolean;
+  toggleChat: () => void;
+  setChatInput: (input: string) => void;
+  addChatMessage: (message: ChatMessage) => void;
+  sendChatMessage: () => Promise<void>;
+}
+
+interface WorldState extends TravellingCameraState, ChatState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
   treeLayouts: TreeLayout[];
@@ -125,6 +143,13 @@ export const useWorldState = create<WorldState>((set, get) => ({
     targetCarId: null,
     cameraPosition: null,
     carDirection: null,
+    // Chat State
+    isChatOpen: false,
+    chatMessages: [
+      { id: uuidv4(), role: 'model', text: 'Hello! How can I help you build your world today?' }
+    ],
+    chatInput: '',
+    isChatProcessing: false,
 
 
     setConfiguration: (config) => set({ configuration: config }),
@@ -382,6 +407,52 @@ export const useWorldState = create<WorldState>((set, get) => ({
             travellingCameraActive: false,
             isLoaded: true,
         });
+      }
+    },
+
+    // Chat Actions
+    toggleChat: () => set(state => ({ isChatOpen: !state.isChatOpen })),
+    setChatInput: (input) => set({ chatInput: input }),
+    addChatMessage: (message) => set(state => ({ chatMessages: [...state.chatMessages, message] })),
+    sendChatMessage: async () => {
+      const { chatInput, chatMessages } = get();
+      if (!chatInput.trim()) return;
+
+      set({ isChatProcessing: true });
+
+      const userMessage: ChatMessage = {
+        id: uuidv4(),
+        role: 'user',
+        text: chatInput,
+      };
+      set(state => ({
+        chatMessages: [...state.chatMessages, userMessage],
+        chatInput: '',
+      }));
+
+      try {
+        const response = await continueConversation(chatMessages.slice(1).map(m => ({ role: m.role, content: [{text: m.text}] })));
+        
+        const modelMessage: ChatMessage = {
+            id: uuidv4(),
+            role: 'model',
+            text: response,
+        };
+        set(state => ({
+            chatMessages: [...state.chatMessages, modelMessage],
+        }));
+      } catch (error) {
+        console.error("Error in chat flow:", error);
+        const errorMessage: ChatMessage = {
+            id: uuidv4(),
+            role: 'model',
+            text: 'Sorry, I encountered an error. Please try again.',
+        };
+        set(state => ({
+            chatMessages: [...state.chatMessages, errorMessage],
+        }));
+      } finally {
+        set({ isChatProcessing: false });
       }
     },
   }));
