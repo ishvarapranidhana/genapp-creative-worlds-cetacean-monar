@@ -1,12 +1,41 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
 import { WorldInitializer } from '@/components/world-weaver/WorldInitializer';
+import { Progress } from '@/components/ui/progress';
+
+function LoadingScreen({ message }: { message: string }) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setProgress(prev => {
+        if (prev >= 95) {
+          clearInterval(interval);
+          return 95;
+        }
+        return prev + 5;
+      });
+    }, 200);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center text-white">
+      <div className="w-1/3 text-center">
+        <div className="text-xl mb-4">{message}</div>
+        <Progress value={progress} className="w-full" />
+      </div>
+    </div>
+  );
+}
+
 
 function App() {
   const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating } = useWorldState();
@@ -15,9 +44,7 @@ function App() {
     return (
       <>
         <WorldInitializer />
-        <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center text-white">
-          {isGenerating ? 'Generating World...' : 'Loading World...'}
-        </div>
+        <LoadingScreen message={isGenerating ? 'Generating World...' : 'Loading World...'} />
       </>
     );
   }
