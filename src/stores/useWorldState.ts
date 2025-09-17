@@ -274,15 +274,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
             };
             const builderClusters = houseGenerator.generateScene(onObjectPlaced);
             
-            const newLevels = newWorld.extension.levels.map((level, i) => {
-                if (i === 0) { // Place all buildings on the first level
-                  return { ...level, clusters: builderClusters };
-                }
-                return { ...level, clusters: [] };
-            });
-
-            newWorld.extension.levels = newLevels;
+            newWorld.extension.levels[0].clusters = builderClusters;
+            newWorld.extension.levels.slice(1).forEach(level => level.clusters = []);
             newWorld.timestamp = new Date().toISOString();
+            
             set({ configuration: newWorld });
         }
         set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null, generationProgress: null });
