@@ -106,7 +106,7 @@ const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfigurati
   };
 };
 
-export const useWorldState = create<WorldState>((set, get) => ({
+export const useWorldState = create<WorldState>()((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
   treeLayouts: [],
@@ -166,17 +166,16 @@ export const useWorldState = create<WorldState>((set, get) => ({
   
   addTrailPoint: (carId, point, color) => {
     set(state => {
-      const trails = { ...state.trails };
-      if (!trails[carId]) {
-        trails[carId] = { points: [], color: color };
+      const newTrails = { ...state.trails };
+      if (!newTrails[carId]) {
+        newTrails[carId] = { points: [], color: color };
       }
-      // Add point but keep trail length manageable
-      const newPoints = [...trails[carId].points, point.clone()];
+      const newPoints = [...newTrails[carId].points, point.clone()];
       if (newPoints.length > 500) {
         newPoints.shift();
       }
-      trails[carId].points = newPoints;
-      return { trails };
+      newTrails[carId].points = newPoints;
+      return { trails: newTrails };
     });
   },
 
