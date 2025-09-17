@@ -5,9 +5,9 @@ import { useFrame } from '@react-three/fiber';
 import TWEEN from '@tweenjs/tween.js';
 import { useWorldState } from '@/stores/useWorldState';
 
-const bodyGeometry = new THREE.BoxGeometry(1.4, 0.7, 2.8);
-const cabinGeometry = new THREE.BoxGeometry(1.26, 0.56, 1.75);
-const wheelGeometry = new THREE.CylinderGeometry(0.28, 0.28, 0.14, 16);
+const bodyGeometry = new THREE.BoxGeometry(1.0, 0.5, 2.0);
+const cabinGeometry = new THREE.BoxGeometry(0.9, 0.4, 1.25);
+const wheelGeometry = new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16);
 const carColors = ['#DC2626', '#2563EB', '#FBBF24', '#EC4899', '#F9FAFB'];
 const wheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
 const cabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
@@ -15,6 +15,8 @@ const cabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughne
 interface CarProps {
   initialPosition: [number, number, number];
 }
+
+const worldBoundary = 150;
 
 export const Car: React.FC<CarProps> = ({ initialPosition }) => {
   const groupRef = useRef<THREE.Group>(null);
@@ -79,6 +81,33 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
     const moveDelta = direction.current.clone().multiplyScalar(speed * delta);
     const nextPosition = groupRef.current.position.clone().add(moveDelta);
     
+    // Boundary check
+    if (Math.abs(nextPosition.x) > worldBoundary || Math.abs(nextPosition.z) > worldBoundary) {
+        isTurning.current = true;
+        const turnAngle = Math.PI; // 180-degree turn
+        
+        const startRotation = groupRef.current.rotation.clone();
+        const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
+
+        new TWEEN.Tween({ y: startRotation.y })
+          .to({ y: endRotation.y }, 700)
+          .easing(TWEEN.Easing.Quadratic.Out)
+          .onUpdate(({ y }) => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = y;
+            }
+          })
+          .onComplete(() => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = endRotation.y;
+              direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+              isTurning.current = false;
+            }
+          })
+          .start(state.clock.elapsedTime * 1000);
+        return;
+    }
+
     if (checkCollisions(nextPosition)) {
         // Collision detected, turn randomly
         isTurning.current = true;
@@ -166,13 +195,13 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
       <mesh geometry={bodyGeometry} material={carMaterial} castShadow />
       
       {/* Cabin */}
-      <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.63, -0.14]} castShadow />
+      <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.45, -0.1]} castShadow />
 
       {/* Wheels */}
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.77, -0.21, 0.84]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.77, -0.21, 0.84]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.77, -0.21, -0.84]} rotation={[0, 0, Math.PI / 2]} />
-      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.77, -0.21, -0.84]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.55, -0.15, 0.7]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.55, -0.15, 0.7]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[-0.55, -0.15, -0.7]} rotation={[0, 0, Math.PI / 2]} />
+      <mesh geometry={wheelGeometry} material={wheelMaterial} position={[0.55, -0.15, -0.7]} rotation={[0, 0, Math.PI / 2]} />
     </group>
   );
 };
