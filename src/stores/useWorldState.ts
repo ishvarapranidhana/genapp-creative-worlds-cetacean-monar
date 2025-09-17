@@ -12,6 +12,7 @@ interface WorldState {
   selectedCluster: string | null;
   selectedObject: string | null;
   isGenerating: boolean;
+  generationProgress: string | null;
   clusterSeparation: number;
   animationSpeed: number;
   worldMode: WorldMode;
@@ -23,6 +24,7 @@ interface WorldState {
   setSelectedCluster: (clusterId: string | null) => void;
   setSelectedObject: (objectId: string | null) => void;
   setIsGenerating: (isGenerating: boolean) => void;
+  setGenerationProgress: (progress: string | null) => void;
   setClusterSeparation: (separation: number) => void;
   setAnimationSpeed: (speed: number) => void;
   setWorldMode: (mode: WorldMode) => void;
@@ -89,6 +91,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   selectedCluster: null,
   selectedObject: null,
   isGenerating: false,
+  generationProgress: null,
   clusterSeparation: 20,
   animationSpeed: 1,
   worldMode: 'abstract',
@@ -99,11 +102,15 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId, selectedObject: null }),
   setSelectedObject: (objectId) => set({ selectedObject: objectId }),
   setIsGenerating: (isGenerating) => set({ isGenerating }),
+  setGenerationProgress: (progress) => set({ generationProgress: progress }),
   setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
   setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
   setWorldMode: (mode) => {
-    set({ worldMode: mode });
-    get().generateNewWorld();
+    set({ worldMode: mode, isGenerating: true, generationProgress: null });
+    // Use timeout to allow UI to update to loading state
+    setTimeout(() => {
+        get().generateNewWorld();
+    }, 50);
   },
 
   updateGeneralParameters: (params) => {
@@ -251,7 +258,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
         return;
     }
 
-    set({ isGenerating: true });
+    set({ isGenerating: true, generationProgress: null });
     
     // Use setTimeout to allow UI to update and show loading state
     setTimeout(() => {
@@ -262,7 +269,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
             set({ configuration: newWorld });
             get().regenerateWithCircularClusters();
         } else if (worldMode === 'builder') {
-            const builderClusters = houseGenerator.generateScene();
+            const onObjectPlaced = (placed: number, total: number) => {
+                set({ generationProgress: `(${placed}/${total})` });
+            };
+            const builderClusters = houseGenerator.generateScene(onObjectPlaced);
             
             const newLevels = newWorld.extension.levels.map((level, i) => {
                 if (i === 0) { // Place all buildings on the first level
@@ -282,7 +292,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
               }
             });
         }
-        set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null });
+        set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null, generationProgress: null });
     }, 50);
   },
 

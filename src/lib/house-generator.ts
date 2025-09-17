@@ -200,23 +200,26 @@ type PlacedObject = {
 
 // AABB collision check
 const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
+    const buffer = 2; // Keep a small buffer between objects
     return (
-        a.x < b.x + b.width &&
-        a.x + a.width > b.x &&
-        a.z < b.z + b.depth &&
-        a.z + a.depth > b.z
+        a.x < b.x + b.width + buffer &&
+        a.x + a.width + buffer > b.x &&
+        a.z < b.z + b.depth + buffer &&
+        a.z + a.depth + buffer > b.z
     );
 };
 
 // Generates a city scene using a grid layout.
-const generateScene = (): Cluster[] => {
+const generateScene = (onObjectPlaced?: (placed: number, total: number) => void): Cluster[] => {
   const clusters: Cluster[] = [];
-  const gridSize = 30;
-  const lotSize = 35;
+  const gridSize = 40; // Increased grid size
+  const lotSize = 35; 
 
   const numTrees = randomIntInRange(60, 84);
   const numHouses = randomIntInRange(18, 48);
   const numCars = randomIntInRange(24, 48);
+  const totalObjects = numTrees + numHouses + numCars;
+  let placedCount = 0;
 
   const placedObjects: PlacedObject[] = [];
   const maxPlacementAttempts = 20;
@@ -233,9 +236,12 @@ const generateScene = (): Cluster[] => {
       
       const w = rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width;
       const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
+      
+      const isCentral = Math.random() < 0.4;
+      const placementGridSize = isCentral ? gridSize * 0.5 : gridSize;
 
-      const positionX = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
-      const positionZ = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
+      const positionX = (randomIntInRange(0, placementGridSize - 1) - placementGridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
+      const positionZ = (randomIntInRange(0, placementGridSize - 1) - placementGridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
 
       const newObject: PlacedObject = {
         x: positionX - w / 2,
@@ -264,35 +270,32 @@ const generateScene = (): Cluster[] => {
           clusters: [],
         };
         clusters.push(cluster);
+        placedCount++;
+        onObjectPlaced?.(placedCount, totalObjects);
         return cluster; // Return the placed cluster
       }
     }
     return null; // Failed to place
   };
 
-  // Place Houses
-  for (let i = 0; i < numHouses; i++) {
-    placeObject(() => {
-      const width = randomIntInRange(8, 14);
-      const depth = randomIntInRange(10, 16);
-      const height = randomIntInRange(5, 8);
-      return buildHouse(width, depth, height);
-    }, 'house');
-  }
-  
-  // Place Cars
-  for (let i = 0; i < numCars; i++) {
-    placeObject(() => buildCar(4, 8, 2), 'car');
-  }
+  const objectsToPlace = [
+      ...Array(numHouses).fill(() => placeObject(() => {
+          const width = randomIntInRange(8, 14);
+          const depth = randomIntInRange(10, 16);
+          const height = randomIntInRange(5, 8);
+          return buildHouse(width, depth, height);
+      }, 'house')),
+      ...Array(numCars).fill(() => placeObject(() => buildCar(4, 8, 2), 'car')),
+      ...Array(numTrees).fill(() => placeObject(() => {
+          const trunkHeight = randomIntInRange(4, 10);
+          const canopyRadius = randomIntInRange(3, 6);
+          return buildTree(trunkHeight, canopyRadius);
+      }, 'tree')),
+  ];
 
-  // Place Trees
-  for (let i = 0; i < numTrees; i++) {
-    placeObject(() => {
-      const trunkHeight = randomIntInRange(4, 10);
-      const canopyRadius = randomIntInRange(3, 6);
-      return buildTree(trunkHeight, canopyRadius);
-    }, 'tree');
-  }
+  // Shuffle and place
+  objectsToPlace.sort(() => Math.random() - 0.5).forEach(placeFn => placeFn());
+
 
   return clusters;
 };

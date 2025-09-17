@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -9,7 +10,7 @@ import '@fontsource/inter';
 import { WorldInitializer } from '@/components/world-weaver/WorldInitializer';
 import { Progress } from '@/components/ui/progress';
 
-function LoadingScreen({ message }: { message: string }) {
+function LoadingScreen({ message, counter }: { message: string, counter?: string }) {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -29,7 +30,8 @@ function LoadingScreen({ message }: { message: string }) {
   return (
     <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center text-white">
       <div className="w-1/3 text-center">
-        <div className="text-xl mb-4">{message}</div>
+        <div className="text-xl mb-2">{message}</div>
+        {counter && <div className="text-lg text-gray-300 mb-4">{counter}</div>}
         <Progress value={progress} className="w-full" />
       </div>
     </div>
@@ -38,7 +40,7 @@ function LoadingScreen({ message }: { message: string }) {
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating, generationProgress } = useWorldState();
 
   if (!configuration || isGenerating) {
     const message = isGenerating 
@@ -47,7 +49,10 @@ function App() {
     return (
       <>
         <WorldInitializer />
-        <LoadingScreen message={message} />
+        <LoadingScreen 
+            message={message} 
+            counter={generationProgress || undefined}
+        />
       </>
     );
   }

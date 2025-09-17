@@ -67,7 +67,7 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation } = useWorldState();
+  const { configuration, clusterSeparation, worldMode } = useWorldState();
   const { gl } = useThree();
 
   const floorTexture = useMemo(() => {
@@ -89,6 +89,31 @@ const Scene: React.FC = () => {
   if (!configuration) return null;
 
   const centerpiece = configuration.extension.centerpiece;
+
+  const groundMaterial = useMemo(() => {
+    if (worldMode === 'builder') {
+      return new THREE.MeshStandardMaterial({
+        color: '#0a0a0a',
+        roughness: 0.8,
+        metalness: 0.1,
+      });
+    }
+    return new THREE.MeshPhysicalMaterial({
+      color: "#0f1419",
+      roughness: 0.1,
+      metalness: 0.9,
+      transparent: true,
+      opacity: 0.6,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      reflectivity: 0.9,
+      ior: 1.8,
+      roughnessMap: floorTexture,
+      metalnessMap: floorTexture,
+      aoMap: floorTexture,
+    });
+  }, [worldMode, floorTexture]);
+
 
   return (
     <>
@@ -161,22 +186,8 @@ const Scene: React.FC = () => {
       )}
       
       {/* Premium ground plane */}
-      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMaterial}>
         <planeGeometry args={[300, 300]} />
-        <meshPhysicalMaterial 
-          color="#0f1419"
-          roughness={0.1}
-          metalness={0.9}
-          transparent
-          opacity={0.6}
-          clearcoat={1.0}
-          clearcoatRoughness={0.05}
-          reflectivity={0.9}
-          ior={1.8}
-          roughnessMap={floorTexture}
-          metalnessMap={floorTexture}
-          aoMap={floorTexture}
-        />
       </mesh>
     </>
   );
