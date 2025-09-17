@@ -1,9 +1,11 @@
+
 import { v4 as uuidv4 } from 'uuid';
 import { Cluster, InkexObject, Shape } from './world-types';
 
 const createBlock = (
   position: [number, number, number],
-  color?: [number, number, number, number]
+  color?: [number, number, number, number],
+  scale: [number, number, number] = [1, 1, 1]
 ): Shape => {
   return {
     uuid: uuidv4(),
@@ -11,7 +13,7 @@ const createBlock = (
     shapeType: 'box',
     position,
     rotation: [0, 0, 0], // No rotation for builder mode objects
-    scale: [1, 1, 1],
+    scale,
     colorRGBA: color || [0.8, 0.8, 0.9, 1.0],
   };
 };
@@ -110,25 +112,35 @@ const buildTree = (
 };
 
 const buildCar = (
-  width: number,
-  depth: number,
-  height: number,
+  baseWidth: number,
+  baseDepth: number,
+  baseHeight: number,
   maxBlocks: number
 ): { objects: InkexObject[]; blockCount: number } => {
     const objects: InkexObject[] = [];
     let blockCount = 0;
+    const scale: [number, number, number] = [0.5, 0.5, 0.5];
+    const s = scale[0]; // Cube size
 
     const bodyColor: [number, number, number, number] = [0.8, 0.1, 0.1, 1.0];
     const wheelColor: [number, number, number, number] = [0.1, 0.1, 0.1, 1.0];
+    const glassColor: [number, number, number, number] = [0.6, 0.8, 1.0, 0.7];
+    const lightColor: [number, number, number, number] = [1.0, 1.0, 0.6, 1.0];
+    const brakeLightColor: [number, number, number, number] = [1.0, 0.2, 0.2, 1.0];
 
     const canPlaceBlock = () => blockCount < maxBlocks;
+    
+    // All dimensions are in terms of small cubes
+    const width = baseWidth * 2;
+    const depth = baseDepth * 2;
+    const height = baseHeight * 2;
 
-    // Body
+    // Body base
     for (let y = 0; y < height; y++) {
-        for (let x = -width/2; x <= width/2; x++) {
-            for (let z = -depth/2; z <= depth/2; z++) {
+        for (let x = -width / 2; x <= width / 2; x++) {
+            for (let z = -depth / 2; z <= depth / 2; z++) {
                 if (!canPlaceBlock()) break;
-                objects.push(createBlock([x, y, z], bodyColor));
+                objects.push(createBlock([x * s, y * s, z * s], bodyColor, scale));
                 blockCount++;
             }
             if (!canPlaceBlock()) break;
@@ -136,19 +148,84 @@ const buildCar = (
         if (!canPlaceBlock()) break;
     }
 
-    // Wheels
+    // Cabin
+    const cabinWidth = width - 2;
+    const cabinDepth = depth - 4;
+    const cabinHeight = height;
+    for (let y = height; y < height + cabinHeight; y++) {
+        for (let x = -cabinWidth / 2; x <= cabinWidth / 2; x++) {
+            for (let z = -cabinDepth/2 + 2; z <= cabinDepth / 2 + 2; z++) {
+                if (!canPlaceBlock()) break;
+
+                const isWindshield = z === cabinDepth/2 + 2 && y >= height && y < height + cabinHeight -1;
+                const isRearWindow = z === -cabinDepth/2 + 2 && y >= height && y < height + cabinHeight -1;
+                const isSideWindow = (x === -cabinWidth/2 || x === cabinWidth/2) && y >= height && y < height + cabinHeight - 1;
+
+                if (isWindshield || isRearWindow || isSideWindow) {
+                    objects.push(createBlock([x * s, y * s, z * s], glassColor, scale));
+                } else {
+                    objects.push(createBlock([x * s, y * s, z * s], bodyColor, scale));
+                }
+                blockCount++;
+            }
+             if (!canPlaceBlock()) break;
+        }
+         if (!canPlaceBlock()) break;
+    }
+
+
+    // Wheels (make them larger, 2x2x1 small cubes)
+    const wheelDepth = 1;
+    const wheelRadius = 1;
+    const wheelY = -s;
+    const wheelXOffset = width / 2 + wheelDepth;
+    const wheelZOffset = depth/2 - 2;
+
     const wheelPositions = [
-        [-width/2, -1, -depth/2],
-        [width/2, -1, -depth/2],
-        [-width/2, -1, depth/2],
-        [width/2, -1, depth/2],
+        [wheelXOffset, wheelY, wheelZOffset],
+        [wheelXOffset, wheelY, -wheelZOffset],
+        [-wheelXOffset, wheelY, wheelZOffset],
+        [-wheelXOffset, wheelY, -wheelZOffset],
     ];
 
     for(const pos of wheelPositions) {
-        if (!canPlaceBlock()) break;
-        objects.push(createBlock(pos as [number, number, number], wheelColor));
+        for(let wx = -wheelRadius; wx <= wheelRadius; wx++) {
+            for(let wy = -wheelRadius; wy <= wheelRadius; wy++) {
+                if(wx*wx + wy*wy > wheelRadius * wheelRadius) continue;
+                 for(let wz = -wheelDepth/2; wz <= wheelDepth/2; wz++) {
+                     if (!canPlaceBlock()) break;
+                     const finalPos: [number,number,number] = [
+                         (Math.sign(pos[0]) * (Math.abs(pos[0]/s) + wz)) * s,
+                         (pos[1]/s + wy) * s,
+                         (pos[2]/s + wx) * s,
+                     ];
+                     objects.push(createBlock(finalPos, wheelColor, scale));
+                     blockCount++;
+                 }
+            }
+        }
+    }
+
+    // Headlights
+    if(canPlaceBlock()){
+        objects.push(createBlock([(width/2-1)*s, s, (depth/2 + 1)*s], lightColor, scale));
         blockCount++;
     }
+    if(canPlaceBlock()){
+        objects.push(createBlock([(-width/2+1)*s, s, (depth/2 + 1)*s], lightColor, scale));
+        blockCount++;
+    }
+
+    // Brake lights
+    if(canPlaceBlock()){
+        objects.push(createBlock([(width/2-1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
+        blockCount++;
+    }
+    if(canPlaceBlock()){
+        objects.push(createBlock([(-width/2+1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
+        blockCount++;
+    }
+
 
     return { objects, blockCount };
 };
@@ -159,7 +236,7 @@ const generateScene = (maxBlocks: number): Cluster[] => {
   let remainingBlocks = maxBlocks;
 
   // Generate House
-  const houseData = buildHouse(10, 12, 6, Math.floor(remainingBlocks * 0.7));
+  const houseData = buildHouse(10, 12, 6, Math.floor(remainingBlocks * 0.6));
   const houseCluster: Cluster = {
     uuid: uuidv4(),
     position: [0, houseData.objects.reduce((min, o) => Math.min(min, o.position[1]), 0) * -1, 0],
@@ -173,7 +250,7 @@ const generateScene = (maxBlocks: number): Cluster[] => {
   remainingBlocks -= houseData.blockCount;
 
   // Generate Tree
-  const treeData = buildTree(5, 4, Math.floor(remainingBlocks * 0.8));
+  const treeData = buildTree(5, 4, Math.floor(remainingBlocks * 0.5));
   const treeCluster: Cluster = {
     uuid: uuidv4(),
     position: [20, treeData.objects.reduce((min, o) => Math.min(min, o.position[1]), 0) * -1, 0],
@@ -187,11 +264,11 @@ const generateScene = (maxBlocks: number): Cluster[] => {
   remainingBlocks -= treeData.blockCount;
   
   // Generate Car
-  const carData = buildCar(3, 5, 2, remainingBlocks);
+  const carData = buildCar(4, 8, 2, remainingBlocks);
    const carCluster: Cluster = {
     uuid: uuidv4(),
-    position: [-20, carData.objects.reduce((min, o) => Math.min(min, o.position[1]), 0) * -1 +1, 5],
-    rotation: [0, 0, 0],
+    position: [-15, 0.5, 5],
+    rotation: [0, Math.PI / 2, 0],
     scale: [1, 1, 1],
     clusterParameters: { rotationMode: 'object' } as any,
     objects: carData.objects,
