@@ -212,7 +212,7 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 const generateScene = (): Cluster[] => {
   const clusters: Cluster[] = [];
   const gridSize = 30; // Expanded grid
-  const lotSize = 35;  // Slightly larger lots
+  const lotSize = 52;
 
   const numTrees = randomIntInRange(30, 42);
   const numHouses = randomIntInRange(9, 24);
