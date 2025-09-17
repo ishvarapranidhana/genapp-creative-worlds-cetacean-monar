@@ -10,6 +10,9 @@ import { ClusterVisualization } from './ClusterVisualization';
 import { getRandomTexture } from '@/lib/texture-store';
 import { GLBRenderer } from './GLBRenderer';
 import { GLBModel } from '@/lib/world-types';
+import { TravellingCamera } from './TravellingCamera';
+import { Button } from '../ui/button';
+import { Car } from 'lucide-react';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -67,7 +70,7 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode } = useWorldState();
+  const { configuration, clusterSeparation, worldMode, travellingCameraActive, targetCarId } = useWorldState();
   const { gl } = useThree();
 
   const floorTexture = useMemo(() => {
@@ -174,13 +177,17 @@ const Scene: React.FC = () => {
               0
             ]}
           >
-            {level.clusters.map((cluster) => (
-              <ClusterVisualization 
-                key={cluster.uuid} 
-                cluster={cluster} 
-                level={levelIndex}
-              />
-            ))}
+            {level.clusters.map((cluster) => {
+              const isTargetCarCluster = travellingCameraActive && cluster.uuid === targetCarId;
+              return (
+                <ClusterVisualization 
+                  key={cluster.uuid} 
+                  cluster={cluster} 
+                  level={levelIndex}
+                  hideCluster={isTargetCarCluster}
+                />
+              )
+            })}
           </group>
         )
       )}
@@ -201,6 +208,8 @@ const Scene: React.FC = () => {
 };
 
 export const Scene3D: React.FC = () => {
+  const { travellingCameraActive, toggleTravellingCamera, worldMode } = useWorldState();
+
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
     return (
@@ -215,7 +224,7 @@ export const Scene3D: React.FC = () => {
   }
 
   return (
-    <div className="w-full h-full">
+    <div className="w-full h-full relative">
       <Canvas
         camera={{ position: [25, 18, 25], fov: 50 }}
         dpr={[1, 1]}
@@ -234,6 +243,7 @@ export const Scene3D: React.FC = () => {
       >
         <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
         <OrbitControls 
+          enabled={!travellingCameraActive}
           enablePan={true}
           enableZoom={true}
           enableRotate={true}
@@ -254,7 +264,22 @@ export const Scene3D: React.FC = () => {
         <Suspense fallback={null}>
           <Scene />
         </Suspense>
+
+        {travellingCameraActive && <TravellingCamera />}
       </Canvas>
+      {worldMode === 'builder' && (
+        <div className="absolute top-4 right-4 z-10">
+          <Button 
+            onClick={toggleTravellingCamera} 
+            variant={travellingCameraActive ? 'secondary' : 'outline'}
+            size="icon"
+            className={travellingCameraActive ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
+          >
+            <Car className="w-5 h-5" />
+            <span className="sr-only">Toggle Travelling Camera</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

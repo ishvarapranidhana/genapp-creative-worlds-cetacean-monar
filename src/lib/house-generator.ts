@@ -114,7 +114,7 @@ const buildTree = (
         // Only create a block if it's on the surface of the sphere
         if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
           const blockHeight = scale[1];
-          const finalY = canopyBaseY + y + blockHeight / 2;
+          const finalY = canopyBaseY + relativeY + blockHeight / 2;
           objects.push(createBlock([x, finalY, z], scale, leavesColor));
         }
       }
@@ -248,15 +248,16 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 };
 
 // Generates a city scene using a grid layout.
-const generateScene = (onObjectPlaced?: (placed: number, total: number) => void): Cluster[] => {
+const generateScene = (onObjectPlaced?: (placed: number, total: number) => void): { clusters: Cluster[], carClusters: Cluster[] } => {
   const clusters: Cluster[] = [];
+  const carClusters: Cluster[] = [];
   const MAX_GRID_AREA = 100; // The max area we want the city to occupy
   const placementGridSize = 40; 
   const lotSize = 35; 
 
-  const numTrees = randomIntInRange(36, 50);
-  const numHouses = randomIntInRange(11, 29);
-  const numCars = randomIntInRange(14, 29);
+  const numTrees = randomIntInRange(60, 100);
+  const numHouses = randomIntInRange(20, 40);
+  const numCars = randomIntInRange(25, 40);
   const totalObjects = numTrees + numHouses + numCars;
   let placedCount = 0;
 
@@ -311,6 +312,9 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
           clusters: [],
         };
         clusters.push(cluster);
+        if (type === 'car') {
+            carClusters.push(cluster);
+        }
         placedCount++;
         onObjectPlaced?.(placedCount, totalObjects);
         
@@ -371,13 +375,10 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
     }
   }
   
-  return clusters;
+  return { clusters, carClusters };
 };
 
 
 export const houseGenerator = {
   generateScene,
 };
-
-    
-    

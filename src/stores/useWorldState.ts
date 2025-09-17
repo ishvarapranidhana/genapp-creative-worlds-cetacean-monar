@@ -4,8 +4,17 @@ import { v4 as uuidv4 } from 'uuid';
 import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
 import { houseGenerator } from '../lib/house-generator';
+import * as THREE from 'three';
 
-interface WorldState {
+interface TravellingCameraState {
+    travellingCameraActive: boolean;
+    targetCarId: string | null;
+    cameraPosition: [number, number, number] | null;
+    cameraLookAt: [number, number, number] | null;
+    carDirection: THREE.Vector3 | null;
+}
+
+interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
   isConfigPanelOpen: boolean;
   selectedLevel: number;
@@ -34,6 +43,9 @@ interface WorldState {
   updateClusterParameters: (levelIndex: number, clusterId: string, params: Partial<Cluster['clusterParameters']>) => void;
   updateCenterpiece: (params: Partial<Centerpiece>) => void;
   toggleCenterpiece: () => void;
+
+  toggleTravellingCamera: () => void;
+  setTravellingCameraState: (state: Partial<TravellingCameraState>) => void;
 
   freezeWorld: () => void;
   unfreezeWorld: () => void;
@@ -94,6 +106,13 @@ export const useWorldState = create<WorldState>((set, get) => ({
   clusterSeparation: 20,
   animationSpeed: 1,
   worldMode: 'abstract',
+  // Travelling Camera State
+  travellingCameraActive: false,
+  targetCarId: null,
+  cameraPosition: null,
+  cameraLookAt: null,
+  carDirection: null,
+
 
   setConfiguration: (config) => set({ configuration: config }),
   toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
@@ -107,9 +126,17 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setWorldMode: (mode) => {
     if (get().worldMode === mode) return;
 
-    set({ worldMode: mode });
+    set({ worldMode: mode, travellingCameraActive: false }); // Disable travelling cam on mode switch
     get().generateNewWorld();
   },
+  
+  toggleTravellingCamera: () => {
+    set(state => ({
+      travellingCameraActive: !state.travellingCameraActive,
+    }));
+  },
+  
+  setTravellingCameraState: (newState) => set(state => ({...newState})),
 
   updateGeneralParameters: (params) => {
     set((state) => {
@@ -259,24 +286,43 @@ export const useWorldState = create<WorldState>((set, get) => ({
             newWorld.extension.levels[index].clusters = newClusters;
           }
         });
+        set({
+            configuration: newWorld,
+            isGenerating: false,
+            selectedLevel: 0,
+            selectedCluster: null,
+            selectedObject: null,
+            generationProgress: null,
+            travellingCameraActive: false, // Reset camera on new world
+        });
       } else { // Builder mode
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
-        const builderClusters = houseGenerator.generateScene(onObjectPlaced);
+        const { clusters: builderClusters, carClusters } = houseGenerator.generateScene(onObjectPlaced);
         newWorld.extension.levels[0].clusters = builderClusters;
         newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
+
+        let targetCarId = null;
+        if (carClusters.length > 0) {
+            const randomCar = carClusters[Math.floor(Math.random() * carClusters.length)];
+            targetCarId = randomCar.uuid;
+        }
+
+        set({
+            configuration: newWorld,
+            isGenerating: false,
+            selectedLevel: 0,
+            selectedCluster: null,
+            selectedObject: null,
+            generationProgress: null,
+            targetCarId: targetCarId, // Set the target car
+            travellingCameraActive: false, // Reset camera on new world
+        });
       }
 
       newWorld.timestamp = new Date().toISOString();
-      set({
-        configuration: newWorld,
-        isGenerating: false,
-        selectedLevel: 0,
-        selectedCluster: null,
-        selectedObject: null,
-        generationProgress: null,
-      });
+      
     }, 50);
   },
 }));
