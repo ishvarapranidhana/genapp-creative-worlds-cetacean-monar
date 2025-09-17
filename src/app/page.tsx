@@ -42,10 +42,10 @@ function App() {
   const { isConfigPanelOpen, toggleConfigPanel, isLoaded, isGenerating, generationProgress, generateNewWorld } = useWorldState();
 
   useEffect(() => {
-    if (!isLoaded) {
-      generateNewWorld();
-    }
-  }, [isLoaded, generateNewWorld]);
+    // This effect runs only once on mount to initialize the world.
+    generateNewWorld();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 
   if (!isLoaded) {
