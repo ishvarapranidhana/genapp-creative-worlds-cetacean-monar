@@ -9,11 +9,12 @@ import { useWorldState } from '../../stores/useWorldState';
 import { ClusterVisualization } from './ClusterVisualization';
 import { getRandomTexture } from '@/lib/texture-store';
 import { GLBRenderer } from './GLBRenderer';
-import { GLBModel } from '@/lib/world-types';
 import { TravellingCamera } from './TravellingCamera';
 import { Button } from '../ui/button';
 import { Car, Box } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
+import { House } from './House';
+import { HouseLayout } from '@/lib/house-generator';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -71,17 +72,8 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode, travellingCameraActive, targetCarId } = useWorldState();
+  const { configuration, clusterSeparation, worldMode, houseLayouts } = useWorldState();
   const { gl } = useThree();
-
-  const floorTexture = useMemo(() => {
-    const textureUrl = getRandomTexture();
-    if (textureUrl) {
-      const loader = new THREE.TextureLoader();
-      return loader.load(textureUrl);
-    }
-    return null;
-  }, []);
 
   useEffect(() => {
     if (configuration) {
@@ -102,6 +94,8 @@ const Scene: React.FC = () => {
         metalness: 0.1,
       });
     }
+    const textureUrl = getRandomTexture();
+    const floorTexture = textureUrl ? new THREE.TextureLoader().load(textureUrl) : null;
     return new THREE.MeshPhysicalMaterial({
       color: "#0f1419",
       roughness: 0.1,
@@ -116,7 +110,7 @@ const Scene: React.FC = () => {
       metalnessMap: floorTexture,
       aoMap: floorTexture,
     });
-  }, [worldMode, floorTexture]);
+  }, [worldMode]);
 
 
   return (
@@ -131,20 +125,21 @@ const Scene: React.FC = () => {
         environmentIntensity={0.6}
       />
       
-      {/* Spatial reference grid */}
-      <Grid
-        infiniteGrid
-        position={[0, 0.01, 0]}
-        cellSize={clusterSeparation / 3}
-        cellThickness={0.6}
-        cellColor="#ffffff"
-        sectionSize={clusterSeparation}
-        sectionThickness={1.2}
-        sectionColor="#4f46e5"
-        fadeDistance={clusterSeparation * 12}
-        fadeStrength={1.5}
-        followCamera={false}
-      />
+      {worldMode === 'builder' && (
+        <Grid
+          infiniteGrid
+          position={[0, 0.01, 0]}
+          cellSize={clusterSeparation / 2}
+          cellThickness={0.6}
+          cellColor="#666666"
+          sectionSize={clusterSeparation}
+          sectionThickness={1.2}
+          sectionColor="#00ffff"
+          fadeDistance={clusterSeparation * 12}
+          fadeStrength={1.5}
+          followCamera={false}
+        />
+      )}
       
       {/* Render centerpiece GLB model if enabled */}
       {centerpiece?.enabled && centerpiece.url && (
@@ -153,54 +148,33 @@ const Scene: React.FC = () => {
         </Suspense>
       )}
 
-      {/* World origin indicator */}
-      <mesh position={[0, 0.5, 0]}>
-        <sphereGeometry args={[0.3, 32, 32]} />
-        <meshPhysicalMaterial
-          color="#ffffff"
-          transparent
-          opacity={0.4}
-          roughness={0.1}
-          metalness={0.9}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-        />
-      </mesh>
-      
-      {/* Render levels with circular cluster arrangement */}
-      {configuration.extension.levels.map((level, levelIndex) => 
-        level.levelParameters.enabled && (
-          <group 
-            key={level.uuid} 
-            position={[
-              0, 
-              worldMode === 'builder' ? 0 : level.levelParameters.verticalScatter * (levelIndex + 0.5), 
-              0
-            ]}
-          >
-            {level.clusters.map((cluster) => {
-              const isTargetCarCluster = travellingCameraActive && cluster.uuid === targetCarId;
-              return (
-                <ClusterVisualization 
-                  key={cluster.uuid} 
-                  cluster={cluster} 
-                  level={levelIndex}
-                  hideCluster={isTargetCarCluster}
-                />
+      {worldMode === 'builder' 
+        ? (
+            <>
+            {houseLayouts.map(layout => <House key={layout.uuid} layout={layout} />)}
+            </>
+        ) 
+        : (
+          <>
+            {configuration.extension.levels.map((level, levelIndex) => 
+              level.levelParameters.enabled && (
+                <group 
+                  key={level.uuid} 
+                  position={[0, level.levelParameters.verticalScatter * (levelIndex + 0.5), 0]}
+                >
+                  {level.clusters.map((cluster) => (
+                    <ClusterVisualization 
+                      key={cluster.uuid} 
+                      cluster={cluster} 
+                      level={levelIndex}
+                    />
+                  ))}
+                </group>
               )
-            })}
-          </group>
-        )
+            )}
+          </>
       )}
       
-      {/* Background level if specified */}
-      {configuration.extension.backgroundLevel && (
-        <group position={[0, -10, 0]} scale={[2, 2, 2]}>
-          {/* Render background level elements */}
-        </group>
-      )}
-      
-      {/* Premium ground plane */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMaterial}>
         <planeGeometry args={[300, 300]} />
       </mesh>

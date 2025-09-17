@@ -9,10 +9,9 @@ import { useWorldState } from '../../stores/useWorldState';
 interface ClusterVisualizationProps {
   cluster: Cluster;
   level: number;
-  hideCluster?: boolean;
 }
 
-export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ cluster, level, hideCluster = false }) => {
+export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ cluster, level }) => {
   const groupRef = useRef<THREE.Group>(null);
   const { setSelectedCluster, selectedCluster, setSelectedObject, worldMode } = useWorldState();
   
@@ -30,10 +29,6 @@ export const ClusterVisualization: React.FC<ClusterVisualizationProps> = ({ clus
     setSelectedCluster(cluster.uuid);
   };
   
-  if (hideCluster) {
-    return null;
-  }
-
   return (
     <group
       ref={groupRef}

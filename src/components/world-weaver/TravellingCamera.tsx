@@ -15,10 +15,10 @@ export const TravellingCamera: React.FC = () => {
         carDirection,
     } = useWorldState();
     
-    const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+    const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.4, 0));
     const internalCarDirection = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
-    const lookAtTarget = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
-    const speed = 2.5; 
+    const lookAtTarget = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.4, 1));
+    const speed = 7.5; 
     const lastDecisionPoint = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     
     // Initialize or restore state
@@ -29,10 +29,11 @@ export const TravellingCamera: React.FC = () => {
             internalCarDirection.current.copy(carDirection);
         } else {
             // Initialize to grid center
-            internalCarPosition.current.set(0, 0, 0);
+            internalCarPosition.current.set(0, 1.4, 0);
             internalCarDirection.current.set(0, 0, 1);
         }
         lastDecisionPoint.current.copy(internalCarPosition.current);
+        lastDecisionPoint.current.y = 0; // only consider XZ plane
         lastDecisionPoint.current.x = Math.round(lastDecisionPoint.current.x / clusterSeparation) * clusterSeparation;
         lastDecisionPoint.current.z = Math.round(lastDecisionPoint.current.z / clusterSeparation) * clusterSeparation;
         lookAtTarget.current.copy(internalCarPosition.current).add(internalCarDirection.current.clone().multiplyScalar(15.0));
@@ -44,17 +45,17 @@ export const TravellingCamera: React.FC = () => {
         const moveDelta = internalCarDirection.current.clone().multiplyScalar(speed * delta);
         internalCarPosition.current.add(moveDelta);
 
-        // Check if we are at an intersection (a new grid point)
-        const currentGridX = Math.round(internalCarPosition.current.x / clusterSeparation) * clusterSeparation;
-        const currentGridZ = Math.round(internalCarPosition.current.z / clusterSeparation) * clusterSeparation;
-        
+        // Check if we have travelled far enough to make a new decision
         const distFromLastDecision = internalCarPosition.current.distanceTo(lastDecisionPoint.current);
 
         if (distFromLastDecision > clusterSeparation) {
             // Snap to grid point to correct drift
+            const currentGridX = Math.round(internalCarPosition.current.x / clusterSeparation) * clusterSeparation;
+            const currentGridZ = Math.round(internalCarPosition.current.z / clusterSeparation) * clusterSeparation;
             internalCarPosition.current.x = currentGridX;
             internalCarPosition.current.z = currentGridZ;
-            lastDecisionPoint.current.set(currentGridX, 0, lastDecisionPoint.current.y);
+
+            lastDecisionPoint.current.set(currentGridX, 1.4, currentGridZ);
 
             // Make a decision: turn left, right, or go straight
             const choice = Math.random();
@@ -70,16 +71,15 @@ export const TravellingCamera: React.FC = () => {
         }
 
         // Update camera
-        const cameraHeight = 1.4;
         const lookAheadDistance = 15.0;
 
-        const camPos = internalCarPosition.current.clone();
-        camPos.y = cameraHeight;
+        // Camera position is the car's position
+        const camPos = internalCarPosition.current;
 
         const lookAtPos = camPos.clone().add(internalCarDirection.current.clone().multiplyScalar(lookAheadDistance));
         lookAtTarget.current.lerp(lookAtPos, 0.05); // Smoothed look-at
 
-        camera.position.lerp(camPos, 0.1);
+        camera.position.copy(camPos);
         camera.lookAt(lookAtTarget.current);
     });
 

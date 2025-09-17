@@ -3,19 +3,19 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
-import { houseGenerator } from '../lib/house-generator';
+import { houseGenerator, HouseLayout } from '../lib/house-generator';
 import * as THREE from 'three';
 
 interface TravellingCameraState {
     travellingCameraActive: boolean;
     targetCarId: string | null;
     cameraPosition: [number, number, number] | null;
-    cameraLookAt: [number, number, number] | null;
     carDirection: THREE.Vector3 | null;
 }
 
 interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
+  houseLayouts: HouseLayout[];
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
@@ -48,7 +48,7 @@ interface WorldState extends TravellingCameraState {
   regenerateWithCircularClusters: () => void;
 
   toggleTravellingCamera: () => void;
-  setTravellingCameraState: (state: Partial<TravellingCameraState>) => void;
+  setTravellingCameraState: (state: Partial<Omit<TravellingCameraState, 'targetCarId'>>) => void;
 
   freezeWorld: () => void;
   unfreezeWorld: () => void;
@@ -56,8 +56,6 @@ interface WorldState extends TravellingCameraState {
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
-const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
-
 
 // Initial default world configuration
 const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfiguration => {
@@ -100,6 +98,7 @@ const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfigurati
 
 export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
+  houseLayouts: [],
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -114,7 +113,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
   travellingCameraActive: false,
   targetCarId: null,
   cameraPosition: null,
-  cameraLookAt: null,
   carDirection: null,
 
 
@@ -138,7 +136,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   toggleTravellingCamera: () => {
     set(state => {
       // When activating for the first time or after a world change, reset position
-      const shouldResetPosition = !state.travellingCameraActive && (state.targetCarId === null);
+      const shouldResetPosition = !state.travellingCameraActive;
       if (shouldResetPosition) {
         return {
           travellingCameraActive: true,
@@ -191,7 +189,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
       
       return { configuration: newConfig };
     });
-    get().generateNewWorld();
+    if (get().worldMode === 'abstract') {
+      get().regenerateWithCircularClusters();
+    }
   },
 
   updateClusterParameters: (levelIndex, clusterId, params) => {
@@ -223,7 +223,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
        
       return { configuration: newConfig };
     });
-    get().generateNewWorld();
+    if (get().worldMode === 'abstract') {
+      get().regenerateWithCircularClusters();
+    }
   },
 
   updateCenterpiece: (params) => {
@@ -317,7 +319,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
       return; 
     }
 
-    set({ isGenerating: true, generationProgress: null });
+    set({ isGenerating: true, generationProgress: null, houseLayouts: [] });
 
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();
@@ -350,18 +352,18 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
-        const { clusters: builderClusters, carClusters } = houseGenerator.generateScene(onObjectPlaced);
-        newWorld.extension.levels[0].clusters = builderClusters;
+        const layouts = houseGenerator.generateSceneLayout(onObjectPlaced);
+        newWorld.extension.levels[0].clusters = []; // Clusters not used in builder mode
         newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
 
         set({
             configuration: newWorld,
+            houseLayouts: layouts,
             isGenerating: false,
             selectedLevel: 0,
             selectedCluster: null,
             selectedObject: null,
             generationProgress: null,
-            targetCarId: null, // No car is targeted now
             cameraPosition: null, // Reset saved position
             carDirection: null,
             travellingCameraActive: false,
