@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Cluster, InkexObject, Shape } from './world-types';
 import * as THREE from 'three';
-import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 const randomIntInRange = (min: number, max: number) => Math.floor(randomInRange(min, max + 1));
