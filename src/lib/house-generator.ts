@@ -212,7 +212,7 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 const generateScene = (): Cluster[] => {
   const clusters: Cluster[] = [];
   const gridSize = 30; // Expanded grid
-  const lotSize = 52;
+  const lotSize = 35;
 
   const numTrees = randomIntInRange(30, 42);
   const numHouses = randomIntInRange(9, 24);
@@ -234,8 +234,8 @@ const generateScene = (): Cluster[] => {
       const w = rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width;
       const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
 
-      const positionX = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize;
-      const positionZ = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize;
+      const positionX = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
+      const positionZ = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize + randomInRange(-lotSize/4, lotSize/4);
 
       const newObject: PlacedObject = {
         x: positionX - w / 2,
