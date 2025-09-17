@@ -8,7 +8,7 @@ export const MountainCylinder: React.FC = () => {
 
   // This ensures the texture repeats horizontally
   texture.wrapS = THREE.RepeatWrapping;
-  texture.repeat.x = -4; // Negative value to flip the texture horizontally if needed, adjust as necessary
+  texture.repeat.x = -4; // Repeat 4 times and mirror to create a seamless landscape
 
   return (
     <mesh position={[0, 15, 0]}>
