@@ -38,6 +38,7 @@ const buildHouse = (
   for (let y = 0; y < height; y++) {
     for (let x = -width / 2; x <= width / 2; x++) {
       for (let z = -depth / 2; z <= depth / 2; z++) {
+        // Only create blocks for the outer walls
         if (x === -width / 2 || x === width / 2 || z === -depth / 2 || z === depth / 2) {
           const isDoorArea = z === depth / 2 && y >= 0 && y <= 2 && x >= -1 && x <= 1;
           if (isDoorArea) continue;
@@ -47,7 +48,7 @@ const buildHouse = (
           if (isWindowAreaRight) continue;
 
           const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), randomInRange(0.8, 1.2), randomInRange(0.8, 1.2)];
-          objects.push(createBlock([x, y, z], wallColor, blockScale));
+          objects.push(createBlock([x, y + 0.5, z], wallColor, blockScale));
         }
       }
     }
@@ -60,9 +61,9 @@ const buildHouse = (
       const leftX = -width / 2 + y;
       const rightX = width / 2 - y;
       const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), randomInRange(0.8, 1.2), randomInRange(0.8, 1.2)];
-      objects.push(createBlock([leftX, height + y, z], roofColor, blockScale));
+      objects.push(createBlock([leftX, height + y + 0.5, z], roofColor, blockScale));
       if (leftX !== rightX) {
-        objects.push(createBlock([rightX, height + y, z], roofColor, blockScale));
+        objects.push(createBlock([rightX, height + y + 0.5, z], roofColor, blockScale));
       }
     }
   }
@@ -82,15 +83,17 @@ const buildTree = (
 
   // Build trunk
   for (let y = 0; y < trunkHeight; y++) {
-    objects.push(createBlock([0, y, 0], trunkColor));
+    objects.push(createBlock([0, y + 0.5, 0], trunkColor));
   }
 
-  // Build canopy (a sphere-like shape)
+  // Build canopy (a sphere-like shape), only the outer shell
   for (let y = -canopyRadius; y <= canopyRadius; y++) {
     for (let x = -canopyRadius; x <= canopyRadius; x++) {
       for (let z = -canopyRadius; z <= canopyRadius; z++) {
-        if (x * x + y * y + z * z <= canopyRadius * canopyRadius) {
-          objects.push(createBlock([x, y + trunkHeight + canopyRadius, z], leavesColor));
+        const dist = Math.sqrt(x*x + y*y + z*z);
+        // Only create a block if it's on the surface of the sphere
+        if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
+          objects.push(createBlock([x, y + trunkHeight + canopyRadius + 0.5, z], leavesColor));
         }
       }
     }
@@ -119,11 +122,13 @@ const buildCar = (
     const depth = baseDepth * 2;
     const height = baseHeight * 2;
 
-    // Body base
+    // Body base - only the outer shell
     for (let y = 0; y < height; y++) {
         for (let x = -width / 2; x <= width / 2; x++) {
             for (let z = -depth / 2; z <= depth / 2; z++) {
-                objects.push(createBlock([x * s, y * s, z * s], bodyColor, scale));
+                if(y === 0 || y === height -1 || x === -width/2 || x === width/2 || z === -depth/2 || z === depth/2) {
+                    objects.push(createBlock([x * s, y * s + 0.5, z * s], bodyColor, scale));
+                }
             }
         }
     }
@@ -138,11 +143,14 @@ const buildCar = (
                 const isWindshield = z === cabinDepth/2 + 2 && y >= height && y < height + cabinHeight -1;
                 const isRearWindow = z === -cabinDepth/2 + 2 && y >= height && y < height + cabinHeight -1;
                 const isSideWindow = (x === -cabinWidth/2 || x === cabinWidth/2) && y >= height && y < height + cabinHeight - 1;
-
-                if (isWindshield || isRearWindow || isSideWindow) {
-                    objects.push(createBlock([x * s, y * s, z * s], glassColor, scale));
-                } else {
-                    objects.push(createBlock([x * s, y * s, z * s], bodyColor, scale));
+                
+                // Only create the shell of the cabin
+                if(y === height || y === height + cabinHeight - 1 || x === -cabinWidth/2 || x === cabinWidth/2 || z === -cabinDepth/2 + 2 || z === cabinDepth/2 + 2) {
+                    if (isWindshield || isRearWindow || isSideWindow) {
+                        objects.push(createBlock([x * s, y * s + 0.5, z * s], glassColor, scale));
+                    } else {
+                        objects.push(createBlock([x * s, y * s + 0.5, z * s], bodyColor, scale));
+                    }
                 }
             }
         }
@@ -152,7 +160,7 @@ const buildCar = (
     // Wheels (make them larger, 2x2x1 small cubes)
     const wheelDepth = 1;
     const wheelRadius = 1;
-    const wheelY = -s;
+    const wheelY = 0.5; // Start wheels at y=0.5
     const wheelXOffset = width / 2 + wheelDepth;
     const wheelZOffset = depth/2 - 2;
 
@@ -180,12 +188,12 @@ const buildCar = (
     }
 
     // Headlights
-    objects.push(createBlock([(width/2-1)*s, s, (depth/2 + 1)*s], lightColor, scale));
-    objects.push(createBlock([(-width/2+1)*s, s, (depth/2 + 1)*s], lightColor, scale));
+    objects.push(createBlock([(width/2-1)*s, s + 0.5, (depth/2 + 1)*s], lightColor, scale));
+    objects.push(createBlock([(-width/2+1)*s, s + 0.5, (depth/2 + 1)*s], lightColor, scale));
 
     // Brake lights
-    objects.push(createBlock([(width/2-1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
-    objects.push(createBlock([(-width/2+1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
+    objects.push(createBlock([(width/2-1)*s, s + 0.5, (-depth/2 - 1)*s], brakeLightColor, scale));
+    objects.push(createBlock([(-width/2+1)*s, s + 0.5, (-depth/2 - 1)*s], brakeLightColor, scale));
     
     const dimensions = { width: (width + 2 * wheelDepth) * s, depth: depth * s, height: (height + cabinHeight) * s };
     return { objects, dimensions };
@@ -340,3 +348,5 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
 export const houseGenerator = {
   generateScene,
 };
+
+    
