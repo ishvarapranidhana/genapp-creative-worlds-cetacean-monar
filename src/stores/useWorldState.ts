@@ -280,17 +280,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
                 }
                 return { ...level, clusters: [] };
             });
-      
-            set({
-              configuration: {
-                ...newWorld,
-                extension: {
-                  ...newWorld.extension,
-                  levels: newLevels,
-                },
-                timestamp: new Date().toISOString(),
-              }
-            });
+
+            newWorld.extension.levels = newLevels;
+            newWorld.timestamp = new Date().toISOString();
+            set({ configuration: newWorld });
         }
         set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null, generationProgress: null });
     }, 50);
