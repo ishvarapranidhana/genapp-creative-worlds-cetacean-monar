@@ -5,21 +5,21 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle, Clipboard, RefreshCw } from 'lucide-react';
+import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle, Clipboard, RefreshCw, Terminal } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { Button } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
 
-interface ServerLog {
+interface LogEntry {
     timestamp: string;
     message: string;
     context: any;
 }
 
 export const DebugPanel: React.FC = () => {
-  const { configuration, updateLevelParameters } = useWorldState();
+  const { configuration, updateLevelParameters, uiErrors } = useWorldState();
   const [isOpen, setIsOpen] = useState(false);
-  const [serverLogs, setServerLogs] = useState<ServerLog[]>([]);
+  const [serverLogs, setServerLogs] = useState<LogEntry[]>([]);
   const { toast } = useToast();
 
   const fetchLogs = async () => {
@@ -43,16 +43,24 @@ export const DebugPanel: React.FC = () => {
     return () => clearInterval(interval);
   }, [isOpen]);
 
-  const handleCopyLog = () => {
-    const logText = serverLogs.map((log, index) => 
-        `[Log ${index + 1} at ${new Date(log.timestamp).toLocaleString()}]:\n` +
+  const copyLogToClipboard = (logs: LogEntry[], logType: string) => {
+    if (logs.length === 0) {
+      toast({
+        title: "Log is Empty",
+        description: `There are no ${logType} logs to copy.`,
+        variant: "destructive"
+      });
+      return;
+    }
+    const logText = logs.map((log, index) => 
+        `[${logType} Log ${index + 1} at ${new Date(log.timestamp).toLocaleString()}]:\n` +
         `Message: ${log.message}\n` +
         `Context: ${JSON.stringify(log.context, null, 2)}`
     ).join('\n\n---\n\n');
     navigator.clipboard.writeText(logText).then(() => {
       toast({
         title: "Log Copied",
-        description: "The server error log has been copied to your clipboard.",
+        description: `The ${logType} log has been copied to your clipboard.`,
       });
     });
   };
@@ -71,6 +79,8 @@ export const DebugPanel: React.FC = () => {
       return acc + countObjectsRecursive(cluster);
     }, 0);
   };
+  
+  const totalErrors = serverLogs.length + uiErrors.length;
 
   return (
     <div className="fixed bottom-4 left-4 z-40">
@@ -82,10 +92,10 @@ export const DebugPanel: React.FC = () => {
                 <CardTitle className="text-white flex items-center gap-2 text-sm">
                   <Bug className="w-4 h-4" />
                   Debug Panel
-                  {serverLogs.length > 0 && (
+                  {totalErrors > 0 && (
                     <span className="flex items-center gap-1 text-red-400">
                       <AlertCircle className="w-4 h-4" />
-                      {serverLogs.length}
+                      {totalErrors}
                     </span>
                   )}
                 </CardTitle>
@@ -102,18 +112,18 @@ export const DebugPanel: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="text-red-400 text-sm font-medium flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4" /> Server-Side Errors
+                    <AlertCircle className="w-4 h-4" /> Server-Side Errors ({serverLogs.length})
                   </Label>
                   <div className="flex items-center">
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={fetchLogs}>
                       <RefreshCw className="w-4 h-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={handleCopyLog} disabled={serverLogs.length === 0}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={() => copyLogToClipboard(serverLogs, 'Server')}>
                       <Clipboard className="w-4 h-4" />
                     </Button>
                   </div>
                 </div>
-                <ScrollArea className="h-40 w-full bg-black/30 rounded-md p-2">
+                <ScrollArea className="h-28 w-full bg-black/30 rounded-md p-2">
                   {serverLogs.length > 0 ? (
                     <div className="space-y-2">
                       {serverLogs.map((log, index) => (
@@ -133,6 +143,41 @@ export const DebugPanel: React.FC = () => {
                   ) : (
                     <div className="flex items-center justify-center h-full text-xs text-gray-500">
                         No server errors logged.
+                    </div>
+                  )}
+                </ScrollArea>
+              </div>
+              
+              {/* Client-side Errors */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-amber-400 text-sm font-medium flex items-center gap-2">
+                    <Terminal className="w-4 h-4" /> Client-Side Errors ({uiErrors.length})
+                  </Label>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={() => copyLogToClipboard(uiErrors, 'Client')}>
+                      <Clipboard className="w-4 h-4" />
+                  </Button>
+                </div>
+                <ScrollArea className="h-28 w-full bg-black/30 rounded-md p-2">
+                  {uiErrors.length > 0 ? (
+                    <div className="space-y-2">
+                      {uiErrors.map((log, index) => (
+                        <div key={log.timestamp}>
+                          <pre className="text-xs text-amber-300 whitespace-pre-wrap font-mono break-all">
+                            {`[${index + 1} - ${new Date(log.timestamp).toLocaleTimeString()}] ${log.message}`}
+                          </pre>
+                           <details>
+                            <summary className="text-xs text-gray-400 cursor-pointer">View Context</summary>
+                            <pre className="text-xs text-gray-400 whitespace-pre-wrap font-mono break-all mt-1 p-2 bg-black/50 rounded">
+                                {JSON.stringify(log.context, null, 2)}
+                            </pre>
+                          </details>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-xs text-gray-500">
+                        No client-side errors logged.
                     </div>
                   )}
                 </ScrollArea>
@@ -185,15 +230,6 @@ export const DebugPanel: React.FC = () => {
                       </div>
                     </div>
                   ))}
-                </div>
-              </div>
-
-              {/* Performance Info */}
-              <div className="space-y-2">
-                <Label className="text-white text-sm font-medium">Performance</Label>
-                <div className="text-xs text-gray-400 space-y-1">
-                  <div>Status: {configuration.frozen ? 'Frozen' : 'Active'}</div>
-                  <div>Last Updated: {new Date(configuration.timestamp).toLocaleTimeString()}</div>
                 </div>
               </div>
             </CardContent>

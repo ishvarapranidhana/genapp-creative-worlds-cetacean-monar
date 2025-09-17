@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, Component, ErrorInfo } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
@@ -38,15 +38,54 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
   );
 }
 
+class ErrorBoundary extends Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    useWorldState.getState().logUiError(error.message, {
+      componentStack: errorInfo.componentStack,
+      error,
+    });
+    console.error("Uncaught error:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      // You can render any custom fallback UI
+      return null;
+    }
+
+    return this.props.children;
+  }
+}
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, isLoaded, generateNewWorld } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, isLoaded, generateNewWorld, logUiError } = useWorldState();
 
   useEffect(() => {
     // This effect runs once on mount to trigger the initial world generation.
     if (!isLoaded && !isGenerating) {
       generateNewWorld();
     }
+  
+    // Global error handlers
+    const handleGlobalError = (event: ErrorEvent) => {
+      logUiError(event.message, { filename: event.filename, lineno: event.lineno, colno: event.colno, error: event.error });
+    };
+  
+    const handlePromiseRejection = (event: PromiseRejectionEvent) => {
+      logUiError('Unhandled promise rejection', { reason: event.reason });
+    };
+  
+    window.addEventListener('error', handleGlobalError);
+    window.addEventListener('unhandledrejection', handlePromiseRejection);
 
     // Send a request to the webhook when the app loads
     const sendWebhook = async () => {
@@ -63,11 +102,17 @@ function App() {
         });
       } catch (error) {
         console.error('Failed to send webhook on app load:', error);
+        logUiError('Failed to send webhook on app load', { error });
       }
     };
 
     sendWebhook();
-  }, []); // Empty dependency array ensures this runs only once.
+    
+    return () => {
+      window.removeEventListener('error', handleGlobalError);
+      window.removeEventListener('unhandledrejection', handlePromiseRejection);
+    };
+  }, []);
 
 
   if (!isLoaded) {
@@ -125,4 +170,10 @@ function App() {
   );
 }
 
-export default App;
+const AppWrapper = () => (
+    <ErrorBoundary>
+        <App />
+    </ErrorBoundary>
+);
+
+export default AppWrapper;

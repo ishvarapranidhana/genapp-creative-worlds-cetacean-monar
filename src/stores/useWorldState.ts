@@ -9,6 +9,11 @@ import { continueConversation } from '@/ai/flows/chat';
 import { ToolRequestPart } from 'genkit/generate';
 import { logError } from '@/lib/server-logger';
 
+interface LogEntry {
+    timestamp: string;
+    message: string;
+    context?: any;
+}
 
 interface TravellingCameraState {
     travellingCameraActive: boolean;
@@ -51,6 +56,7 @@ interface WorldState extends TravellingCameraState, ChatState {
   isWireframe: boolean;
   usePlasticTrees: boolean;
   isFisheye: boolean;
+  uiErrors: LogEntry[];
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
@@ -81,6 +87,7 @@ interface WorldState extends TravellingCameraState, ChatState {
   unfreezeWorld: () => void;
   generateNewWorld: () => void;
   applyWorldModifications: (modifications: any) => void;
+  logUiError: (message: string, context?: any) => void;
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
@@ -141,6 +148,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
     isWireframe: false,
     usePlasticTrees: false,
     isFisheye: false,
+    uiErrors: [],
     // Travelling Camera State
     travellingCameraActive: false,
     targetCarId: null,
@@ -443,6 +451,17 @@ export const useWorldState = create<WorldState>((set, get) => ({
         });
     },
 
+    logUiError: (message, context) => {
+        const newLog: LogEntry = {
+          timestamp: new Date().toISOString(),
+          message,
+          context,
+        };
+        set(state => ({
+          uiErrors: [newLog, ...state.uiErrors].slice(0, 50)
+        }));
+    },
+
     // Chat Actions
     toggleChat: () => set(state => ({ isChatOpen: !state.isChatOpen })),
     setChatInput: (input) => set({ chatInput: input }),
@@ -474,8 +493,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
         
         const response = JSON.parse(responseString);
         
-        if (!response.candidates || response.candidates.length === 0) {
-            throw new Error("The AI model returned an empty response. This may be due to safety filters or an internal error.");
+        if (!response) {
+            throw new Error("The AI model returned an empty response.");
         }
         
         const content = response.candidates[0].message.content;
@@ -504,10 +523,12 @@ export const useWorldState = create<WorldState>((set, get) => ({
     
       } catch (error: any) {
         const errorContext = {
-            history: fullHistory,
+            history,
+            worldConfig,
             error: error.message || error,
         };
         await logError('Error in chat flow', errorContext);
+        console.error('Error in chat flow. The following context was sent to the AI:', errorContext);
         addChatMessage({
           id: uuidv4(),
           role: 'model',
@@ -518,4 +539,3 @@ export const useWorldState = create<WorldState>((set, get) => ({
       }
     },
   }));
-
