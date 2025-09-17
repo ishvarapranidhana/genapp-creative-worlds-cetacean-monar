@@ -8,8 +8,8 @@ const randomIntInRange = (min: number, max: number) => Math.floor(randomInRange(
 
 const createBlock = (
   position: [number, number, number],
-  color?: [number, number, number, number],
-  scale: [number, number, number] = [1, 1, 1]
+  scale: [number, number, number],
+  color?: [number, number, number, number]
 ): Shape => {
   return {
     uuid: uuidv4(),
@@ -35,7 +35,9 @@ const buildHouse = (
     : [0.2, 0.3, 0.7, 1.0]; // Blue-ish
 
   // Build walls with non-uniform blocks
+  let currentY = 0;
   for (let y = 0; y < height; y++) {
+    const blockHeight = randomInRange(0.8, 1.2);
     for (let x = -width / 2; x <= width / 2; x++) {
       for (let z = -depth / 2; z <= depth / 2; z++) {
         // Only create blocks for the outer walls
@@ -47,28 +49,37 @@ const buildHouse = (
           const isWindowAreaRight = x === width / 2 && y >= 2 && y <= 3 && z >= -2 && z <= 2;
           if (isWindowAreaRight) continue;
 
-          const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), randomInRange(0.8, 1.2), randomInRange(0.8, 1.2)];
-          objects.push(createBlock([x, y + 0.5, z], wallColor, blockScale));
+          const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), blockHeight, randomInRange(0.8, 1.2)];
+          objects.push(createBlock([x, currentY + blockHeight / 2, z], blockScale, wallColor));
         }
       }
     }
+    currentY += blockHeight;
   }
+  const wallHeight = currentY;
 
   // Build V-shaped roof
-  const roofHeight = Math.ceil(width / 2);
-  for (let y = 0; y < roofHeight; y++) {
+  const roofSlopeHeight = Math.ceil(width / 2);
+  let roofY = wallHeight;
+  for (let y = 0; y < roofSlopeHeight; y++) {
+    const blockHeight = randomInRange(0.8, 1.2);
     for (let z = -depth / 2; z <= depth / 2; z++) {
       const leftX = -width / 2 + y;
       const rightX = width / 2 - y;
-      const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), randomInRange(0.8, 1.2), randomInRange(0.8, 1.2)];
-      objects.push(createBlock([leftX, height + y + 0.5, z], roofColor, blockScale));
+      const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), blockHeight, randomInRange(0.8, 1.2)];
+      
+      const posLeft: [number, number, number] = [leftX, roofY + blockHeight / 2, z];
+      objects.push(createBlock(posLeft, blockScale, roofColor));
+      
       if (leftX !== rightX) {
-        objects.push(createBlock([rightX, height + y + 0.5, z], roofColor, blockScale));
+        const posRight: [number, number, number] = [rightX, roofY + blockHeight / 2, z];
+        objects.push(createBlock(posRight, blockScale, roofColor));
       }
     }
+    roofY += blockHeight;
   }
 
-  const dimensions = { width, depth, height: height + roofHeight };
+  const dimensions = { width, depth, height: roofY };
   return { objects, dimensions };
 };
 
@@ -80,20 +91,25 @@ const buildTree = (
 
   const trunkColor: [number, number, number, number] = [0.4, 0.25, 0.15, 1.0];
   const leavesColor: [number, number, number, number] = [0.2, 0.6, 0.2, 1.0];
+  const scale: [number, number, number] = [1, 1, 1];
 
   // Build trunk
+  let currentY = 0;
   for (let y = 0; y < trunkHeight; y++) {
-    objects.push(createBlock([0, y + 0.5, 0], trunkColor));
+    objects.push(createBlock([0, currentY + scale[1] / 2, 0], scale, trunkColor));
+    currentY += scale[1];
   }
 
   // Build canopy (a sphere-like shape), only the outer shell
+  const canopyBaseY = currentY;
   for (let y = -canopyRadius; y <= canopyRadius; y++) {
     for (let x = -canopyRadius; x <= canopyRadius; x++) {
       for (let z = -canopyRadius; z <= canopyRadius; z++) {
         const dist = Math.sqrt(x*x + y*y + z*z);
         // Only create a block if it's on the surface of the sphere
         if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
-          objects.push(createBlock([x, y + trunkHeight + canopyRadius + 0.5, z], leavesColor));
+          const finalY = canopyBaseY + canopyRadius + y + scale[1] / 2;
+          objects.push(createBlock([x, finalY, z], scale, leavesColor));
         }
       }
     }
@@ -112,10 +128,10 @@ const buildCar = (
     const s = scale[0]; // Cube size
 
     const bodyColor: [number, number, number, number] = [randomInRange(0.5, 0.9), randomInRange(0.1, 0.4), randomInRange(0.1, 0.4), 1.0];
-    const wheelColor: [number, number, number, number] = [0.1, 0.1, 0.1, 1.0];
-    const glassColor: [number, number, number, number] = [0.6, 0.8, 1.0, 0.7];
-    const lightColor: [number, number, number, number] = [1.0, 1.0, 0.6, 1.0];
-    const brakeLightColor: [number, number, number, number] = [1.0, 0.2, 0.2, 1.0];
+    const wheelColor: [number, number_class, number_class] = [0.1, 0.1, 0.1, 1.0];
+    const glassColor: [number, number_class, number_class] = [0.6, 0.8, 1.0, 0.7];
+    const lightColor: [number, number_class, number_class] = [1.0, 1.0, 0.6, 1.0];
+    const brakeLightColor: [number, number_class, number_class] = [1.0, 0.2, 0.2, 1.0];
 
     // All dimensions are in terms of small cubes
     const width = baseWidth * 2;
@@ -127,7 +143,7 @@ const buildCar = (
         for (let x = -width / 2; x <= width / 2; x++) {
             for (let z = -depth / 2; z <= depth / 2; z++) {
                 if(y === 0 || y === height -1 || x === -width/2 || x === width/2 || z === -depth/2 || z === depth/2) {
-                    objects.push(createBlock([x * s, y * s + 0.5, z * s], bodyColor, scale));
+                    objects.push(createBlock([x * s, y * s + s / 2, z * s], scale, bodyColor));
                 }
             }
         }
@@ -147,20 +163,19 @@ const buildCar = (
                 // Only create the shell of the cabin
                 if(y === height || y === height + cabinHeight - 1 || x === -cabinWidth/2 || x === cabinWidth/2 || z === -cabinDepth/2 + 2 || z === cabinDepth/2 + 2) {
                     if (isWindshield || isRearWindow || isSideWindow) {
-                        objects.push(createBlock([x * s, y * s + 0.5, z * s], glassColor, scale));
+                        objects.push(createBlock([x * s, y * s + s / 2, z * s], scale, glassColor));
                     } else {
-                        objects.push(createBlock([x * s, y * s + 0.5, z * s], bodyColor, scale));
+                        objects.push(createBlock([x * s, y * s + s / 2, z * s], scale, bodyColor));
                     }
                 }
             }
         }
     }
 
-
     // Wheels (make them larger, 2x2x1 small cubes)
     const wheelDepth = 1;
     const wheelRadius = 1;
-    const wheelY = 0.5; // Start wheels at y=0.5
+    const wheelY = s / 2;
     const wheelXOffset = width / 2 + wheelDepth;
     const wheelZOffset = depth/2 - 2;
 
@@ -181,19 +196,19 @@ const buildCar = (
                          (pos[1]/s + wy) * s,
                          (pos[2]/s + wx) * s,
                      ];
-                     objects.push(createBlock(finalPos, wheelColor, scale));
+                     objects.push(createBlock(finalPos, scale, wheelColor));
                  }
             }
         }
     }
 
     // Headlights
-    objects.push(createBlock([(width/2-1)*s, s + 0.5, (depth/2 + 1)*s], lightColor, scale));
-    objects.push(createBlock([(-width/2+1)*s, s + 0.5, (depth/2 + 1)*s], lightColor, scale));
+    objects.push(createBlock([(width/2-1)*s, s + s / 2, (depth/2 + 1)*s], scale, lightColor));
+    objects.push(createBlock([(-width/2+1)*s, s + s / 2, (depth/2 + 1)*s], scale, lightColor));
 
     // Brake lights
-    objects.push(createBlock([(width/2-1)*s, s + 0.5, (-depth/2 - 1)*s], brakeLightColor, scale));
-    objects.push(createBlock([(-width/2+1)*s, s + 0.5, (-depth/2 - 1)*s], brakeLightColor, scale));
+    objects.push(createBlock([(width/2-1)*s, s + s / 2, (-depth/2 - 1)*s], scale, brakeLightColor));
+    objects.push(createBlock([(-width/2+1)*s, s + s / 2, (-depth/2 - 1)*s], scale, brakeLightColor));
     
     const dimensions = { width: (width + 2 * wheelDepth) * s, depth: depth * s, height: (height + cabinHeight) * s };
     return { objects, dimensions };
