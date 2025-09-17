@@ -94,6 +94,7 @@ const Scene: React.FC = () => {
             uuid: layout.uuid,
             position: layout.position,
             rotation: layout.rotation,
+            scale: layout.scale,
             buildingGeometry,
             roofGeometry
         };
@@ -171,6 +172,7 @@ const Scene: React.FC = () => {
                 key={geom.uuid} 
                 position={geom.position}
                 rotation={geom.rotation}
+                scale={geom.scale}
                 buildingGeometry={geom.buildingGeometry} 
                 roofGeometry={geom.roofGeometry} 
               />

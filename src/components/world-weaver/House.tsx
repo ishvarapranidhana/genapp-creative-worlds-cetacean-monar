@@ -7,11 +7,12 @@ interface HouseProps {
   roofGeometry: THREE.BufferGeometry;
   position: [number, number, number];
   rotation: [number, number, number];
+  scale: [number, number, number];
 }
 
-export const House: React.FC<HouseProps> = ({ buildingGeometry, roofGeometry, position, rotation }) => {
+export const House: React.FC<HouseProps> = ({ buildingGeometry, roofGeometry, position, rotation, scale }) => {
   return (
-    <group position={position} rotation={rotation}>
+    <group position={position} rotation={rotation} scale={scale}>
       <mesh geometry={buildingGeometry} castShadow receiveShadow>
         <meshStandardMaterial color="#d1d5db" roughness={0.6} metalness={0.1} />
       </mesh>
