@@ -1,6 +1,7 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import { Cluster, InkexObject, Shape } from './world-types';
+import * as THREE from 'three';
 
 // Helper function to get random number in a range
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
@@ -22,107 +23,26 @@ const createBlock = (
   };
 };
 
+// NOTE: This is a temporary stable version to fix a server startup loop.
+// The complex mesh generation will be re-implemented.
 const buildHouse = (
   width: number,
   depth: number,
   height: number
 ): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
   const objects: InkexObject[] = [];
-
-  const wallColor: [number, number, number, number] = [0.85, 0.78, 0.7, 1.0];
-  const roofColor: [number, number, number, number] = Math.random() > 0.5 
-    ? [0.7, 0.2, 0.2, 1.0] // Red-ish
-    : [0.2, 0.3, 0.7, 1.0]; // Blue-ish
-
-  // Build walls with non-uniform blocks
-  let wallHeight = 0;
-  for (let y = 0; y < height; y++) {
-    const blockHeight = 1.0;
-    let currentY = y * blockHeight;
-    for (let x = -width / 2; x <= width / 2; x++) {
-      for (let z = -depth / 2; z <= depth / 2; z++) {
-        // Only create blocks for the outer walls
-        if (x === -width / 2 || x === width / 2 || z === -depth / 2 || z === depth / 2) {
-          const isDoorArea = z === depth / 2 && y >= 0 && y <= 2 && x >= -1 && x <= 1;
-          if (isDoorArea) continue;
-          const isWindowAreaLeft = x === -width / 2 && y >= 2 && y <= 3 && z >= -2 && z <= 2;
-          if (isWindowAreaLeft) continue;
-          const isWindowAreaRight = x === width / 2 && y >= 2 && y <= 3 && z >= -2 && z <= 2;
-          if (isWindowAreaRight) continue;
-
-          const blockScale: [number, number, number] = [1.0, blockHeight, 1.0];
-          objects.push(createBlock([x, currentY + blockHeight / 2, z], blockScale, wallColor));
-        }
-      }
-    }
-    wallHeight = (y + 1) * blockHeight;
-  }
-
-  // Build V-shaped roof
-  let roofY = wallHeight;
-  const roofSlopeHeight = Math.ceil(width / 2);
-  for (let y = 0; y < roofSlopeHeight; y++) {
-    const blockHeight = 1.0;
-    for (let z = -depth / 2; z <= depth / 2; z++) {
-      const leftX = -width / 2 + y;
-      const rightX = width / 2 - y;
-      const blockScale: [number, number, number] = [1.0, blockHeight, 1.0];
-      
-      const posLeft: [number, number, number] = [leftX, roofY + blockHeight / 2, z];
-      objects.push(createBlock(posLeft, blockScale, roofColor));
-      
-      if (leftX !== rightX) {
-        const posRight: [number, number, number] = [rightX, roofY + blockHeight / 2, z];
-        objects.push(createBlock(posRight, blockScale, roofColor));
-      }
-    }
-    roofY += blockHeight;
-  }
-
-  const dimensions = { width, depth, height: roofY };
-  return { objects, dimensions };
+  objects.push(createBlock([0, height/2, 0], [width, height, depth]));
+  return { objects, dimensions: { width, depth, height } };
 };
 
 const buildTree = (
   trunkHeight: number,
   canopyRadius: number
 ): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
-  const objects: InkexObject[] = [];
-
-  const trunkColor: [number, number, number, number] = [0.4, 0.25, 0.15, 1.0];
-  const leavesColor: [number, number, number, number] = [0.2, 0.6, 0.2, 1.0];
-  const scale: [number, number, number] = [1, 1, 1];
-
-  // Build trunk
-  let currentY = 0;
-  for (let y = 0; y < trunkHeight; y++) {
-    const blockHeight = scale[1];
-    objects.push(createBlock([0, currentY + blockHeight / 2, 0], scale, trunkColor));
-    currentY += blockHeight;
-  }
-
-  // Build canopy (a sphere-like shape), only the outer shell
-  const canopyBaseY = currentY;
-  for (let y = 0; y <= canopyRadius * 2; y++) {
-    for (let x = -canopyRadius; x <= canopyRadius; x++) {
-      for (let z = -canopyRadius; z <= canopyRadius; z++) {
-        const relativeX = x;
-        const relativeY = y - canopyRadius;
-        const relativeZ = z;
-        const dist = Math.sqrt(relativeX*relativeX + relativeY*relativeY + relativeZ*relativeZ);
-        
-        if (dist >= canopyRadius - 1 && dist <= canopyRadius) {
-          const blockHeight = scale[1];
-          const finalY = canopyBaseY + relativeY + blockHeight / 2;
-          if (finalY >= canopyBaseY) { // Ensure canopy blocks are above the trunk top
-            objects.push(createBlock([x, finalY, z], scale, leavesColor));
-          }
-        }
-      }
-    }
-  }
-  const dimensions = { width: canopyRadius * 2, depth: canopyRadius * 2, height: trunkHeight + canopyRadius * 2 };
-  return { objects, dimensions };
+    const objects: InkexObject[] = [];
+    objects.push(createBlock([0, trunkHeight / 2, 0], [1, trunkHeight, 1]));
+    objects.push(createBlock([0, trunkHeight + canopyRadius, 0], [canopyRadius*2, canopyRadius*2, canopyRadius*2]));
+    return { objects, dimensions: { width: canopyRadius * 2, depth: canopyRadius * 2, height: trunkHeight + canopyRadius * 2 } };
 };
 
 const buildCar = (
@@ -131,104 +51,10 @@ const buildCar = (
   baseHeight: number
 ): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
     const objects: InkexObject[] = [];
-    const scale: [number, number, number] = [0.5, 0.5, 0.5];
-    const s = scale[0]; // Cube size
-
-    const bodyColor: [number, number, number, number] = [randomInRange(0.5, 0.9), randomInRange(0.1, 0.4), randomInRange(0.1, 0.4), 1.0];
-    const wheelColor: [number, number, number, number] = [0.1, 0.1, 0.1, 1.0];
-    const glassColor: [number, number, number, number] = [0.6, 0.8, 1.0, 0.7];
-    const lightColor: [number, number, number, number] = [1.0, 1.0, 0.6, 1.0];
-    const brakeLightColor: [number, number, number, number] = [1.0, 0.2, 0.2, 1.0];
-
-    // All dimensions are in terms of small cubes
-    const width = baseWidth * 2;
-    const depth = baseDepth * 2;
-    const height = baseHeight * 2;
-
-    let currentY = 0;
-
-    // Body base - only the outer shell
-    for (let y = 0; y < height; y++) {
-        const blockHeight = scale[1];
-        for (let x = -width / 2; x <= width / 2; x++) {
-            for (let z = -depth / 2; z <= depth / 2; z++) {
-                if(y === 0 || y === height -1 || x === -width/2 || x === width/2 || z === -depth/2 || z === depth/2) {
-                    objects.push(createBlock([x * s, currentY + blockHeight / 2, z * s], scale, bodyColor));
-                }
-            }
-        }
-        currentY += blockHeight;
-    }
-
-    // Cabin
-    const cabinWidth = width - 2;
-    const cabinDepth = depth - 4;
-    const cabinHeight = height;
-    let cabinY = currentY;
-    for (let y = 0; y < cabinHeight; y++) {
-        const blockHeight = scale[1];
-        for (let x = -cabinWidth / 2; x <= cabinWidth / 2; x++) {
-            for (let z = -cabinDepth/2 + 2; z <= cabinDepth / 2 + 2; z++) {
-                const isWindshield = z === cabinDepth/2 + 2 && y >= 0 && y < cabinHeight -1;
-                const isRearWindow = z === -cabinDepth/2 + 2 && y >= 0 && y < cabinHeight -1;
-                const isSideWindow = (x === -cabinWidth/2 || x === cabinWidth/2) && y >= 0 && y < cabinHeight - 1;
-                
-                // Only create the shell of the cabin
-                if(y === 0 || y === cabinHeight - 1 || x === -cabinWidth/2 || x === cabinWidth/2 || z === -cabinDepth/2 + 2 || z === cabinDepth/2 + 2) {
-                    if (isWindshield || isRearWindow || isSideWindow) {
-                        objects.push(createBlock([x * s, cabinY + blockHeight / 2, z * s], scale, glassColor));
-                    } else {
-                        objects.push(createBlock([x * s, cabinY + blockHeight / 2, z * s], scale, bodyColor));
-                    }
-                }
-            }
-        }
-        cabinY += blockHeight;
-    }
-
-    // Wheels (make them larger, 2x2x1 small cubes)
-    const wheelDepth = 1;
-    const wheelRadius = 1;
-    const wheelY = 0.5 * scale[1];
-    const wheelXOffset = width / 2 + wheelDepth;
-    const wheelZOffset = depth/2 - 2;
-
-    const wheelPositions = [
-        [wheelXOffset, wheelY, wheelZOffset],
-        [wheelXOffset, wheelY, -wheelZOffset],
-        [-wheelXOffset, wheelY, wheelZOffset],
-        [-wheelXOffset, wheelY, -wheelZOffset],
-    ];
-
-    for(const pos of wheelPositions) {
-        for(let wx = -wheelRadius; wx <= wheelRadius; wx++) {
-            for(let wy = -wheelRadius; wy <= wheelRadius; wy++) {
-                if(wx*wx + wy*wy > wheelRadius * wheelRadius) continue;
-                 for(let wz = -wheelDepth/2; wz <= wheelDepth/2; wz++) {
-                     const finalPos: [number,number,number] = [
-                         (Math.sign(pos[0]) * (Math.abs(pos[0]/s) + wz)) * s,
-                         (pos[1] / scale[1] + wy) * scale[1],
-                         (pos[2]/s + wx) * s,
-                     ];
-                     objects.push(createBlock(finalPos, scale, wheelColor));
-                 }
-            }
-        }
-    }
-
-    const headlightY = 0.5 * scale[1];
-
-    // Headlights
-    objects.push(createBlock([(width/2-1)*s, headlightY, (depth/2 + 1)*s], scale, lightColor));
-    objects.push(createBlock([(-width/2+1)*s, headlightY, (depth/2 + 1)*s], scale, lightColor));
-
-    // Brake lights
-    objects.push(createBlock([(width/2-1)*s, headlightY, (-depth/2 - 1)*s], scale, brakeLightColor));
-    objects.push(createBlock([(-width/2+1)*s, headlightY, (-depth/2 - 1)*s], scale, brakeLightColor));
-    
-    const dimensions = { width: (width + 2 * wheelDepth) * s, depth: depth * s, height: cabinY };
-    return { objects, dimensions };
+     objects.push(createBlock([0, baseHeight / 2, 0], [baseWidth, baseHeight, baseDepth]));
+    return { objects, dimensions: { width: baseWidth, depth: baseDepth, height: baseHeight } };
 };
+
 
 type PlacedObject = {
   x: number;
@@ -256,9 +82,9 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
   const placementGridSize = 40; 
   const lotSize = 35; 
 
-  const numTrees = randomIntInRange(120, 200);
-  const numHouses = randomIntInRange(40, 80);
-  const numCars = randomIntInRange(50, 80);
+  const numTrees = randomIntInRange(240, 400);
+  const numHouses = randomIntInRange(80, 160);
+  const numCars = randomIntInRange(100, 160);
   const totalObjects = numTrees + numHouses + numCars;
   let placedCount = 0;
 
