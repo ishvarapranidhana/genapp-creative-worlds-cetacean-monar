@@ -1,11 +1,12 @@
 
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode } from '../lib/world-types';
+import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode, Shape } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
 import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator';
 import * as THREE from 'three';
 import { continueConversation } from '@/ai/flows/chat';
+import { ToolRequestPart } from 'genkit/generate';
 
 
 interface TravellingCameraState {
@@ -78,6 +79,7 @@ interface WorldState extends TravellingCameraState, ChatState {
   freezeWorld: () => void;
   unfreezeWorld: () => void;
   generateNewWorld: () => void;
+  applyWorldModifications: (modifications: any) => void;
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
@@ -410,47 +412,102 @@ export const useWorldState = create<WorldState>((set, get) => ({
       }
     },
 
+    applyWorldModifications: (modifications) => {
+        set((state) => {
+            if (!state.configuration) return {};
+            const newConfig = JSON.parse(JSON.stringify(state.configuration));
+
+            const newColor = new THREE.Color(modifications.color);
+            const newColorRgba: [number, number, number, number] = [newColor.r, newColor.g, newColor.b, 1.0];
+
+            const modifyObject = (obj: InkexObject) => {
+                if (obj.type === 'shape') {
+                    const shape = obj as Shape;
+                    if (modifications.objectType === 'all' || shape.shapeType === modifications.objectType) {
+                        shape.colorRGBA = newColorRgba;
+                    }
+                }
+            };
+            
+            const traverseClusters = (cluster: Cluster) => {
+                cluster.objects.forEach(modifyObject);
+                cluster.clusters.forEach(traverseClusters);
+            };
+
+            newConfig.extension.levels.forEach((level: Level) => {
+                level.clusters.forEach(traverseClusters);
+            });
+
+            return { configuration: newConfig };
+        });
+    },
+
     // Chat Actions
     toggleChat: () => set(state => ({ isChatOpen: !state.isChatOpen })),
     setChatInput: (input) => set({ chatInput: input }),
     addChatMessage: (message) => set(state => ({ chatMessages: [...state.chatMessages, message] })),
     sendChatMessage: async () => {
-      const { chatInput, chatMessages } = get();
+      const { chatInput, addChatMessage, applyWorldModifications } = get();
       if (!chatInput.trim()) return;
-
+    
       set({ isChatProcessing: true });
-
-      const userMessage: ChatMessage = {
-        id: uuidv4(),
-        role: 'user',
-        text: chatInput,
-      };
-      set(state => ({
-        chatMessages: [...state.chatMessages, userMessage],
-        chatInput: '',
-      }));
-
+    
+      const userMessage: ChatMessage = { id: uuidv4(), role: 'user', text: chatInput };
+      addChatMessage(userMessage);
+      set({ chatInput: '' });
+    
       try {
-        const response = await continueConversation(chatMessages.slice(1).map(m => ({ role: m.role, content: [{text: m.text}] })));
-        
-        const modelMessage: ChatMessage = {
-            id: uuidv4(),
-            role: 'model',
-            text: response,
-        };
-        set(state => ({
-            chatMessages: [...state.chatMessages, modelMessage],
-        }));
+        const history = get().chatMessages.map(m => ({ role: m.role, content: [{ text: m.text }] }));
+        const response = await continueConversation(history);
+    
+        // The 'response' is a string that can contain both text and tool calls.
+        // We need to parse it to handle both.
+        // A simple assumption: if it's a JSON object, it's a tool call. Otherwise, it's text.
+        let modelResponseText = '';
+        let toolCalls: any[] = [];
+    
+        try {
+            // Attempt to parse the entire response as a JSON array of parts
+            const parts = JSON.parse(response);
+            parts.forEach((part: any) => {
+                if (part.text) {
+                    modelResponseText += part.text;
+                }
+                if (part.toolRequest) {
+                    toolCalls.push(part.toolRequest);
+                }
+            });
+        } catch (e) {
+            // If parsing fails, treat the whole thing as a text response
+            modelResponseText = response;
+        }
+
+        // Process tool calls
+        if (toolCalls.length > 0) {
+            for (const toolCall of toolCalls) {
+                if (toolCall.name === 'updateWorld') {
+                    applyWorldModifications(toolCall.input);
+                }
+            }
+        }
+    
+        // If there's any conversational text from the model, add it to the chat
+        if (modelResponseText.trim()) {
+            const modelMessage: ChatMessage = {
+                id: uuidv4(),
+                role: 'model',
+                text: modelResponseText.trim(),
+            };
+            addChatMessage(modelMessage);
+        }
+    
       } catch (error) {
         console.error("Error in chat flow:", error);
-        const errorMessage: ChatMessage = {
-            id: uuidv4(),
-            role: 'model',
-            text: 'Sorry, I encountered an error. Please try again.',
-        };
-        set(state => ({
-            chatMessages: [...state.chatMessages, errorMessage],
-        }));
+        addChatMessage({
+          id: uuidv4(),
+          role: 'model',
+          text: 'Sorry, I encountered an error. Please try again.',
+        });
       } finally {
         set({ isChatProcessing: false });
       }
