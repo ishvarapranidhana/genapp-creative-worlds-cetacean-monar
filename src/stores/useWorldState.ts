@@ -36,7 +36,7 @@ interface WorldState {
   freezeWorld: () => void;
   unfreezeWorld: () => void;
   generateNewWorld: (initialLoad?: boolean) => void;
-  regenerateWithCircularClusters: () => void;
+  regenerateWithCircularClusters: (config?: WorldConfiguration) => WorldConfiguration | null;
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
@@ -242,7 +242,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   }),
 
   generateNewWorld: (initialLoad = false) => {
-    const { configuration, worldMode, clusterSeparation } = get();
+    const { configuration, worldMode } = get();
     
     // For the very first load, just set up an empty world quickly.
     if (initialLoad) {
@@ -259,8 +259,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
         const newWorld = createDefaultWorld(activeLayers, worldMode);
         
         if (worldMode === 'abstract') {
-            const regeneratedState = get().regenerateWithCircularClusters();
-            set(regeneratedState);
+            const finalWorld = get().regenerateWithCircularClusters(newWorld);
+            set({ configuration: finalWorld });
         } else if (worldMode === 'builder') {
             const builderClusters = houseGenerator.generateScene();
             
@@ -286,12 +286,14 @@ export const useWorldState = create<WorldState>((set, get) => ({
     }, 50);
   },
 
-  regenerateWithCircularClusters: () => {
+  regenerateWithCircularClusters: (config) => {
     const state = get();
-    if (!state.configuration || state.configuration.frozen || state.worldMode !== 'abstract') return state;
+    const activeConfig = config || state.configuration;
+    
+    if (!activeConfig || activeConfig.frozen || state.worldMode !== 'abstract') return activeConfig;
     
     const { clusterSeparation } = state;
-    const newLevels = state.configuration.extension.levels.map((level, levelIndex) => {
+    const newLevels = activeConfig.extension.levels.map((level, levelIndex) => {
       if (!level.levelParameters.enabled) {
         return { ...level, clusters: [] };
       }
@@ -323,14 +325,12 @@ export const useWorldState = create<WorldState>((set, get) => ({
     });
 
     return {
-      configuration: {
-        ...state.configuration,
-        extension: {
-          ...state.configuration.extension,
-          levels: newLevels,
-        },
-        timestamp: new Date().toISOString(),
+      ...activeConfig,
+      extension: {
+        ...activeConfig.extension,
+        levels: newLevels,
       },
+      timestamp: new Date().toISOString(),
     };
   },
 }));
