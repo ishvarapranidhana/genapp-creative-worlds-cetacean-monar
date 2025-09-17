@@ -12,7 +12,6 @@ const wheelGeometry = new THREE.CylinderGeometry(0.14 * 0.7, 0.14 * 0.7, 0.07 * 
 
 const baseWheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
 const baseCabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
-const transparentCabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.2 });
 
 export interface CarData {
   id: string;
@@ -33,9 +32,8 @@ const worldBoundary = 150;
 export const Car: React.FC<CarProps> = ({ carData }) => {
   const { id, initialPosition, color } = carData;
   const groupRef = useRef<THREE.Group>(null);
-  const { clusterSeparation, houseLayouts, treeLayouts, selectedObject, isManualCarControl, manualControlCarId, carControlState, setCarState, setSelectedObject } = useWorldState();
+  const { clusterSeparation, houseLayouts, treeLayouts, selectedObject, setSelectedObject } = useWorldState();
   const isSelected = selectedObject === id;
-  const isControlled = isManualCarControl && manualControlCarId === id;
 
   const baseCarMaterial = useMemo(() => new THREE.MeshStandardMaterial({
     color: color,
@@ -45,9 +43,7 @@ export const Car: React.FC<CarProps> = ({ carData }) => {
 
   const carMaterial = useWireframeMaterial(baseCarMaterial, isSelected);
   const wheelMaterial = useWireframeMaterial(baseWheelMaterial, isSelected);
-  
-  const activeCabinMaterial = useMemo(() => isControlled ? transparentCabinMaterial : baseCabinMaterial, [isControlled]);
-  const cabinMaterial = useWireframeMaterial(activeCabinMaterial, isSelected);
+  const cabinMaterial = useWireframeMaterial(baseCabinMaterial, isSelected);
 
   const speed = useMemo(() => Math.random() * 5 + 5, []);
   const direction = useRef(new THREE.Vector3(0, 0, 1));
@@ -107,146 +103,117 @@ export const Car: React.FC<CarProps> = ({ carData }) => {
     
     if (!groupRef.current) return;
     
-    if (isControlled) {
-      // Manual control logic
-      const { forward, backward, left, right } = carControlState;
-      const effectiveSpeed = 12; // A bit faster for manual control
-      const turnSpeed = 2.5;
+    // AI control logic
+    if (isTurning.current) return;
 
-      if (left) {
-        groupRef.current.rotation.y += turnSpeed * delta;
-      }
-      if (right) {
-        groupRef.current.rotation.y -= turnSpeed * delta;
-      }
+    const moveDelta = direction.current.clone().multiplyScalar(speed * delta);
+    const nextPosition = groupRef.current.position.clone().add(moveDelta);
+    
+    if (Math.abs(nextPosition.x) > worldBoundary || Math.abs(nextPosition.z) > worldBoundary) {
+        isTurning.current = true;
+        const turnAngle = Math.PI; // 180-degree turn
+        
+        const startRotation = groupRef.current.rotation.clone();
+        const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
 
-      direction.current.set(0, 0, 1).applyQuaternion(groupRef.current.quaternion);
-      let moveDelta = 0;
-      if (forward) {
-        moveDelta = effectiveSpeed * delta;
-      }
-      if (backward) {
-        moveDelta = -effectiveSpeed * delta * 0.7; // Slower reverse
-      }
-
-      const moveVector = direction.current.clone().multiplyScalar(moveDelta);
-      groupRef.current.position.add(moveVector);
-
-      setCarState(id, groupRef.current.position, groupRef.current.quaternion);
-
-    } else {
-      // AI control logic
-      if (isTurning.current) return;
-
-      const moveDelta = direction.current.clone().multiplyScalar(speed * delta);
-      const nextPosition = groupRef.current.position.clone().add(moveDelta);
-      
-      if (Math.abs(nextPosition.x) > worldBoundary || Math.abs(nextPosition.z) > worldBoundary) {
-          isTurning.current = true;
-          const turnAngle = Math.PI; // 180-degree turn
-          
-          const startRotation = groupRef.current.rotation.clone();
-          const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
-
-          new TWEEN.Tween({ y: startRotation.y })
-            .to({ y: endRotation.y }, 700)
-            .easing(TWEEN.Easing.Quadratic.Out)
-            .onUpdate(({ y }) => {
-              if (groupRef.current) {
-                groupRef.current.rotation.y = y;
-              }
-            })
-            .onComplete(() => {
-              if (groupRef.current) {
-                groupRef.current.rotation.y = endRotation.y;
-                direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
-                lastTurnPosition.current.copy(groupRef.current.position);
-                isTurning.current = false;
-              }
-            })
-            .start(state.clock.elapsedTime * 1000);
-          return;
-      }
-
-      if (checkCollisions(nextPosition)) {
-          isTurning.current = true;
-          const turnAngle = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2;
-          
-          const startRotation = groupRef.current.rotation.clone();
-          const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
-
-          new TWEEN.Tween({ y: startRotation.y })
-            .to({ y: endRotation.y }, 500)
-            .easing(TWEEN.Easing.Quadratic.Out)
-            .onUpdate(({ y }) => {
-              if (groupRef.current) {
-                groupRef.current.rotation.y = y;
-              }
-            })
-            .onComplete(() => {
-              if (groupRef.current) {
-                groupRef.current.rotation.y = endRotation.y;
-                direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
-                lastTurnPosition.current.copy(groupRef.current.position);
-                isTurning.current = false;
-              }
-            })
-            .start(state.clock.elapsedTime * 1000);
-
-          return;
-      }
-
-      groupRef.current.position.copy(nextPosition);
-
-
-      const gridCell = clusterSeparation;
-      const distSinceLastTurn = groupRef.current.position.distanceTo(lastTurnPosition.current);
-
-      if (distSinceLastTurn > gridCell / 2) {
-          const isAtIntersectionX = Math.abs(groupRef.current.position.x % gridCell) < 0.5;
-          const isAtIntersectionZ = Math.abs(groupRef.current.position.z % gridCell) < 0.5;
-
-          if (isAtIntersectionX && isAtIntersectionZ) {
-            const snappedX = Math.round(groupRef.current.position.x / gridCell) * gridCell;
-            const snappedZ = Math.round(groupRef.current.position.z / gridCell) * gridCell;
-            groupRef.current.position.x = snappedX;
-            groupRef.current.position.z = snappedZ;
-
-            const choice = Math.random();
-            let turnAngle = 0;
-
-            if (choice < 0.33) {
-              turnAngle = Math.PI / 2;
-            } else if (choice < 0.66) {
-              turnAngle = -Math.PI / 2;
+        new TWEEN.Tween({ y: startRotation.y })
+          .to({ y: endRotation.y }, 700)
+          .easing(TWEEN.Easing.Quadratic.Out)
+          .onUpdate(({ y }) => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = y;
             }
-            
-            if (turnAngle !== 0) {
-              isTurning.current = true;
-              
-              const startRotation = groupRef.current.rotation.clone();
-              const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
-
-              new TWEEN.Tween({ y: startRotation.y })
-                .to({ y: endRotation.y }, 700)
-                .easing(TWEEN.Easing.Quadratic.Out)
-                .onUpdate(({ y }) => {
-                  if (groupRef.current) {
-                    groupRef.current.rotation.y = y;
-                  }
-                })
-                .onComplete(() => {
-                  if (groupRef.current) {
-                    groupRef.current.rotation.y = endRotation.y;
-                    direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
-                    lastTurnPosition.current.copy(groupRef.current.position);
-                    isTurning.current = false;
-                  }
-                })
-                .start(state.clock.elapsedTime * 1000);
+          })
+          .onComplete(() => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = endRotation.y;
+              direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+              lastTurnPosition.current.copy(groupRef.current.position);
+              isTurning.current = false;
             }
+          })
+          .start(state.clock.elapsedTime * 1000);
+        return;
+    }
+
+    if (checkCollisions(nextPosition)) {
+        isTurning.current = true;
+        const turnAngle = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2;
+        
+        const startRotation = groupRef.current.rotation.clone();
+        const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
+
+        new TWEEN.Tween({ y: startRotation.y })
+          .to({ y: endRotation.y }, 500)
+          .easing(TWEEN.Easing.Quadratic.Out)
+          .onUpdate(({ y }) => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = y;
+            }
+          })
+          .onComplete(() => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = endRotation.y;
+              direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+              lastTurnPosition.current.copy(groupRef.current.position);
+              isTurning.current = false;
+            }
+          })
+          .start(state.clock.elapsedTime * 1000);
+
+        return;
+    }
+
+    groupRef.current.position.copy(nextPosition);
+
+
+    const gridCell = clusterSeparation;
+    const distSinceLastTurn = groupRef.current.position.distanceTo(lastTurnPosition.current);
+
+    if (distSinceLastTurn > gridCell / 2) {
+        const isAtIntersectionX = Math.abs(groupRef.current.position.x % gridCell) < 0.5;
+        const isAtIntersectionZ = Math.abs(groupRef.current.position.z % gridCell) < 0.5;
+
+        if (isAtIntersectionX && isAtIntersectionZ) {
+          const snappedX = Math.round(groupRef.current.position.x / gridCell) * gridCell;
+          const snappedZ = Math.round(groupRef.current.position.z / gridCell) * gridCell;
+          groupRef.current.position.x = snappedX;
+          groupRef.current.position.z = snappedZ;
+
+          const choice = Math.random();
+          let turnAngle = 0;
+
+          if (choice < 0.33) {
+            turnAngle = Math.PI / 2;
+          } else if (choice < 0.66) {
+            turnAngle = -Math.PI / 2;
           }
-      }
+          
+          if (turnAngle !== 0) {
+            isTurning.current = true;
+            
+            const startRotation = groupRef.current.rotation.clone();
+            const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
+
+            new TWEEN.Tween({ y: startRotation.y })
+              .to({ y: endRotation.y }, 700)
+              .easing(TWEEN.Easing.Quadratic.Out)
+              .onUpdate(({ y }) => {
+                if (groupRef.current) {
+                  groupRef.current.rotation.y = y;
+                }
+              })
+              .onComplete(() => {
+                if (groupRef.current) {
+                  groupRef.current.rotation.y = endRotation.y;
+                  direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+                  lastTurnPosition.current.copy(groupRef.current.position);
+                  isTurning.current = false;
+                }
+              })
+              .start(state.clock.elapsedTime * 1000);
+          }
+        }
     }
   });
 

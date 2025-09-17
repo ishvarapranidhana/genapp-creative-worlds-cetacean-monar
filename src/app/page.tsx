@@ -5,7 +5,6 @@ import React, { useState, useEffect } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
-import { CarControls } from '../components/world-weaver/CarControls';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
 import { Progress } from '@/components/ui/progress';
@@ -68,9 +67,6 @@ function App() {
         {/* 3D Scene */}
         <Scene3D />
         
-        {/* Car Controls Overlay */}
-        <CarControls />
-
         {/* Configuration Panel */}
         <ConfigPanel />
         
@@ -107,5 +103,3 @@ function App() {
 }
 
 export default App;
-
-    

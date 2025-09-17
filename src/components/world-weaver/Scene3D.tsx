@@ -10,7 +10,6 @@ import { ClusterVisualization } from './ClusterVisualization';
 import { getRandomTexture } from '@/lib/texture-store';
 import { GLBRenderer } from './GLBRenderer';
 import { TravellingCamera } from './TravellingCamera';
-import { ManualCamera } from './ManualCamera';
 import { Button } from '../ui/button';
 import { Car as CarIcon, Box, Droplet, X } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
@@ -296,19 +295,19 @@ const Scene: React.FC = () => {
 };
 
 const SceneContent: React.FC = () => {
-    const { travellingCameraActive, cameraPosition, carDirection, isManualCarControl } = useWorldState();
+    const { travellingCameraActive, cameraPosition, carDirection } = useWorldState();
     const controlsRef = useRef<any>();
     const { camera } = useThree();
 
     useEffect(() => {
-        const active = travellingCameraActive || isManualCarControl;
+        const active = travellingCameraActive;
         if (!active && cameraPosition && carDirection && controlsRef.current) {
             camera.position.fromArray(cameraPosition);
             const newTarget = new THREE.Vector3().fromArray(cameraPosition).add(carDirection);
             controlsRef.current.target.copy(newTarget);
             controlsRef.current.update();
         }
-    }, [travellingCameraActive, isManualCarControl, cameraPosition, carDirection, camera]);
+    }, [travellingCameraActive, cameraPosition, carDirection, camera]);
 
     return (
         <>
@@ -316,7 +315,7 @@ const SceneContent: React.FC = () => {
             <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
             <OrbitControls
                 ref={controlsRef}
-                enabled={!travellingCameraActive && !isManualCarControl}
+                enabled={!travellingCameraActive}
                 enablePan={true}
                 enableZoom={true}
                 enableRotate={true}
@@ -339,13 +338,12 @@ const SceneContent: React.FC = () => {
             </Suspense>
 
             {travellingCameraActive && <TravellingCamera />}
-            {isManualCarControl && <ManualCamera />}
         </>
     );
 }
 
 export const Scene3D: React.FC = () => {
-  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, usePlasticTrees, togglePlasticTrees, isManualCarControl, stopManualCarControl } = useWorldState();
+  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, usePlasticTrees, togglePlasticTrees } = useWorldState();
   
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
@@ -380,16 +378,6 @@ export const Scene3D: React.FC = () => {
         <SceneContent />
       </Canvas>
       <div className="absolute top-4 right-4 z-10 flex gap-2">
-        {isManualCarControl && (
-           <Button 
-              onClick={stopManualCarControl} 
-              variant='destructive'
-              size="icon"
-            >
-              <X className="w-5 h-5" />
-              <span className="sr-only">Exit Driving Mode</span>
-            </Button>
-        )}
         <Button 
           onClick={toggleWireframe} 
           variant={isWireframe ? 'secondary' : 'outline'}
@@ -415,7 +403,6 @@ export const Scene3D: React.FC = () => {
               variant={travellingCameraActive ? 'secondary' : 'outline'}
               size="icon"
               className={travellingCameraActive ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
-              disabled={isManualCarControl}
             >
               <CarIcon className="w-5 h-5" />
               <span className="sr-only">Toggle Travelling Camera</span>
