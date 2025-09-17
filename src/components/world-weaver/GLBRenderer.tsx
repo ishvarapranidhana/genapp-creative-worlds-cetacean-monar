@@ -17,8 +17,6 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
   const { selectedObject, worldMode, isWireframe } = useWorldState();
   const isSelected = selectedObject === 'centerpiece-glb';
 
-  const modelNode = scene.children[0];
-
   useFrame(() => {
     if (groupRef.current && worldMode === 'abstract') {
       groupRef.current.rotation.y += 0.01;
@@ -26,8 +24,8 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
   });
   
   useEffect(() => {
-    if (groupRef.current) {
-      groupRef.current.traverse((child) => {
+    if (scene) {
+      scene.traverse((child) => {
         if (child instanceof THREE.Mesh) {
           const material = child.material as THREE.MeshStandardMaterial;
           if (material) {
@@ -39,7 +37,7 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
         }
       });
     }
-  }, [isSelected, modelNode, isWireframe, scene]);
+  }, [isSelected, isWireframe, scene]);
 
 
   return (
@@ -50,7 +48,7 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
       dispose={null}
       onClick={onClick}
     >
-      {modelNode && (
+      {scene && (
         <primitive object={scene} />
       )}
     </group>

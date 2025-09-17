@@ -136,76 +136,6 @@ const ShapeRenderer: React.FC<{ shape: Shape & { geometry?: THREE.BufferGeometry
 const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: any) => void }> = ({ llmImage, onClick }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const [texture, setTexture] = React.useState<THREE.Texture | null>(null);
-  const { selectedObject, worldMode } = useWorldState();
-  const isSelected = selectedObject === llmImage.uuid;
-
-  React.useEffect(() => {
-    if (llmImage.generatedImageUrl) {
-      const loader = new THREE.TextureLoader();
-      loader.load(llmImage.generatedImageUrl, (loadedTexture) => {
-        setTexture(loadedTexture);
-      });
-    }
-  }, [llmImage.generatedImageUrl]);
-  
-  useEffect(() => {
-    if (meshRef.current && meshRef.current.material) {
-        const mat = meshRef.current.material as THREE.MeshStandardMaterial;
-        mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
-        mat.emissiveIntensity = isSelected ? 0.5 : 0;
-        mat.needsUpdate = true;
-    }
-  }, [isSelected]);
-
-
-  useFrame((state) => {
-    if (meshRef.current && worldMode === 'abstract') {
-      meshRef.current.rotation.y += 0.01;
-    }
-  });
-
-  return (
-    <mesh
-      ref={meshRef}
-      position={llmImage.position}
-      rotation={llmImage.rotation}
-      scale={llmImage.scale}
-      onClick={onClick}
-    >
-      <circleGeometry args={[1.5, 32]} />
-      {texture ? (
-        <meshStandardMaterial
-          map={texture}
-          transparent
-          opacity={0.9}
-        />
-      ) : (
-        <meshStandardMaterial color="#6366f1" transparent opacity={0.7} />
-      )}
-    </mesh>
-  );
-};
-
-export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick, levelIndex }) => {
-  switch (object.type) {
-    case 'shape':
-      return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
-    case 'llmBasedImage':
-      return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
-    case 'glb':
-      return (
-        <Suspense fallback={null}>
-            <GLBRenderer centerpiece={object as GLBModel} onClick={onClick} />
-        </Suspense>
-      );
-    default:
-      return null;
-  }
-};
-
-const LLMImage_Renderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: any) => void; }> = ({ llmImage, onClick }) => {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const [texture, setTexture] = React.useState<THREE.Texture | null>(null);
   const { selectedObject, worldMode, isWireframe } = useWorldState();
   const isSelected = selectedObject === llmImage.uuid;
 
@@ -255,4 +185,21 @@ const LLMImage_Renderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: a
       )}
     </mesh>
   );
+};
+
+export const ObjectRenderer: React.FC<ObjectRendererProps> = ({ object, onClick, levelIndex }) => {
+  switch (object.type) {
+    case 'shape':
+      return <ShapeRenderer shape={object as Shape} onClick={onClick} levelIndex={levelIndex} />;
+    case 'llmBasedImage':
+      return <LLMImageRenderer llmImage={object as LLMBasedImage} onClick={onClick} />;
+    case 'glb':
+      return (
+        <Suspense fallback={null}>
+            <GLBRenderer centerpiece={object as GLBModel} onClick={onClick} />
+        </Suspense>
+      );
+    default:
+      return null;
+  }
 };
