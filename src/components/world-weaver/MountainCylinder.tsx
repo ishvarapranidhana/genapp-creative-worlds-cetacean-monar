@@ -11,7 +11,7 @@ export const MountainCylinder: React.FC = () => {
   texture.repeat.x = 2;
 
   return (
-    <mesh position={[0, 15, 0]}>
+    <mesh position={[0, 50, 0]}>
       <cylinderGeometry args={[150, 150, 100, 64, 1, true]} />
       <meshBasicMaterial
         map={texture}
