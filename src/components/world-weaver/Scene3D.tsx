@@ -11,7 +11,7 @@ import { getRandomTexture } from '@/lib/texture-store';
 import { GLBRenderer } from './GLBRenderer';
 import { TravellingCamera } from './TravellingCamera';
 import { Button } from '../ui/button';
-import { Car as CarIcon, Box } from 'lucide-react';
+import { Car as CarIcon, Box, Droplet } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
 import { House } from './House';
 import { Tree } from './Tree';
@@ -342,7 +342,7 @@ const SceneContent: React.FC = () => {
 }
 
 export const Scene3D: React.FC = () => {
-  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe } = useWorldState();
+  const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe, usePlasticTrees, togglePlasticTrees } = useWorldState();
   
   // WebGL capability check for sandboxed environments
   if (!isWebGLAvailable()) {
@@ -387,15 +387,26 @@ export const Scene3D: React.FC = () => {
           <span className="sr-only">Toggle Wireframe</span>
         </Button>
         {worldMode === 'builder' && (
-          <Button 
-            onClick={toggleTravellingCamera} 
-            variant={travellingCameraActive ? 'secondary' : 'outline'}
-            size="icon"
-            className={travellingCameraActive ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
-          >
-            <CarIcon className="w-5 h-5" />
-            <span className="sr-only">Toggle Travelling Camera</span>
-          </Button>
+          <>
+            <Button 
+              onClick={togglePlasticTrees} 
+              variant={usePlasticTrees ? 'secondary' : 'outline'}
+              size="icon"
+              className={usePlasticTrees ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
+            >
+              <Droplet className="w-5 h-5" />
+              <span className="sr-only">Toggle Plastic Trees</span>
+            </Button>
+            <Button 
+              onClick={toggleTravellingCamera} 
+              variant={travellingCameraActive ? 'secondary' : 'outline'}
+              size="icon"
+              className={travellingCameraActive ? 'bg-primary text-primary-foreground' : 'bg-black/20 backdrop-blur-sm border-white/20 text-white'}
+            >
+              <CarIcon className="w-5 h-5" />
+              <span className="sr-only">Toggle Travelling Camera</span>
+            </Button>
+          </>
         )}
       </div>
     </div>

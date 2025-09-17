@@ -30,6 +30,7 @@ interface WorldState extends TravellingCameraState {
   animationSpeed: number;
   worldMode: WorldMode;
   isWireframe: boolean;
+  usePlasticTrees: boolean;
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
@@ -43,6 +44,7 @@ interface WorldState extends TravellingCameraState {
   setAnimationSpeed: (speed: number) => void;
   setWorldMode: (mode: WorldMode) => void;
   toggleWireframe: () => void;
+  togglePlasticTrees: () => void;
   
   updateGeneralParameters: (params: Partial<GeneralParameters>) => void;
   updateLevelParameters: (levelIndex: number, params: Partial<Level['levelParameters']>) => void;
@@ -115,6 +117,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   animationSpeed: 1,
   worldMode: 'abstract',
   isWireframe: false,
+  usePlasticTrees: false,
   // Travelling Camera State
   travellingCameraActive: false,
   targetCarId: null,
@@ -138,6 +141,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
     get().generateNewWorld();
   },
   toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
+  togglePlasticTrees: () => set((state) => ({ usePlasticTrees: !state.usePlasticTrees })),
   
   toggleTravellingCamera: () => {
     set(state => {
@@ -321,7 +325,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   generateNewWorld: () => {
     if (get().isGenerating || get().isLoaded) return;
-    set({ isGenerating: true, generationProgress: null });
+    set({ isGenerating: true, isLoaded: false, generationProgress: null });
 
     const { worldMode, clusterSeparation } = get();
     const newConfig = createDefaultWorld(worldMode);
@@ -352,7 +356,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
           isLoaded: true,
       });
     } else { // Builder mode
-      set({isLoaded: false, configuration: null});
       const onObjectPlaced = (placed: number, total: number) => {
         set({ generationProgress: `(${placed}/${total})` });
       };
