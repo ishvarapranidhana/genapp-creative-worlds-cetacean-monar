@@ -30,6 +30,20 @@ const isWebGLAvailable = () => {
   }
 };
 
+const BackgroundColorManager = () => {
+  const { gl } = useThree();
+  const backgroundColor = useWorldState(state => state.configuration?.extension.generalParameters.backgroundColor);
+
+  useEffect(() => {
+    if (backgroundColor) {
+      gl.setClearColor(backgroundColor, 1);
+    }
+  }, [backgroundColor, gl]);
+
+  return null;
+}
+
+
 // Enhanced lighting component for brilliant liquid plastic materials
 const LiquidPlasticLighting: React.FC = () => {
   const lightRef = useRef<THREE.DirectionalLight>(null);
@@ -75,14 +89,6 @@ const LiquidPlasticLighting: React.FC = () => {
 
 const Scene: React.FC = () => {
   const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts } = useWorldState();
-  const { gl } = useThree();
-
-  useEffect(() => {
-    if (configuration) {
-      gl.setClearColor(configuration.extension.generalParameters.backgroundColor, 1);
-    }
-  }, [configuration, gl]);
-
 
   if (!configuration) return null;
 
@@ -285,6 +291,7 @@ const SceneContent: React.FC = () => {
 
     return (
         <>
+            <BackgroundColorManager />
             <PerspectiveCamera makeDefault position={[25, 18, 25]} fov={50} />
             <OrbitControls
                 ref={controlsRef}
