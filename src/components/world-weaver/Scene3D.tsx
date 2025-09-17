@@ -227,7 +227,7 @@ export const Scene3D: React.FC = () => {
     <div className="w-full h-full relative">
       <Canvas
         camera={{ position: [25, 18, 25], fov: 50 }}
-        dpr={[1, 1]}
+        dpr={[1, 1.5]}
         gl={{
           antialias: true,
           alpha: false,

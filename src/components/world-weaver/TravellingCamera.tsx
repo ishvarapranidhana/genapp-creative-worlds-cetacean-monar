@@ -18,7 +18,7 @@ export const TravellingCamera: React.FC = () => {
     const internalCarPosition = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     const internalCarDirection = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
     const lookAtTarget = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 1));
-    const speed = 2.5; // Reduced speed by 50%
+    const speed = 2.5; 
     const lastDecisionPoint = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
     
     // Initialize or restore state
@@ -54,7 +54,7 @@ export const TravellingCamera: React.FC = () => {
             // Snap to grid point to correct drift
             internalCarPosition.current.x = currentGridX;
             internalCarPosition.current.z = currentGridZ;
-            lastDecisionPoint.current.set(currentGridX, 0, currentGridZ);
+            lastDecisionPoint.current.set(currentGridX, 0, lastDecisionPoint.current.y);
 
             // Make a decision: turn left, right, or go straight
             const choice = Math.random();
@@ -70,7 +70,7 @@ export const TravellingCamera: React.FC = () => {
         }
 
         // Update camera
-        const cameraHeight = 2.0; // Reduced height by 50%
+        const cameraHeight = 1.4;
         const lookAheadDistance = 15.0;
 
         const camPos = internalCarPosition.current.clone();
