@@ -41,6 +41,9 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 function App() {
   const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
 
+  // This effect runs only once on initial client-side mount.
+  // It's safe from React 18's Strict Mode double-invocation because
+  // the generateNewWorld function is now idempotent.
   useEffect(() => {
     generateNewWorld();
   // eslint-disable-next-line react-hooks/exhaustive-deps

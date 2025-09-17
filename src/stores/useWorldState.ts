@@ -331,14 +331,19 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
 
   generateNewWorld: () => {
-    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], cars: {}, isLoaded: false });
+    // This function is now idempotent and safe to call multiple times.
+    if (get().isLoaded || get().isGenerating) {
+      return;
+    }
+    set({ isGenerating: true, generationProgress: null });
 
+    // Use a short timeout to allow the UI to update to the generating state
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();
-      const newWorld = createDefaultWorld(worldMode);
+      const newConfig = createDefaultWorld(worldMode);
 
       if (worldMode === 'abstract') {
-        newWorld.extension.levels.forEach((level, index) => {
+        newConfig.extension.levels.forEach((level, index) => {
           if (level.levelParameters.enabled) {
             const clusterParams = {
               minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
@@ -348,17 +353,19 @@ export const useWorldState = create<WorldState>((set, get) => ({
             };
             const numClusters = 3;
             const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
-            newWorld.extension.levels[index].clusters = newClusters;
+            newConfig.extension.levels[index].clusters = newClusters;
           }
         });
         set({
-            configuration: newWorld,
+            configuration: newConfig,
+            houseLayouts: [],
+            treeLayouts: [],
+            cars: {},
             isGenerating: false,
             selectedLevel: 0,
             selectedCluster: null,
             selectedObject: null,
             generationProgress: null,
-            travellingCameraActive: false, // Reset camera on new world
             isLoaded: true,
         });
       } else { // Builder mode
@@ -367,13 +374,14 @@ export const useWorldState = create<WorldState>((set, get) => ({
         };
         const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
         const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
-        newWorld.extension.levels[0].clusters = []; // Clusters not used in builder mode
-        newWorld.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
+        newConfig.extension.levels[0].clusters = []; // Clusters not used in builder mode
+        newConfig.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
 
         set({
-            configuration: newWorld,
+            configuration: newConfig,
             houseLayouts: houseLayouts,
             treeLayouts: treeLayouts,
+            cars: {},
             isGenerating: false,
             selectedLevel: 0,
             selectedCluster: null,
@@ -385,9 +393,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
             isLoaded: true,
         });
       }
-
-      newWorld.timestamp = new Date().toISOString();
-      
     }, 50);
   },
 }));
