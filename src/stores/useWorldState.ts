@@ -126,7 +126,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
           generationProgress: null,
         });
       } else {
-        // For abstract mode, just generate a new world.
         get().generateNewWorld();
       }
     }, 50);
@@ -196,7 +195,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
       };
       
       if (level) {
-        // If a specific cluster ID is provided, update it. If not, update all clusters in the level.
         if (clusterId) {
             level.clusters = level.clusters.map(updateClusterRecursively);
         } else if (level.clusters.length > 0) {
@@ -276,37 +274,33 @@ export const useWorldState = create<WorldState>((set, get) => ({
     set({ isGenerating: true, generationProgress: null });
 
     setTimeout(() => {
-        const { worldMode } = get();
+        const { worldMode, clusterSeparation } = get();
         let newWorld: WorldConfiguration;
 
         if (worldMode === 'abstract') {
             const world = createDefaultWorld(undefined, 'abstract');
-            const { clusterSeparation } = get();
             
-            const regenerateForAbstract = (config: WorldConfiguration): WorldConfiguration => {
-                const newLevels = config.extension.levels.map((level) => {
-                    if (!level.levelParameters.enabled) {
-                        return { ...level, clusters: [] };
-                    }
-                    const clusterParams = level.clusters[0]?.clusterParameters || {
-                        minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
-                        minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
-                        rotationMode: 'object', minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
-                        minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
-                    };
-                    const levelParams = level.levelParameters;
-                    const numClusters = 3;
-                    const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, levelParams, numClusters, clusterSeparation);
-                    return { ...level, clusters: newClusters };
-                });
-
-                return {
-                    ...config,
-                    extension: { ...config.extension, levels: newLevels },
-                    timestamp: new Date().toISOString(),
+            const newLevels = world.extension.levels.map((level) => {
+                if (!level.levelParameters.enabled) {
+                    return { ...level, clusters: [] };
+                }
+                const clusterParams = {
+                    minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+                    minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+                    rotationMode: 'object', minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+                    minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
                 };
+                const levelParams = level.levelParameters;
+                const numClusters = 3;
+                const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, levelParams, numClusters, clusterSeparation);
+                return { ...level, clusters: newClusters };
+            });
+
+            newWorld = {
+                ...world,
+                extension: { ...world.extension, levels: newLevels },
+                timestamp: new Date().toISOString(),
             };
-            newWorld = regenerateForAbstract(world);
 
         } else { // Builder mode
             const onObjectPlaced = (placed: number, total: number) => {
