@@ -45,6 +45,12 @@ const nextConfig = {
         hostname: 'www.inspiractional.space',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'upload.wikimedia.org',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
