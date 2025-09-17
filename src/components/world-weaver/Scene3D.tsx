@@ -14,7 +14,7 @@ import { Button } from '../ui/button';
 import { Car, Box } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
 import { House } from './House';
-import { HouseLayout } from '@/lib/house-generator';
+import { houseGenerator } from '@/lib/house-generator';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -85,6 +85,21 @@ const Scene: React.FC = () => {
   if (!configuration) return null;
 
   const centerpiece = configuration.extension.centerpiece;
+  
+  const houseGeometries = useMemo(() => {
+    if (worldMode !== 'builder') return [];
+    return houseLayouts.map(layout => {
+        const { buildingGeometry, roofGeometry } = houseGenerator.generateHouseGeometries(layout);
+        return {
+            uuid: layout.uuid,
+            position: layout.position,
+            rotation: layout.rotation,
+            buildingGeometry,
+            roofGeometry
+        };
+    });
+  }, [houseLayouts, worldMode]);
+
 
   const groundMaterial = useMemo(() => {
     if (worldMode === 'builder') {
@@ -151,7 +166,15 @@ const Scene: React.FC = () => {
       {worldMode === 'builder' 
         ? (
             <>
-            {houseLayouts.map(layout => <House key={layout.uuid} layout={layout} />)}
+            {houseGeometries.map(geom => 
+              <House 
+                key={geom.uuid} 
+                position={geom.position}
+                rotation={geom.rotation}
+                buildingGeometry={geom.buildingGeometry} 
+                roofGeometry={geom.roofGeometry} 
+              />
+            )}
             </>
         ) 
         : (

@@ -1,5 +1,7 @@
+
 import { v4 as uuidv4 } from 'uuid';
-import { Cluster, InkexObject, Shape } from './world-types';
+import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 const randomIntInRange = (min: number, max: number) => Math.floor(randomInRange(min, max + 1));
@@ -97,6 +99,87 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
   return layouts;
 };
 
+
+const generateHouseGeometries = (layout: HouseLayout) => {
+    const { baseWidth, baseDepth, numFloors } = layout;
+    const floorHeight = 3;
+    const totalHeight = numFloors * floorHeight;
+
+    const buildingGeometries: THREE.BoxGeometry[] = [];
+    const roofGeometries: THREE.BoxGeometry[] = [];
+
+    // Build floors and walls
+    for (let floor = 0; floor < numFloors; floor++) {
+        const yOffset = floor * floorHeight;
+        
+        // Floor
+        for (let x = 0; x < baseWidth; x++) {
+            for (let z = 0; z < baseDepth; z++) {
+                const block = new THREE.BoxGeometry(1, 1, 1);
+                block.translate(
+                    x - baseWidth / 2 + 0.5,
+                    yOffset + 0.5,
+                    z - baseDepth / 2 + 0.5
+                );
+                buildingGeometries.push(block);
+            }
+        }
+
+        // Walls
+        for (let y = 1; y < floorHeight; y++) {
+            for (let x = 0; x < baseWidth; x++) {
+                for (let z = 0; z < baseDepth; z++) {
+                    if (x === 0 || x === baseWidth - 1 || z === 0 || z === baseDepth - 1) {
+                         const block = new THREE.BoxGeometry(1, 1, 1);
+                         block.translate(
+                            x - baseWidth / 2 + 0.5,
+                            yOffset + y + 0.5,
+                            z - baseDepth / 2 + 0.5
+                         );
+                         buildingGeometries.push(block);
+                    }
+                }
+            }
+        }
+    }
+
+    // Build roof
+    const roofLayers = Math.min(Math.floor(baseWidth / 2), Math.floor(baseDepth / 2));
+    for (let y = 0; y < roofLayers; y++) {
+        const roofWidth = baseWidth - y * 2;
+        const roofDepth = baseDepth - y * 2;
+        if (roofWidth <= 0 || roofDepth <= 0) break;
+
+        for (let x = 0; x < roofWidth; x++) {
+            for (let z = 0; z < roofDepth; z++) {
+                const block = new THREE.BoxGeometry(1, 1, 1);
+                block.translate(
+                    x - roofWidth / 2 + 0.5 + y,
+                    totalHeight + y + 0.5,
+                    z - roofDepth / 2 + 0.5 + y
+                );
+                roofGeometries.push(block);
+            }
+        }
+    }
+    
+    let mergedBuildingGeom = new THREE.BufferGeometry();
+    if(buildingGeometries.length > 0) {
+      mergedBuildingGeom = BufferGeometryUtils.mergeGeometries(buildingGeometries);
+    }
+    
+    let mergedRoofGeom = new THREE.BufferGeometry();
+    if(roofGeometries.length > 0) {
+      mergedRoofGeom = BufferGeometryUtils.mergeGeometries(roofGeometries);
+    }
+    
+    return {
+      buildingGeometry: mergedBuildingGeom,
+      roofGeometry: mergedRoofGeom
+    }
+};
+
 export const houseGenerator = {
   generateSceneLayout,
+  generateHouseGeometries,
 };
