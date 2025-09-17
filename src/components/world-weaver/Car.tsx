@@ -1,5 +1,5 @@
 
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import TWEEN from '@tweenjs/tween.js';
@@ -18,7 +18,7 @@ interface CarProps {
 
 export const Car: React.FC<CarProps> = ({ initialPosition }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { clusterSeparation } = useWorldState();
+  const { clusterSeparation, houseLayouts, treeLayouts } = useWorldState();
 
   const carMaterial = useMemo(() => new THREE.MeshStandardMaterial({
     color: carColors[Math.floor(Math.random() * carColors.length)],
@@ -26,23 +26,90 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
     metalness: 0.4
   }), []);
 
-  const speed = useMemo(() => Math.random() * 5 + 5, []); // Random speed for each car
+  const speed = useMemo(() => Math.random() * 5 + 5, []);
   const direction = useRef(new THREE.Vector3(0, 0, 1));
   const isTurning = useRef(false);
+  const carBox = useMemo(() => new THREE.Box3(), []);
 
-  // Set initial state
-  if (groupRef.current) {
-    groupRef.current.position.set(...initialPosition);
-  }
+  useEffect(() => {
+    if (groupRef.current) {
+        groupRef.current.position.set(...initialPosition);
+        // Random initial direction
+        const initialAngle = Math.floor(Math.random() * 4) * (Math.PI / 2);
+        direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), initialAngle);
+        groupRef.current.rotation.y = initialAngle;
+    }
+  }, [initialPosition]);
+  
+  const checkCollisions = (nextPosition: THREE.Vector3): boolean => {
+    if (!groupRef.current) return false;
+
+    const carBBox = new THREE.Box3().setFromObject(groupRef.current);
+    const carSize = new THREE.Vector3();
+    carBBox.getSize(carSize);
+    // Use a slightly larger box for the car to be safe
+    const nextCarBBox = new THREE.Box3().setFromCenterAndSize(nextPosition, carSize.multiplyScalar(1.1));
+
+    for (const house of houseLayouts) {
+        const houseSize = new THREE.Vector3(house.baseWidth * house.scale[0], 5, house.baseDepth * house.scale[2]);
+        const houseBBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...house.position), houseSize);
+        if (nextCarBBox.intersectsBox(houseBBox)) {
+            return true;
+        }
+    }
+
+    for (const tree of treeLayouts) {
+        const treeSize = new THREE.Vector3(2 * tree.scale, 6 * tree.scale, 2 * tree.scale);
+        const treeBBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...tree.position), treeSize);
+        if (nextCarBBox.intersectsBox(treeBBox)) {
+            return true;
+        }
+    }
+
+    return false;
+  };
+
 
   useFrame((state, delta) => {
     TWEEN.update(state.clock.elapsedTime * 1000);
     
     if (!groupRef.current || isTurning.current) return;
 
-    // Move the car
+    // Calculate next position
     const moveDelta = direction.current.clone().multiplyScalar(speed * delta);
-    groupRef.current.position.add(moveDelta);
+    const nextPosition = groupRef.current.position.clone().add(moveDelta);
+    
+    if (checkCollisions(nextPosition)) {
+        // Collision detected, turn randomly
+        isTurning.current = true;
+        const turnAngle = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2; // Turn left or right
+        
+        const startRotation = groupRef.current.rotation.clone();
+        const endRotation = new THREE.Euler(startRotation.x, startRotation.y + turnAngle, startRotation.z);
+
+        new TWEEN.Tween({ y: startRotation.y })
+          .to({ y: endRotation.y }, 500)
+          .easing(TWEEN.Easing.Quadratic.Out)
+          .onUpdate(({ y }) => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = y;
+            }
+          })
+          .onComplete(() => {
+            if (groupRef.current) {
+              groupRef.current.rotation.y = endRotation.y;
+              direction.current.applyAxisAngle(new THREE.Vector3(0, 1, 0), turnAngle);
+              isTurning.current = false;
+            }
+          })
+          .start(state.clock.elapsedTime * 1000);
+
+        return; // Stop this frame's movement
+    }
+
+
+    // No collision, move the car
+    groupRef.current.position.copy(nextPosition);
 
     // Check for grid intersection
     const gridCell = clusterSeparation;
@@ -51,8 +118,11 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
 
     if (isAtIntersectionX && isAtIntersectionZ) {
       // Snap to grid
-      groupRef.current.position.x = Math.round(groupRef.current.position.x / gridCell) * gridCell;
-      groupRef.current.position.z = Math.round(groupRef.current.position.z / gridCell) * gridCell;
+      const snappedX = Math.round(groupRef.current.position.x / gridCell) * gridCell;
+      const snappedZ = Math.round(groupRef.current.position.z / gridCell) * gridCell;
+      groupRef.current.position.x = snappedX;
+      groupRef.current.position.z = snappedZ;
+
 
       const choice = Math.random();
       let turnAngle = 0;
