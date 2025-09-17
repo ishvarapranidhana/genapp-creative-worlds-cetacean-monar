@@ -211,12 +211,12 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 // Generates a city scene using a grid layout.
 const generateScene = (): Cluster[] => {
   const clusters: Cluster[] = [];
-  const gridSize = 30; // Expanded grid
+  const gridSize = 30;
   const lotSize = 35;
 
-  const numTrees = randomIntInRange(30, 42);
-  const numHouses = randomIntInRange(9, 24);
-  const numCars = randomIntInRange(12, 24);
+  const numTrees = randomIntInRange(60, 84);
+  const numHouses = randomIntInRange(18, 48);
+  const numCars = randomIntInRange(24, 48);
 
   const placedObjects: PlacedObject[] = [];
   const maxPlacementAttempts = 20;
@@ -272,53 +272,17 @@ const generateScene = (): Cluster[] => {
 
   // Place Houses
   for (let i = 0; i < numHouses; i++) {
-    const houseCluster = placeObject(() => {
+    placeObject(() => {
       const width = randomIntInRange(8, 14);
       const depth = randomIntInRange(10, 16);
       const height = randomIntInRange(5, 8);
       return buildHouse(width, depth, height);
     }, 'house');
-
-    // Try to place a car near the house
-    if (houseCluster && i < numCars) {
-        let carAttempts = 0;
-        while(carAttempts < 5) {
-            const angle = randomInRange(0, Math.PI * 2);
-            const dist = randomInRange(20, 30);
-            const carX = houseCluster.position[0] + Math.cos(angle) * dist;
-            const carZ = houseCluster.position[2] + Math.sin(angle) * dist;
-            
-            const { objects, dimensions } = buildCar(4, 8, 2);
-            const rotation = [0, randomInRange(0, Math.PI * 2), 0];
-            const w = rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width;
-            const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
-
-            const newCar: PlacedObject = { x: carX - w/2, z: carZ - d/2, width: w, depth: d };
-            
-            let hasCollision = false;
-            for (const placed of placedObjects) {
-                if (checkCollision(newCar, placed)) {
-                    hasCollision = true;
-                    break;
-                }
-            }
-
-            if(!hasCollision) {
-                placedObjects.push(newCar);
-                clusters.push({
-                    uuid: uuidv4(),
-                    position: [carX, 0.5, carZ],
-                    rotation: rotation as [number, number, number],
-                    scale: [1, 1, 1],
-                    clusterParameters: {} as any,
-                    objects,
-                    clusters: [],
-                });
-                break; // Car placed
-            }
-            carAttempts++;
-        }
-    }
+  }
+  
+  // Place Cars
+  for (let i = 0; i < numCars; i++) {
+    placeObject(() => buildCar(4, 8, 2), 'car');
   }
 
   // Place Trees

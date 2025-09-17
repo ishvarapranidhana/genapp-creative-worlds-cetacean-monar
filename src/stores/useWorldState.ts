@@ -243,53 +243,45 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   generateNewWorld: () => {
     const { configuration, worldMode, clusterSeparation } = get();
-    const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
-    const newWorld = createDefaultWorld(activeLayers, worldMode);
-    set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null, selectedObject: null });
-    
-    if (worldMode === 'abstract') {
-      get().regenerateWithCircularClusters();
-    } else if (worldMode === 'builder') {
-      const builderClusters = houseGenerator.generateScene();
+    set({ isGenerating: true });
+
+    // Use setTimeout to allow UI to update and show loading state
+    setTimeout(() => {
+        const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
+        const newWorld = createDefaultWorld(activeLayers, worldMode);
+        
+        if (worldMode === 'abstract') {
+            const regeneratedState = get().regenerateWithCircularClusters();
+            // Since regenerate is sync, we can just set the state from it
+            set(regeneratedState);
+        } else if (worldMode === 'builder') {
+            const builderClusters = houseGenerator.generateScene();
+            
+            const newLevels = newWorld.extension.levels.map((level, i) => {
+                if (i === 0) { // Place all buildings on the first level
+                  return { ...level, clusters: builderClusters };
+                }
+                return { ...level, clusters: [] };
+            });
       
-      // Arrange the generated building clusters in a circular pattern
-      const numClusters = builderClusters.length;
-      const angleStep = (2 * Math.PI) / numClusters;
-      const radius = clusterSeparation * 2.5; // Use more separation for buildings
-
-      builderClusters.forEach((cluster, i) => {
-        // Overwrite position if it wasn't set by the grid generator
-        if (cluster.position[0] === 0 && cluster.position[2] === 0) {
-            const angle = i * angleStep + randomInRange(-0.1, 0.1);
-            const x = radius * Math.cos(angle) * randomInRange(0.8, 1.2);
-            const z = radius * Math.sin(angle) * randomInRange(0.8, 1.2);
-            cluster.position[0] = x;
-            cluster.position[2] = z;
+            set(state => ({
+              configuration: {
+                ...newWorld,
+                extension: {
+                  ...newWorld.extension,
+                  levels: newLevels,
+                },
+                timestamp: new Date().toISOString(),
+              }
+            }));
         }
-      });
-
-      const newLevels = newWorld.extension.levels.map((level, i) => {
-        if (i === 0 && level.levelParameters.enabled) { // Place on first active layer
-          return { ...level, clusters: builderClusters };
-        }
-        return { ...level, clusters: [] };
-      });
-
-      set(state => ({
-        configuration: {
-          ...newWorld,
-          extension: {
-            ...newWorld.extension,
-            levels: newLevels,
-          },
-          timestamp: new Date().toISOString(),
-        }
-      }));
-    }
+        set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null });
+    }, 0);
   },
 
-  regenerateWithCircularClusters: () => set((state) => {
-    if (!state.configuration || state.configuration.frozen || state.worldMode !== 'abstract') return {};
+  regenerateWithCircularClusters: () => {
+    const state = get();
+    if (!state.configuration || state.configuration.frozen || state.worldMode !== 'abstract') return state;
     
     const { clusterSeparation } = state;
     const newLevels = state.configuration.extension.levels.map((level, levelIndex) => {
@@ -333,5 +325,5 @@ export const useWorldState = create<WorldState>((set, get) => ({
         timestamp: new Date().toISOString(),
       },
     };
-  }),
+  },
 }));

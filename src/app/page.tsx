@@ -9,14 +9,14 @@ import '@fontsource/inter';
 import { WorldInitializer } from '@/components/world-weaver/WorldInitializer';
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, configuration } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating } = useWorldState();
 
-  if (!configuration) {
+  if (!configuration || isGenerating) {
     return (
       <>
         <WorldInitializer />
         <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center text-white">
-          Loading World...
+          {isGenerating ? 'Generating World...' : 'Loading World...'}
         </div>
       </>
     );
