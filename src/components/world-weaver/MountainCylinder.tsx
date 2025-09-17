@@ -7,8 +7,8 @@ export const MountainCylinder: React.FC = () => {
   const texture = useLoader(THREE.TextureLoader, 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?q=80&w=2070&auto=format&fit=crop');
 
   // This ensures the texture repeats horizontally
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.repeat.x = -4; // Repeat 4 times and mirror to create a seamless landscape
+  texture.wrapS = THREE.MirroredRepeatWrapping;
+  texture.repeat.x = 2;
 
   return (
     <mesh position={[0, 15, 0]}>
