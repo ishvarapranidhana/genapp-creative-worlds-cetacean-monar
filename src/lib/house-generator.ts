@@ -35,8 +35,8 @@ const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
 
 const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) => void): HouseLayout[] => {
   const layouts: HouseLayout[] = [];
-  const placementGridSize = 20; // Reduced from 40
-  const lotSize = 25; // Reduced from 35
+  const placementGridSize = 25; 
+  const lotSize = 30;
 
   const numHouses = randomIntInRange(80, 160);
   let placedCount = 0;
@@ -49,7 +49,7 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
     while (attempts < maxPlacementAttempts) {
       attempts++;
       
-      const baseWidth = randomIntInRange(4, 8) * 2; // Ensure even numbers for easier wall construction
+      const baseWidth = randomIntInRange(4, 8) * 2; 
       const baseDepth = randomIntInRange(5, 10) * 2;
       const numFloors = randomIntInRange(2, 4);
       const rotationY = [0, Math.PI/2, Math.PI, 3*Math.PI/2][randomIntInRange(0,3)];
@@ -95,22 +95,62 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
       }
     }
   }
+
+  // --- Normalize and Scale Positions ---
+  if (layouts.length === 0) return [];
+
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const layout of layouts) {
+      minX = Math.min(minX, layout.position[0]);
+      maxX = Math.max(maxX, layout.position[0]);
+      minZ = Math.min(minZ, layout.position[2]);
+      maxZ = Math.max(maxZ, layout.position[2]);
+  }
+
+  const centerX = (minX + maxX) / 2;
+  const centerZ = (minZ + maxZ) / 2;
+  const actualWidth = maxX - minX;
+  const actualDepth = maxZ - minZ;
+
+  const targetSize = placementGridSize * lotSize * 0.5; // The target area to fit into
   
-  return layouts;
+  const scaleFactor = Math.min(targetSize / actualWidth, targetSize / actualDepth);
+
+  const scaledLayouts = layouts.map(layout => {
+    const centeredX = layout.position[0] - centerX;
+    const centeredZ = layout.position[2] - centerZ;
+    
+    const scaledX = centeredX * scaleFactor;
+    const scaledZ = centeredZ * scaleFactor;
+
+    return {
+      ...layout,
+      position: [scaledX, layout.position[1], scaledZ] as [number, number, number],
+    };
+  });
+  
+  return scaledLayouts;
 };
 
 const generateHouseGeometries = (layout: HouseLayout) => {
     const { baseWidth, baseDepth, numFloors } = layout;
     const floorHeight = 3;
-    const wallThickness = 1; // Use a block size as the wall thickness
+    const wallThickness = 1; 
     const buildingGeometries: THREE.BufferGeometry[] = [];
 
     // --- Generate Walls (Hollow with Windows) ---
     for (let y = 0; y < numFloors * floorHeight; y += wallThickness) {
+        // Create floors
+        if (y > 0 && y % floorHeight === 0) {
+            const floorGeom = new THREE.BoxGeometry(baseWidth - wallThickness, wallThickness, baseDepth - wallThickness);
+            floorGeom.translate(0, y - wallThickness/2, 0);
+            buildingGeometries.push(floorGeom);
+        }
+
         for (let x = -baseWidth / 2; x < baseWidth / 2; x += wallThickness) {
             // Front and Back walls
-            // Skip a block to create a window? (and not on ground floor)
-            if (y > wallThickness && Math.random() > 0.6) continue;
+            const isWindow = y > 0 && y < (numFloors * floorHeight - wallThickness) && Math.random() > 0.4;
+            if (isWindow) continue;
             
             const frontWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
             frontWallBlock.translate(x + wallThickness / 2, y + wallThickness / 2, baseDepth / 2 - wallThickness / 2);
@@ -123,7 +163,8 @@ const generateHouseGeometries = (layout: HouseLayout) => {
 
         for (let z = -baseDepth / 2 + wallThickness; z < baseDepth / 2 - wallThickness; z += wallThickness) {
              // Side walls
-             if (y > wallThickness && Math.random() > 0.7) continue;
+            const isWindow = y > 0 && y < (numFloors * floorHeight - wallThickness) && Math.random() > 0.5;
+            if (isWindow) continue;
 
             const leftWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
             leftWallBlock.translate(baseWidth / 2 - wallThickness / 2, y + wallThickness / 2, z + wallThickness / 2);
@@ -156,9 +197,10 @@ const generateHouseGeometries = (layout: HouseLayout) => {
     roofExtrudeGeom.translate(0, 0, -baseDepth / 2 - roofOverhang);
 
 
-    const buildingGeometry = BufferGeometryUtils.mergeGeometries(buildingGeometries);
+    const buildingGeometry = buildingGeometries.length > 0 ? BufferGeometryUtils.mergeGeometries(buildingGeometries) : new THREE.BufferGeometry();
     const roofGeometry = new THREE.BufferGeometry().copy(roofExtrudeGeom);
     roofExtrudeGeom.dispose();
+    buildingGeometries.forEach(g => g.dispose());
 
 
     return {
