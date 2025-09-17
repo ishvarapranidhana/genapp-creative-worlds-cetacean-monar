@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
@@ -10,7 +10,7 @@ import '@fontsource/inter';
 import { Progress } from '@/components/ui/progress';
 
 function LoadingScreen({ message, counter }: { message: string, counter?: string }) {
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = React.useState(0);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -27,8 +27,7 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
   }, []);
 
   return (
-    <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center text-white border-4 border-yellow-400">
-      <div className="absolute top-4 left-4 bg-yellow-400 text-black font-bold p-2 rounded">DEBUG: Loading Screen</div>
+    <div className="w-full h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center text-white">
       <div className="w-1/3 text-center">
         <div className="text-xl mb-2">{message}</div>
         {counter && <div className="text-lg text-gray-300 mb-4">{counter}</div>}
@@ -40,13 +39,14 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
+  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, isLoaded, generateNewWorld } = useWorldState();
 
   useEffect(() => {
+    // This effect runs once on mount to trigger the initial world generation.
     if (!isLoaded && !isGenerating) {
-        generateNewWorld();
+      generateNewWorld();
     }
-  }, [isLoaded, isGenerating, generateNewWorld]);
+  }, []); // Empty dependency array ensures this runs only once.
 
 
   if (!isLoaded) {

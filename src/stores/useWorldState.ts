@@ -5,7 +5,6 @@ import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, Sha
 import { clusterGenerator } from '../lib/cluster-generator';
 import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator';
 import * as THREE from 'three';
-import { CarData } from '@/components/world-weaver/Car';
 
 
 interface TravellingCameraState {
@@ -105,286 +104,284 @@ const createDefaultWorld = (worldMode: WorldMode = 'abstract'): WorldConfigurati
 };
 
 export const useWorldState = create<WorldState>((set, get) => ({
-  configuration: null, // Start with null to avoid hydration errors
-  houseLayouts: [],
-  treeLayouts: [],
-  isConfigPanelOpen: true,
-  selectedLevel: 0,
-  selectedCluster: null,
-  selectedObject: null,
-  isGenerating: false,
-  isLoaded: false,
-  generationProgress: null,
-  clusterSeparation: 20,
-  animationSpeed: 1,
-  worldMode: 'abstract',
-  isWireframe: false,
-  usePlasticTrees: false,
-  isFisheye: false,
-  // Travelling Camera State
-  travellingCameraActive: false,
-  targetCarId: null,
-  cameraPosition: null,
-  carDirection: null,
+    configuration: null,
+    houseLayouts: [],
+    treeLayouts: [],
+    isConfigPanelOpen: true,
+    selectedLevel: 0,
+    selectedCluster: null,
+    selectedObject: null,
+    isGenerating: false,
+    isLoaded: false,
+    generationProgress: null,
+    clusterSeparation: 20,
+    animationSpeed: 1,
+    worldMode: 'abstract',
+    isWireframe: false,
+    usePlasticTrees: false,
+    isFisheye: false,
+    // Travelling Camera State
+    travellingCameraActive: false,
+    targetCarId: null,
+    cameraPosition: null,
+    carDirection: null,
 
 
-  setConfiguration: (config) => set({ configuration: config }),
-  toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
-  setSelectedLevel: (level) => set({ selectedLevel: level, selectedCluster: null }),
-  setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId, selectedObject: null }),
-  setSelectedObject: (objectId) => set({ selectedObject: objectId }),
-  setIsGenerating: (isGenerating) => set({ isGenerating }),
-  setGenerationProgress: (progress) => set({ generationProgress: progress }),
-  setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
-  setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
-  setWorldMode: (mode) => {
-    if (get().worldMode === mode) return;
+    setConfiguration: (config) => set({ configuration: config }),
+    toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
+    setSelectedLevel: (level) => set({ selectedLevel: level, selectedCluster: null }),
+    setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId, selectedObject: null }),
+    setSelectedObject: (objectId) => set({ selectedObject: objectId }),
+    setIsGenerating: (isGenerating) => set({ isGenerating }),
+    setGenerationProgress: (progress) => set({ generationProgress: progress }),
+    setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
+    setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
+    setWorldMode: (mode) => {
+      if (get().worldMode === mode) return;
 
-    set({ worldMode: mode, travellingCameraActive: false, isLoaded: false }); // Disable special cameras and force reload
-    get().generateNewWorld();
-  },
-  toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
-  togglePlasticTrees: () => set((state) => ({ usePlasticTrees: !state.usePlasticTrees })),
-  toggleFisheye: () => set((state) => ({ isFisheye: !state.isFisheye })),
-  
-  toggleTravellingCamera: () => {
-    set(state => {
-      // When activating for the first time or after a world change, reset position
-      const shouldResetPosition = !state.travellingCameraActive;
-      if (shouldResetPosition) {
+      set({ worldMode: mode, travellingCameraActive: false, isLoaded: false }); // Disable special cameras and force reload
+      get().generateNewWorld();
+    },
+    toggleWireframe: () => set((state) => ({ isWireframe: !state.isWireframe })),
+    togglePlasticTrees: () => set((state) => ({ usePlasticTrees: !state.usePlasticTrees })),
+    toggleFisheye: () => set((state) => ({ isFisheye: !state.isFisheye })),
+    
+    toggleTravellingCamera: () => {
+      set(state => {
+        // When activating for the first time or after a world change, reset position
+        const shouldResetPosition = !state.travellingCameraActive;
+        if (shouldResetPosition) {
+          return {
+            travellingCameraActive: true,
+            cameraPosition: null,
+            carDirection: null,
+          }
+        }
         return {
-          travellingCameraActive: true,
-          cameraPosition: null,
-          carDirection: null,
+          travellingCameraActive: !state.travellingCameraActive,
         }
-      }
-      return {
-        travellingCameraActive: !state.travellingCameraActive,
-      }
-    });
-  },
-  
-  setTravellingCameraState: (newState) => set(state => ({...newState})),
+      });
+    },
+    
+    setTravellingCameraState: (newState) => set(state => ({...newState})),
 
-  updateGeneralParameters: (params) => {
-    set((state) => {
-      if (!state.configuration) return {};
-      const newConfig = {
-        ...state.configuration,
-        extension: {
-          ...state.configuration.extension,
-          generalParameters: {
-            ...state.configuration.extension.generalParameters,
-            ...params,
-          },
-        },
-      };
-      return { configuration: newConfig };
-    });
-  },
-  
-  updateLevelParameters: (levelIndex, params) => {
-    set((state) => {
-      if (!state.configuration) return {};
-      const newLevels = [...state.configuration.extension.levels];
-      if (newLevels[levelIndex]) {
-        newLevels[levelIndex] = {
-          ...newLevels[levelIndex],
-          levelParameters: {
-            ...newLevels[levelIndex].levelParameters,
-            ...params,
-          },
-        };
-      }
-      const newConfig = {
-        ...state.configuration,
-        extension: { ...state.configuration.extension, levels: newLevels },
-      };
-      
-      return { configuration: newConfig };
-    });
-    if (get().worldMode === 'abstract') {
-      get().regenerateWithCircularClusters();
-    }
-  },
-
-  updateClusterParameters: (levelIndex, clusterId, params) => {
-    set((state) => {
-      if (!state.configuration) return {};
-      const newLevels = [...state.configuration.extension.levels];
-      const level = newLevels[levelIndex];
-
-      const updateClusterRecursively = (cluster: Cluster): Cluster => {
-        let updatedCluster = { ...cluster };
-        if (cluster.uuid === clusterId || !clusterId) { 
-          updatedCluster.clusterParameters = {
-            ...cluster.clusterParameters,
-            ...params,
-          };
-        }
-        updatedCluster.clusters = cluster.clusters.map(updateClusterRecursively);
-        return updatedCluster;
-      };
-      
-      if (level) {
-        level.clusters = level.clusters.map(updateClusterRecursively);
-      }
-      
-      const newConfig = {
-        ...state.configuration,
-        extension: { ...state.configuration.extension, levels: newLevels },
-      };
-       
-      return { configuration: newConfig };
-    });
-    if (get().worldMode === 'abstract') {
-      get().regenerateWithCircularClusters();
-    }
-  },
-
-  updateCenterpiece: (params) => {
-    set((state) => {
-      if (!state.configuration || !state.configuration.extension.centerpiece) return {};
-      return {
-        configuration: {
+    updateGeneralParameters: (params) => {
+      set((state) => {
+        if (!state.configuration) return {};
+        const newConfig = {
           ...state.configuration,
           extension: {
             ...state.configuration.extension,
-            centerpiece: {
-              ...state.configuration.extension.centerpiece,
+            generalParameters: {
+              ...state.configuration.extension.generalParameters,
               ...params,
             },
           },
-        },
-      };
-    });
-  },
-
-  toggleCenterpiece: () => {
-    set((state) => {
-      if (!state.configuration) return {};
-      return {
-        configuration: {
+        };
+        return { configuration: newConfig };
+      });
+    },
+    
+    updateLevelParameters: (levelIndex, params) => {
+      set((state) => {
+        if (!state.configuration) return {};
+        const newLevels = [...state.configuration.extension.levels];
+        if (newLevels[levelIndex]) {
+          newLevels[levelIndex] = {
+            ...newLevels[levelIndex],
+            levelParameters: {
+              ...newLevels[levelIndex].levelParameters,
+              ...params,
+            },
+          };
+        }
+        const newConfig = {
           ...state.configuration,
-          extension: {
-            ...state.configuration.extension,
-            centerpiece: {
-              ...state.configuration.extension.centerpiece!,
-              enabled: !state.configuration.extension.centerpiece?.enabled,
+          extension: { ...state.configuration.extension, levels: newLevels },
+        };
+        
+        return { configuration: newConfig };
+      });
+      if (get().worldMode === 'abstract') {
+        get().regenerateWithCircularClusters();
+      }
+    },
+
+    updateClusterParameters: (levelIndex, clusterId, params) => {
+      set((state) => {
+        if (!state.configuration) return {};
+        const newLevels = [...state.configuration.extension.levels];
+        const level = newLevels[levelIndex];
+
+        const updateClusterRecursively = (cluster: Cluster): Cluster => {
+          let updatedCluster = { ...cluster };
+          if (cluster.uuid === clusterId || !clusterId) { 
+            updatedCluster.clusterParameters = {
+              ...cluster.clusterParameters,
+              ...params,
+            };
+          }
+          updatedCluster.clusters = cluster.clusters.map(updateClusterRecursively);
+          return updatedCluster;
+        };
+        
+        if (level) {
+          level.clusters = level.clusters.map(updateClusterRecursively);
+        }
+        
+        const newConfig = {
+          ...state.configuration,
+          extension: { ...state.configuration.extension, levels: newLevels },
+        };
+         
+        return { configuration: newConfig };
+      });
+      if (get().worldMode === 'abstract') {
+        get().regenerateWithCircularClusters();
+      }
+    },
+
+    updateCenterpiece: (params) => {
+      set((state) => {
+        if (!state.configuration || !state.configuration.extension.centerpiece) return {};
+        return {
+          configuration: {
+            ...state.configuration,
+            extension: {
+              ...state.configuration.extension,
+              centerpiece: {
+                ...state.configuration.extension.centerpiece,
+                ...params,
+              },
             },
           },
-        },
-      };
-    });
-  },
-
-  freezeWorld: () => set((state) => {
-    if (!state.configuration) return {};
-    return {
-      configuration: { ...state.configuration, frozen: true },
-    };
-  }),
-
-  unfreezeWorld: () => set((state) => {
-    if (!state.configuration) return {};
-    return {
-      configuration: { ...state.configuration, frozen: false },
-    };
-  }),
-
-  regenerateWithCircularClusters: () => {
-    set(state => {
-      if (!state.configuration || state.worldMode !== 'abstract') return {};
-      
-      const newLevels = state.configuration.extension.levels.map((level, index) => {
-        if (level.levelParameters.enabled) {
-          const clusterParams = level.clusters[0]?.clusterParameters || {
-            minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
-            minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
-            rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
-            minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
-          };
-          const newClusters = clusterGenerator.generateClustersForLevel(
-            clusterParams,
-            level.levelParameters,
-            3, 
-            state.clusterSeparation
-          );
-          return { ...level, clusters: newClusters };
-        }
-        return level;
+        };
       });
+    },
 
-      return {
-        configuration: {
-          ...state.configuration,
-          extension: {
-            ...state.configuration.extension,
-            levels: newLevels,
+    toggleCenterpiece: () => {
+      set((state) => {
+        if (!state.configuration) return {};
+        return {
+          configuration: {
+            ...state.configuration,
+            extension: {
+              ...state.configuration.extension,
+              centerpiece: {
+                ...state.configuration.extension.centerpiece!,
+                enabled: !state.configuration.extension.centerpiece?.enabled,
+              },
+            },
           },
-        },
+        };
+      });
+    },
+
+    freezeWorld: () => set((state) => {
+      if (!state.configuration) return {};
+      return {
+        configuration: { ...state.configuration, frozen: true },
       };
-    });
-  },
+    }),
 
-  generateNewWorld: () => {
-    const { isGenerating, worldMode, clusterSeparation } = get();
-    if (isGenerating) return;
-
-    set({ isGenerating: true, isLoaded: false, generationProgress: "Initializing..." });
-
-    const newConfig = createDefaultWorld(worldMode);
-
-    if (worldMode === 'abstract') {
-      newConfig.extension.levels.forEach((level, index) => {
-        if (level.levelParameters.enabled) {
-          const clusterParams = {
-            minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
-            minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
-            rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
-            minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
-          };
-          const numClusters = 3;
-          const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
-          newConfig.extension.levels[index].clusters = newClusters;
-        }
-      });
-      set({
-          configuration: newConfig,
-          houseLayouts: [],
-          treeLayouts: [],
-          isGenerating: false,
-          selectedLevel: 0,
-          selectedCluster: null,
-          selectedObject: null,
-          generationProgress: null,
-          isLoaded: true,
-      });
-    } else { // Builder mode
-      const onObjectPlaced = (placed: number, total: number) => {
-        set({ generationProgress: `(${placed}/${total})` });
+    unfreezeWorld: () => set((state) => {
+      if (!state.configuration) return {};
+      return {
+        configuration: { ...state.configuration, frozen: false },
       };
-      const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
-      const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
-      newConfig.extension.levels[0].clusters = []; // Clusters not used in builder mode
-      newConfig.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
+    }),
 
-      set({
-          configuration: newConfig,
-          houseLayouts: houseLayouts,
-          treeLayouts: treeLayouts,
-          isGenerating: false,
-          selectedLevel: 0,
-          selectedCluster: null,
-          selectedObject: null,
-          generationProgress: null,
-          cameraPosition: null, // Reset saved position
-          carDirection: null,
-          travellingCameraActive: false,
-          isLoaded: true,
+    regenerateWithCircularClusters: () => {
+      set(state => {
+        if (!state.configuration || state.worldMode !== 'abstract') return {};
+        
+        const newLevels = state.configuration.extension.levels.map((level, index) => {
+          if (level.levelParameters.enabled) {
+            const clusterParams = level.clusters[0]?.clusterParameters || {
+              minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+              minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+              rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+              minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
+            };
+            const newClusters = clusterGenerator.generateClustersForLevel(
+              clusterParams,
+              level.levelParameters,
+              3, 
+              state.clusterSeparation
+            );
+            return { ...level, clusters: newClusters };
+          }
+          return level;
+        });
+
+        return {
+          configuration: {
+            ...state.configuration,
+            extension: {
+              ...state.configuration.extension,
+              levels: newLevels,
+            },
+          },
+        };
       });
-    }
-  },
-}));
+    },
 
-    
+    generateNewWorld: () => {
+      const { isGenerating, worldMode, clusterSeparation } = get();
+      if (isGenerating) return;
+
+      set({ isGenerating: true, generationProgress: "Initializing..." });
+
+      const newConfig = createDefaultWorld(worldMode);
+
+      if (worldMode === 'abstract') {
+        newConfig.extension.levels.forEach((level, index) => {
+          if (level.levelParameters.enabled) {
+            const clusterParams = {
+              minProximityBetweenInkexObjects: 2, maxProximityBetweenInkexObjects: 5,
+              minProximityBetweenClusters: 8, maxProximityBetweenClusters: 15,
+              rotationMode: 'object' as RotationMode, minObjectsPerCluster: 5, maxObjectsPerCluster: 10,
+              minObjectsPerSubCluster: 2, maxObjectsPerSubCluster: 5,
+            };
+            const numClusters = 3;
+            const newClusters = clusterGenerator.generateClustersForLevel(clusterParams, level.levelParameters, numClusters, clusterSeparation);
+            newConfig.extension.levels[index].clusters = newClusters;
+          }
+        });
+        set({
+            configuration: newConfig,
+            houseLayouts: [],
+            treeLayouts: [],
+            isGenerating: false,
+            selectedLevel: 0,
+            selectedCluster: null,
+            selectedObject: null,
+            generationProgress: null,
+            isLoaded: true,
+        });
+      } else { // Builder mode
+        const onObjectPlaced = (placed: number, total: number) => {
+          set({ generationProgress: `(${placed}/${total})` });
+        };
+        const houseLayouts = houseGenerator.generateSceneLayout(onObjectPlaced);
+        const treeLayouts = houseGenerator.generateTreeLayouts(houseLayouts);
+        newConfig.extension.levels[0].clusters = []; // Clusters not used in builder mode
+        newConfig.extension.levels.forEach((l, i) => l.levelParameters.enabled = (i === 0));
+
+        set({
+            configuration: newConfig,
+            houseLayouts: houseLayouts,
+            treeLayouts: treeLayouts,
+            isGenerating: false,
+            selectedLevel: 0,
+            selectedCluster: null,
+            selectedObject: null,
+            generationProgress: null,
+            cameraPosition: null, // Reset saved position
+            carDirection: null,
+            travellingCameraActive: false,
+            isLoaded: true,
+        });
+      }
+    },
+  }));
