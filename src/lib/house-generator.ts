@@ -35,7 +35,7 @@ const buildHouse = (
     : [0.2, 0.3, 0.7, 1.0]; // Blue-ish
 
   // Build walls with non-uniform blocks
-  let currentY = 0;
+  let wallHeight = 0;
   for (let y = 0; y < height; y++) {
     const blockHeight = randomInRange(0.8, 1.2);
     for (let x = -width / 2; x <= width / 2; x++) {
@@ -50,13 +50,12 @@ const buildHouse = (
           if (isWindowAreaRight) continue;
 
           const blockScale: [number, number, number] = [randomInRange(0.8, 1.2), blockHeight, randomInRange(0.8, 1.2)];
-          objects.push(createBlock([x, currentY + blockHeight / 2, z], blockScale, wallColor));
+          objects.push(createBlock([x, wallHeight + blockHeight / 2, z], blockScale, wallColor));
         }
       }
     }
-    currentY += blockHeight;
+    wallHeight += blockHeight;
   }
-  const wallHeight = currentY;
 
   // Build V-shaped roof
   let roofY = wallHeight;
@@ -366,5 +365,3 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
 export const houseGenerator = {
   generateScene,
 };
-
-    
