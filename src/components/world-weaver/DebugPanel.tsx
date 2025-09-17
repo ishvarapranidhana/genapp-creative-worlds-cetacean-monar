@@ -5,13 +5,16 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle } from 'lucide-react';
+import { ChevronDown, Bug, Eye, EyeOff, Layers, AlertCircle, Clipboard } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
+import { Button } from '../ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 export const DebugPanel: React.FC = () => {
-  const { configuration, updateLevelParameters, regenerateWithCircularClusters } = useWorldState();
+  const { configuration, updateLevelParameters } = useWorldState();
   const [isOpen, setIsOpen] = useState(false);
   const [consoleErrors, setConsoleErrors] = useState<string[]>([]);
+  const { toast } = useToast();
 
   useEffect(() => {
     const originalConsoleError = console.error;
@@ -24,6 +27,16 @@ export const DebugPanel: React.FC = () => {
       console.error = originalConsoleError;
     };
   }, []);
+
+  const handleCopyLog = () => {
+    const logText = consoleErrors.map((error, index) => `[Error ${index + 1}]:\n${error}`).join('\n\n');
+    navigator.clipboard.writeText(logText).then(() => {
+      toast({
+        title: "Log Copied",
+        description: "The console error log has been copied to your clipboard.",
+      });
+    });
+  };
 
   if (!configuration) return null;
 
@@ -69,9 +82,14 @@ export const DebugPanel: React.FC = () => {
                {/* Console Errors */}
               {consoleErrors.length > 0 && (
                 <div className="space-y-2">
-                  <Label className="text-red-400 text-sm font-medium flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4" /> Console Errors
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-red-400 text-sm font-medium flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4" /> Console Errors
+                    </Label>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-400 hover:text-white hover:bg-white/10" onClick={handleCopyLog}>
+                      <Clipboard className="w-4 h-4" />
+                    </Button>
+                  </div>
                   <ScrollArea className="h-40 w-full bg-black/30 rounded-md p-2">
                     <div className="space-y-2">
                       {consoleErrors.map((error, index) => (
