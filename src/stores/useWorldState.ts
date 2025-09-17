@@ -332,9 +332,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
   generateNewWorld: () => {
     // This function is now idempotent and safe to call multiple times.
-    if (get().isLoaded || get().isGenerating) {
-      return;
-    }
+    if (get().isGenerating || get().isLoaded) return;
+    
     set({ isGenerating: true, generationProgress: null });
 
     // Use a short timeout to allow the UI to update to the generating state
@@ -369,6 +368,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
             isLoaded: true,
         });
       } else { // Builder mode
+        set({isLoaded: false, configuration: null});
         const onObjectPlaced = (placed: number, total: number) => {
           set({ generationProgress: `(${placed}/${total})` });
         };
