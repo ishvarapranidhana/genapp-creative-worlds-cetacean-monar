@@ -18,6 +18,7 @@ import { Tree } from './Tree';
 import { Car, CarData } from './Car';
 import { houseGenerator } from '@/lib/house-generator';
 import { ScratchPad } from './ScratchPad';
+import { useRenderLog } from '@/hooks/useRenderLog';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -32,6 +33,7 @@ const isWebGLAvailable = () => {
 };
 
 const BackgroundColorManager = () => {
+  useRenderLog('BackgroundColorManager');
   const { gl } = useThree();
   const backgroundColor = useWorldState(state => state.configuration?.extension.generalParameters.backgroundColor);
 
@@ -47,6 +49,7 @@ const BackgroundColorManager = () => {
 
 // Enhanced lighting component for brilliant liquid plastic materials
 const LiquidPlasticLighting: React.FC = () => {
+  useRenderLog('LiquidPlasticLighting');
   const lightRef = useRef<THREE.DirectionalLight>(null);
   const { animationSpeed } = useWorldState();
   
@@ -89,6 +92,7 @@ const LiquidPlasticLighting: React.FC = () => {
 };
 
 const CarManager: React.FC = () => {
+  useRenderLog('CarManager');
   const { worldMode, clusterSeparation, houseLayouts, treeLayouts, setCars } = useWorldState();
 
   const cars = useMemo(() => {
@@ -157,6 +161,7 @@ const CarManager: React.FC = () => {
 
 
 const Scene: React.FC = () => {
+  useRenderLog('Scene');
   const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts, cars } = useWorldState();
 
   if (!configuration) return null;
@@ -296,6 +301,7 @@ const Scene: React.FC = () => {
 };
 
 const SceneContent: React.FC = () => {
+    useRenderLog('SceneContent');
     const { travellingCameraActive, cameraPosition, carDirection } = useWorldState();
     const controlsRef = useRef<any>();
     const { camera } = useThree();
@@ -343,6 +349,7 @@ const SceneContent: React.FC = () => {
 }
 
 export const Scene3D: React.FC = () => {
+  useRenderLog('Scene3D');
   const { travellingCameraActive, toggleTravellingCamera, worldMode, isWireframe, toggleWireframe } = useWorldState();
   
   // WebGL capability check for sandboxed environments

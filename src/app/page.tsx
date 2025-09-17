@@ -5,11 +5,14 @@ import React, { useState, useEffect } from 'react';
 import { Scene3D } from '../components/world-weaver/Scene3D';
 import { ConfigPanel } from '../components/world-weaver/ConfigPanel';
 import { DebugPanel } from '../components/world-weaver/DebugPanel';
+import { RenderLogPanel } from '../components/world-weaver/RenderLogPanel';
 import { useWorldState } from '../stores/useWorldState';
 import '@fontsource/inter';
 import { Progress } from '@/components/ui/progress';
+import { useRenderLog } from '@/hooks/useRenderLog';
 
 function LoadingScreen({ message, counter }: { message: string, counter?: string }) {
+  useRenderLog('LoadingScreen');
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -39,11 +42,9 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
+  useRenderLog('App');
   const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld, isLoaded } = useWorldState();
 
-  // This effect runs only once on initial client-side mount.
-  // It's safe from React 18's Strict Mode double-invocation because
-  // the generateNewWorld function is now idempotent.
   useEffect(() => {
     generateNewWorld();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,8 +72,9 @@ function App() {
         {/* Configuration Panel */}
         <ConfigPanel />
         
-        {/* Debug Panel */}
+        {/* Debug Panels */}
         <DebugPanel />
+        <RenderLogPanel />
         
         {/* Panel Toggle Button (when collapsed) */}
         {!isConfigPanelOpen && (
