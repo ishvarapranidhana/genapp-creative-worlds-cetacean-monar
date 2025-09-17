@@ -29,15 +29,17 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
     if (groupRef.current) {
       groupRef.current.traverse((child) => {
         if (child instanceof THREE.Mesh) {
-          const material = child.material as THREE.MeshPhysicalMaterial;
-          material.wireframe = isWireframe;
-          material.emissive = isSelected ? new THREE.Color(0x00ffff) : new THREE.Color(0x000000);
-          material.emissiveIntensity = isSelected ? 0.75 : 0;
-          material.needsUpdate = true;
+          const material = child.material as THREE.MeshStandardMaterial;
+          if (material) {
+            material.wireframe = isWireframe;
+            material.emissive = isSelected ? new THREE.Color(0x00ffff) : new THREE.Color(0x000000);
+            material.emissiveIntensity = isSelected ? 0.75 : 0;
+            material.needsUpdate = true;
+          }
         }
       });
     }
-  }, [isSelected, modelNode, isWireframe]);
+  }, [isSelected, modelNode, isWireframe, scene]);
 
 
   return (
