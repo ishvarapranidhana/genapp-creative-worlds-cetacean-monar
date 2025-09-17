@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Cluster, InkexObject, Shape } from './world-types';
 import * as THREE from 'three';
-import { BufferGeometryUtils } from 'three-stdlib';
+import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 const randomIntInRange = (min: number, max: number) => Math.floor(randomInRange(min, max + 1));
@@ -170,7 +170,7 @@ const generateScene = (onObjectPlaced?: (placed: number, total: number) => void)
       const scale = isGiant ? 3 : 1;
 
       const w = (rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width) * scale;
-      const d = (rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth) * scale;
+      const d = (rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.height) * scale;
       
       const isCentral = Math.random() < 0.4;
       const currentPlacementGridSize = isCentral ? placementGridSize * 0.5 : placementGridSize;
