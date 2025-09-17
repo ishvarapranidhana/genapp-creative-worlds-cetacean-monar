@@ -3,6 +3,8 @@ import React from 'react';
 import * as THREE from 'three';
 import { useWireframeMaterial } from '@/hooks/useWireframeMaterial';
 import { useWorldState } from '@/stores/useWorldState';
+import { getBrickTexture } from '@/lib/texture-store';
+import { useLoader } from '@react-three/fiber';
 
 interface HouseProps {
   uuid: string;
@@ -14,12 +16,22 @@ interface HouseProps {
 }
 
 const roofColors = ['#b91c1c', '#1e3a8a', '#166534', '#4a044e', '#374151'];
-const baseBuildingMaterial = new THREE.MeshStandardMaterial({ color: "#d1d5db", roughness: 0.6, metalness: 0.1 });
-
 
 export const House: React.FC<HouseProps> = ({ uuid, buildingGeometry, roofGeometry, position, rotation, scale }) => {
   const { selectedObject } = useWorldState();
   const isSelected = selectedObject === uuid;
+
+  const brickTextureUrl = getBrickTexture();
+  const texture = useLoader(THREE.TextureLoader, brickTextureUrl!);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(4, 4);
+
+  const baseBuildingMaterial = React.useMemo(() => new THREE.MeshStandardMaterial({ 
+    map: texture,
+    roughness: 0.8, 
+    metalness: 0.1 
+  }), [texture]);
 
   const baseRoofMaterial = React.useMemo(() => new THREE.MeshStandardMaterial({
     color: roofColors[Math.floor(Math.random() * roofColors.length)],

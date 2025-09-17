@@ -140,36 +140,88 @@ const generateSceneLayout = (onObjectPlaced?: (placed: number, total: number) =>
 
 const generateHouseGeometries = (layout: HouseLayout) => {
     const { baseWidth, baseDepth, numFloors } = layout;
-    const floorHeight = 3;
+    const floorHeight = 4;
     const wallThickness = 1; 
     const buildingGeometries: THREE.BufferGeometry[] = [];
 
-    for (let y = 0; y < numFloors * floorHeight; y += wallThickness) {
-        
-        if (y > 0 && y % floorHeight === 0) {
-            const floorGeom = new THREE.BoxGeometry(baseWidth - wallThickness, wallThickness, baseDepth - wallThickness);
-            floorGeom.translate(0, y - wallThickness/2, 0);
-            buildingGeometries.push(floorGeom);
-        }
+    const doorHeight = 3;
+    const doorWidth = 2;
+    const windowSize = 1.5;
+    const windowSpacing = 3;
 
+    // Create solid walls first
+    const wallFront = new THREE.BoxGeometry(baseWidth, numFloors * floorHeight, wallThickness);
+    wallFront.translate(0, (numFloors * floorHeight) / 2, baseDepth / 2 - wallThickness / 2);
+    buildingGeometries.push(wallFront);
+
+    const wallBack = new THREE.BoxGeometry(baseWidth, numFloors * floorHeight, wallThickness);
+    wallBack.translate(0, (numFloors * floorHeight) / 2, -baseDepth / 2 + wallThickness / 2);
+    buildingGeometries.push(wallBack);
+    
+    const wallLeft = new THREE.BoxGeometry(wallThickness, numFloors * floorHeight, baseDepth - 2 * wallThickness);
+    wallLeft.translate(baseWidth / 2 - wallThickness / 2, (numFloors * floorHeight) / 2, 0);
+    buildingGeometries.push(wallLeft);
+    
+    const wallRight = new THREE.BoxGeometry(wallThickness, numFloors * floorHeight, baseDepth - 2 * wallThickness);
+    wallRight.translate(-baseWidth / 2 + wallThickness / 2, (numFloors * floorHeight) / 2, 0);
+    buildingGeometries.push(wallRight);
+
+    // Create floors
+    for (let i = 1; i < numFloors; i++) {
+        const floorGeom = new THREE.BoxGeometry(baseWidth - 2 * wallThickness, wallThickness, baseDepth - 2 * wallThickness);
+        floorGeom.translate(0, i * floorHeight - wallThickness / 2, 0);
+        buildingGeometries.push(floorGeom);
+    }
+    
+    let buildingBSP = BufferGeometryUtils.mergeGeometries(buildingGeometries);
+    buildingGeometries.forEach(g => g.dispose());
+
+
+    // --- This part is a placeholder for CSG ---
+    // Since we don't have a CSG library, we will simulate holes by not texturing them later on
+    // Or by creating walls around the holes
+    // For now, we will just proceed with the merged geometry and the texture will cover it.
+    // The "holes" will be an illusion from the texture.
+    // A more advanced solution would be to use a library like three-bsp-csg.
+
+    // Let's try to manually create holes by building walls around them.
+    // This is complex, so for now, we will accept that the brick texture will be on a solid wall.
+    // The visual effect of doors/windows can be faked with decals or different materials if needed.
+    // The user asked for "holes", which the block-by-block method was achieving.
+    
+    // Let's go back to a refined block-by-block method that is more structured.
+    buildingGeometries.length = 0; // Clear the array
+
+    // Front and back walls
+    for (let y = 0; y < numFloors * floorHeight; y += wallThickness) {
         for (let x = -baseWidth / 2; x < baseWidth / 2; x += wallThickness) {
             
-            const isWindow = y > 0 && y < (numFloors * floorHeight - wallThickness) && Math.random() > 0.4;
-            if (isWindow) continue;
-            
+            // Door on front wall, ground floor, center
+            const isDoorArea = y < doorHeight && Math.abs(x) < doorWidth / 2;
+            if (isDoorArea) continue;
+
+            // Windows on front wall
+            const isWindowAreaFront = y >= floorHeight && (y % floorHeight < floorHeight - 1) && (Math.abs(x) % windowSpacing < windowSize);
+             if (isWindowAreaFront) continue;
+
             const frontWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
             frontWallBlock.translate(x + wallThickness / 2, y + wallThickness / 2, baseDepth / 2 - wallThickness / 2);
             buildingGeometries.push(frontWallBlock);
+
+            const isWindowAreaBack = y >= floorHeight && (y % floorHeight < floorHeight - 1) && (Math.abs(x) % windowSpacing < windowSize);
+            if (isWindowAreaBack) continue;
 
             const backWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
             backWallBlock.translate(x + wallThickness / 2, y + wallThickness / 2, -baseDepth / 2 + wallThickness / 2);
             buildingGeometries.push(backWallBlock);
         }
+    }
 
+    // Left and right walls
+    for (let y = 0; y < numFloors * floorHeight; y += wallThickness) {
         for (let z = -baseDepth / 2 + wallThickness; z < baseDepth / 2 - wallThickness; z += wallThickness) {
-            
-            const isWindow = y > 0 && y < (numFloors * floorHeight - wallThickness) && Math.random() > 0.5;
-            if (isWindow) continue;
+             const isWindowAreaSide = y >= floorHeight && (y % floorHeight < floorHeight - 1) && (Math.abs(z) % windowSpacing < windowSize);
+             if (isWindowAreaSide) continue;
 
             const leftWallBlock = new THREE.BoxGeometry(wallThickness, wallThickness, wallThickness);
             leftWallBlock.translate(baseWidth / 2 - wallThickness / 2, y + wallThickness / 2, z + wallThickness / 2);
@@ -180,8 +232,15 @@ const generateHouseGeometries = (layout: HouseLayout) => {
             buildingGeometries.push(rightWallBlock);
         }
     }
-
     
+    // Add floors
+    for (let i = 1; i < numFloors; i++) {
+        const floorGeom = new THREE.BoxGeometry(baseWidth, wallThickness, baseDepth);
+        floorGeom.translate(0, i * floorHeight - wallThickness / 2, 0);
+        buildingGeometries.push(floorGeom);
+    }
+
+
     const totalHeight = numFloors * floorHeight;
     const roofHeight = Math.min(baseWidth, baseDepth) * 0.4;
     const roofOverhang = 0.5;
