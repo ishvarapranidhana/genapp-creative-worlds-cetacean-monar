@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import TWEEN from '@tweenjs/tween.js';
 import { useWorldState } from '@/stores/useWorldState';
+import { useWireframeMaterial } from '@/hooks/useWireframeMaterial';
 
 const bodyGeometry = new THREE.BoxGeometry(0.7 * 0.7, 0.35 * 0.7, 1.4 * 0.7);
 const cabinGeometry = new THREE.BoxGeometry(0.63 * 0.7, 0.28 * 0.7, 0.875 * 0.7);
 const wheelGeometry = new THREE.CylinderGeometry(0.14 * 0.7, 0.14 * 0.7, 0.07 * 0.7, 16);
-const wheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
-const cabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
+
+const baseWheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
+const baseCabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
 
 export interface CarData {
   id: string;
@@ -30,13 +32,18 @@ const worldBoundary = 150;
 export const Car: React.FC<CarProps> = ({ carData }) => {
   const { id, initialPosition, color } = carData;
   const groupRef = useRef<THREE.Group>(null);
-  const { clusterSeparation, houseLayouts, treeLayouts } = useWorldState();
+  const { clusterSeparation, houseLayouts, treeLayouts, selectedObject } = useWorldState();
+  const isSelected = selectedObject === id;
 
-  const carMaterial = useMemo(() => new THREE.MeshStandardMaterial({
+  const baseCarMaterial = useMemo(() => new THREE.MeshStandardMaterial({
     color: color,
     roughness: 0.3,
     metalness: 0.4
   }), [color]);
+
+  const carMaterial = useWireframeMaterial(baseCarMaterial, isSelected);
+  const wheelMaterial = useWireframeMaterial(baseWheelMaterial, isSelected);
+  const cabinMaterial = useWireframeMaterial(baseCabinMaterial, isSelected);
 
   const speed = useMemo(() => Math.random() * 5 + 5, []);
   const direction = useRef(new THREE.Vector3(0, 0, 1));
@@ -209,7 +216,7 @@ export const Car: React.FC<CarProps> = ({ carData }) => {
 
 
   return (
-    <group ref={groupRef} position={initialPosition} rotation={[0, Math.PI, 0]}>
+    <group ref={groupRef} position={initialPosition} rotation={[0, Math.PI, 0]} onClick={(e) => { e.stopPropagation(); useWorldState.getState().setSelectedObject(id); }}>
       <mesh geometry={bodyGeometry} material={carMaterial} castShadow />
       
       <mesh geometry={cabinGeometry} material={cabinMaterial} position={[0, 0.315 * 0.7, -0.07 * 0.7]} castShadow />

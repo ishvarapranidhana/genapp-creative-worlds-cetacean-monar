@@ -246,7 +246,8 @@ const Scene: React.FC = () => {
             <>
             {houseGeometries.map(geom => 
               <House 
-                key={geom.uuid} 
+                key={geom.uuid}
+                uuid={geom.uuid}
                 position={geom.position}
                 rotation={geom.rotation}
                 scale={geom.scale}
@@ -254,7 +255,7 @@ const Scene: React.FC = () => {
                 roofGeometry={geom.roofGeometry} 
               />
             )}
-            {treeLayouts.map(layout => <Tree key={layout.uuid} position={layout.position} scale={layout.scale} />)}
+            {treeLayouts.map(layout => <Tree key={layout.uuid} uuid={layout.uuid} position={layout.position} scale={layout.scale} />)}
             <CarManager />
             </>
         ) 

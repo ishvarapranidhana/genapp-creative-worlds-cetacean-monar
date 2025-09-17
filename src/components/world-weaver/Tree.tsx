@@ -2,15 +2,18 @@
 import React from 'react';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { useWireframeMaterial } from '@/hooks/useWireframeMaterial';
+import { useWorldState } from '@/stores/useWorldState';
 
 interface TreeProps {
+  uuid: string;
   position: [number, number, number];
   scale: number;
 }
 
 const trunkGeometry = new THREE.BoxGeometry(0.5, 3, 0.5);
-const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#6B4226', roughness: 0.8, metalness: 0.1 });
-const foliageMaterial = new THREE.MeshStandardMaterial({ color: '#22C55E', roughness: 0.8, metalness: 0.1 });
+const baseTrunkMaterial = new THREE.MeshStandardMaterial({ color: '#6B4226', roughness: 0.8, metalness: 0.1 });
+const baseFoliageMaterial = new THREE.MeshStandardMaterial({ color: '#22C55E', roughness: 0.8, metalness: 0.1 });
 
 // Function to generate a sphere from cubes
 const createVoxelSphere = (radius: number, size: number): THREE.BufferGeometry => {
@@ -42,9 +45,15 @@ const createVoxelSphere = (radius: number, size: number): THREE.BufferGeometry =
 
 const foliageGeometry = createVoxelSphere(3, 0.94);
 
-export const Tree: React.FC<TreeProps> = ({ position, scale }) => {
+export const Tree: React.FC<TreeProps> = ({ uuid, position, scale }) => {
+  const { selectedObject } = useWorldState();
+  const isSelected = selectedObject === uuid;
+
+  const trunkMaterial = useWireframeMaterial(baseTrunkMaterial, isSelected);
+  const foliageMaterial = useWireframeMaterial(baseFoliageMaterial, isSelected);
+
   return (
-    <group position={position} scale={[scale, scale, scale]}>
+    <group position={position} scale={[scale, scale, scale]} onClick={(e) => { e.stopPropagation(); useWorldState.getState().setSelectedObject(uuid); }}>
       <mesh geometry={trunkGeometry} material={trunkMaterial} position={[0, 1.5, 0]} castShadow />
       <mesh geometry={foliageGeometry} material={foliageMaterial} position={[0, 4.5, 0]} castShadow />
     </group>

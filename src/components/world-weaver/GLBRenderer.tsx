@@ -1,20 +1,26 @@
 
-import React, { useRef, useEffect } from 'react';
-import { useGLTF, MeshTransmissionMaterial } from '@react-three/drei';
+import React, { useRef, useEffect, useMemo } from 'react';
+import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Centerpiece } from '@/lib/world-types';
 import { useWorldState } from '@/stores/useWorldState';
+import { useWireframeMaterial } from '@/hooks/useWireframeMaterial';
 
 interface GLBRendererProps {
   centerpiece: Centerpiece;
   onClick?: (event: any) => void;
 }
 
+const MaterialController: React.FC<{ material: THREE.Material; isSelected: boolean }> = ({ material, isSelected }) => {
+  const controlledMaterial = useWireframeMaterial(material, isSelected);
+  return <primitive object={controlledMaterial} attach="material" />;
+};
+
 export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }) => {
   const groupRef = useRef<THREE.Group>(null);
   const { scene } = useGLTF(centerpiece.url);
-  const { selectedObject, worldMode, isWireframe } = useWorldState();
+  const { selectedObject, worldMode } = useWorldState();
   const isSelected = selectedObject === 'centerpiece-glb';
 
   useFrame(() => {
@@ -22,23 +28,19 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
       groupRef.current.rotation.y += 0.01;
     }
   });
-  
-  useEffect(() => {
-    if (scene) {
-      scene.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          const material = child.material as THREE.MeshStandardMaterial;
-          if (material) {
-            material.wireframe = isWireframe;
-            material.emissive = isSelected ? new THREE.Color(0x00ffff) : new THREE.Color(0x000000);
-            material.emissiveIntensity = isSelected ? 0.75 : 0;
-            material.needsUpdate = true;
-          }
-        }
-      });
-    }
-  }, [isSelected, isWireframe, scene]);
 
+  const controlledScene = useMemo(() => {
+    const clonedScene = scene.clone();
+    clonedScene.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        // We will replace the material with our controlled one.
+        // The actual material swapping is handled by the MaterialController component.
+        // Here we just prepare the mesh.
+        child.material = child.material.clone(); // Ensure it's a unique instance
+      }
+    });
+    return clonedScene;
+  }, [scene]);
 
   return (
     <group
@@ -48,9 +50,17 @@ export const GLBRenderer: React.FC<GLBRendererProps> = ({ centerpiece, onClick }
       dispose={null}
       onClick={onClick}
     >
-      {scene && (
-        <primitive object={scene} />
-      )}
+      <primitive object={controlledScene}>
+        {controlledScene.children.map((child) =>
+          child instanceof THREE.Mesh && child.material ? (
+            <MaterialController
+              key={child.uuid}
+              material={child.material as THREE.MeshStandardMaterial}
+              isSelected={isSelected}
+            />
+          ) : null
+        )}
+      </primitive>
     </group>
   );
 };

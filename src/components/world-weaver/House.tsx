@@ -1,8 +1,11 @@
 
 import React from 'react';
 import * as THREE from 'three';
+import { useWireframeMaterial } from '@/hooks/useWireframeMaterial';
+import { useWorldState } from '@/stores/useWorldState';
 
 interface HouseProps {
+  uuid: string;
   buildingGeometry: THREE.BufferGeometry;
   roofGeometry: THREE.BufferGeometry;
   position: [number, number, number];
@@ -11,19 +14,25 @@ interface HouseProps {
 }
 
 const roofColors = ['#b91c1c', '#1e3a8a', '#166534', '#4a044e', '#374151'];
+const baseBuildingMaterial = new THREE.MeshStandardMaterial({ color: "#d1d5db", roughness: 0.6, metalness: 0.1 });
 
-export const House: React.FC<HouseProps> = ({ buildingGeometry, roofGeometry, position, rotation, scale }) => {
-  const roofMaterial = React.useMemo(() => new THREE.MeshStandardMaterial({
+
+export const House: React.FC<HouseProps> = ({ uuid, buildingGeometry, roofGeometry, position, rotation, scale }) => {
+  const { selectedObject } = useWorldState();
+  const isSelected = selectedObject === uuid;
+
+  const baseRoofMaterial = React.useMemo(() => new THREE.MeshStandardMaterial({
     color: roofColors[Math.floor(Math.random() * roofColors.length)],
     roughness: 0.5,
     metalness: 0.1,
   }), []);
 
+  const buildingMaterial = useWireframeMaterial(baseBuildingMaterial, isSelected);
+  const roofMaterial = useWireframeMaterial(baseRoofMaterial, isSelected);
+
   return (
-    <group position={position} rotation={rotation} scale={scale}>
-      <mesh geometry={buildingGeometry} castShadow receiveShadow>
-        <meshStandardMaterial color="#d1d5db" roughness={0.6} metalness={0.1} />
-      </mesh>
+    <group position={position} rotation={rotation} scale={scale} onClick={(e) => { e.stopPropagation(); useWorldState.getState().setSelectedObject(uuid); }}>
+      <mesh geometry={buildingGeometry} material={buildingMaterial} castShadow receiveShadow />
       <mesh geometry={roofGeometry} material={roofMaterial} castShadow receiveShadow />
     </group>
   );

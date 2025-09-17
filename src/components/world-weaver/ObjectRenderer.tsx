@@ -2,9 +2,10 @@
 import React, { useRef, useMemo, useEffect, Suspense } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { InkexObject, Shape, LLMBasedImage, GLBModel, ShapeType, SurfaceType } from '../../lib/world-types';
+import { InkexObject, Shape, LLMBasedImage, GLBModel } from '../../lib/world-types';
 import { useWorldState } from '@/stores/useWorldState';
 import { GLBRenderer } from './GLBRenderer';
+import { useWireframeMaterial } from '@/hooks/useWireframeMaterial';
 
 interface ObjectRendererProps {
   object: InkexObject;
@@ -14,7 +15,7 @@ interface ObjectRendererProps {
 
 const ShapeRenderer: React.FC<{ shape: Shape & { geometry?: THREE.BufferGeometry }; onClick?: (event: any) => void; levelIndex: number }> = ({ shape, onClick, levelIndex }) => {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { configuration, selectedObject, worldMode, isWireframe } = useWorldState();
+  const { configuration, selectedObject, worldMode } = useWorldState();
   const level = configuration?.extension.levels[levelIndex];
   
   const isSelected = selectedObject === shape.uuid;
@@ -65,59 +66,49 @@ const ShapeRenderer: React.FC<{ shape: Shape & { geometry?: THREE.BufferGeometry
   
   const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
 
-  const material = useMemo(() => {
+  const baseMaterial = useMemo(() => {
     const commonProps = {
       color: color,
       side: THREE.DoubleSide,
     };
+    
+    let mat: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
+
     if (worldMode === 'builder') {
-      return new THREE.MeshStandardMaterial(commonProps);
-    }
-    return new THREE.MeshPhysicalMaterial(commonProps);
-  }, [color, worldMode]);
-
-  useEffect(() => {
-    if (meshRef.current) {
-      const mat = meshRef.current.material as THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
-      
-      mat.wireframe = isWireframe || surfaceType === 'wireframe';
-      
-      if (worldMode === 'abstract' && mat instanceof THREE.MeshPhysicalMaterial) {
-        if (surfaceType === 'mirror') {
-          mat.metalness = 1.0;
-          mat.roughness = 0.05;
-          mat.clearcoat = 1.0;
-          mat.clearcoatRoughness = 0.1;
-          mat.transmission = 0.0;
-          mat.reflectivity = 0.9;
-        } else if (surfaceType === 'liquidPlastic') {
-          mat.metalness = 0.0;
-          mat.roughness = 0.1;
-          mat.clearcoat = 1.0;
-          mat.clearcoatRoughness = 0.1;
-          mat.transmission = 0.5;
-          mat.thickness = 0.5;
-          mat.ior = 1.4;
-          mat.reflectivity = 0.8;
-        } else { 
-          mat.metalness = 0.0;
-          mat.roughness = 0.5;
-          mat.transmission = 0.0;
-        }
-      } else if (worldMode === 'builder') {
-        // For builder mode, ensure standard material properties
-        const standardMat = mat as THREE.MeshStandardMaterial;
-        standardMat.metalness = 0.0;
-        standardMat.roughness = 0.8;
+      mat = new THREE.MeshStandardMaterial({ ...commonProps, metalness: 0.0, roughness: 0.8 });
+    } else {
+      mat = new THREE.MeshPhysicalMaterial(commonProps);
+      if (surfaceType === 'mirror') {
+        mat.metalness = 1.0;
+        mat.roughness = 0.05;
+        mat.clearcoat = 1.0;
+        mat.clearcoatRoughness = 0.1;
+        mat.transmission = 0.0;
+        mat.reflectivity = 0.9;
+      } else if (surfaceType === 'liquidPlastic') {
+        mat.metalness = 0.0;
+        mat.roughness = 0.1;
+        mat.clearcoat = 1.0;
+        mat.clearcoatRoughness = 0.1;
+        mat.transmission = 0.5;
+        mat.thickness = 0.5;
+        mat.ior = 1.4;
+        mat.reflectivity = 0.8;
+      } else { // wireframe or default
+        mat.metalness = 0.0;
+        mat.roughness = 0.5;
+        mat.transmission = 0.0;
       }
-      
-      mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
-      mat.emissiveIntensity = isSelected ? 0.5 : 0;
-      
-      mat.needsUpdate = true;
     }
-  }, [surfaceType, isSelected, material, worldMode, isWireframe]);
+    
+    if (surfaceType === 'wireframe') {
+      mat.wireframe = true;
+    }
 
+    return mat;
+  }, [color, worldMode, surfaceType]);
+
+  const material = useWireframeMaterial(baseMaterial, isSelected);
 
   return (
     <mesh
@@ -128,15 +119,14 @@ const ShapeRenderer: React.FC<{ shape: Shape & { geometry?: THREE.BufferGeometry
       geometry={geometry}
       onClick={onClick}
       material={material}
-    >
-    </mesh>
+    />
   );
 };
 
 const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: any) => void }> = ({ llmImage, onClick }) => {
   const meshRef = useRef<THREE.Mesh>(null);
   const [texture, setTexture] = React.useState<THREE.Texture | null>(null);
-  const { selectedObject, worldMode, isWireframe } = useWorldState();
+  const { selectedObject } = useWorldState();
   const isSelected = selectedObject === llmImage.uuid;
 
   React.useEffect(() => {
@@ -148,19 +138,22 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: an
     }
   }, [llmImage.generatedImageUrl]);
   
-  useEffect(() => {
-    if (meshRef.current && meshRef.current.material) {
-        const mat = meshRef.current.material as THREE.MeshStandardMaterial;
-        mat.wireframe = isWireframe;
-        mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
-        mat.emissiveIntensity = isSelected ? 0.5 : 0;
-        mat.needsUpdate = true;
-    }
-  }, [isSelected, isWireframe]);
+  const baseMaterial = useMemo(() => {
+     if (texture) {
+      return new THREE.MeshStandardMaterial({
+          map: texture,
+          transparent: true,
+          opacity: 0.9,
+        });
+     }
+     return new THREE.MeshStandardMaterial({ color: "#6366f1", transparent: true, opacity: 0.7 });
+  }, [texture]);
+  
+  const material = useWireframeMaterial(baseMaterial, isSelected);
 
 
   useFrame((state) => {
-    if (meshRef.current && worldMode === 'abstract') {
+    if (meshRef.current && useWorldState.getState().worldMode === 'abstract') {
       meshRef.current.rotation.y += 0.01;
     }
   });
@@ -172,17 +165,9 @@ const LLMImageRenderer: React.FC<{ llmImage: LLMBasedImage; onClick?: (event: an
       rotation={llmImage.rotation}
       scale={llmImage.scale}
       onClick={onClick}
+      material={material}
     >
       <circleGeometry args={[1.5, 32]} />
-      {texture ? (
-        <meshStandardMaterial
-          map={texture}
-          transparent
-          opacity={0.9}
-        />
-      ) : (
-        <meshStandardMaterial color="#6366f1" transparent opacity={0.7} />
-      )}
     </mesh>
   );
 };
