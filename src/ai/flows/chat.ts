@@ -77,10 +77,12 @@ const continueConversationFlow = ai.defineFlow(
             history,
             tools: [updateWorldTool],
             system: systemPrompt.replace('{{{worldConfig}}}', worldConfig),
+            config: {
+                apiKey: process.env.WORLD_WEAVER_API_TOKEN,
+            },
         });
 
         // Return the full response as a string, including tool calls
         return JSON.stringify(llmResponse.toJSON());
     }
 );
-
