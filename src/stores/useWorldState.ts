@@ -458,40 +458,24 @@ export const useWorldState = create<WorldState>((set, get) => ({
     
       try {
         const history = get().chatMessages.map(m => ({ role: m.role, content: [{ text: m.text }] }));
-        const response = await continueConversation(history);
-    
-        // The 'response' is a string that can contain both text and tool calls.
-        // We need to parse it to handle both.
-        // A simple assumption: if it's a JSON object, it's a tool call. Otherwise, it's text.
+        const responseString = await continueConversation(history);
+        
+        const response = JSON.parse(responseString);
+        const content = response.candidates[0].message.content;
+        
         let modelResponseText = '';
-        let toolCalls: any[] = [];
-    
-        try {
-            // Attempt to parse the entire response as a JSON array of parts
-            const parts = JSON.parse(response);
-            parts.forEach((part: any) => {
-                if (part.text) {
-                    modelResponseText += part.text;
-                }
-                if (part.toolRequest) {
-                    toolCalls.push(part.toolRequest);
-                }
-            });
-        } catch (e) {
-            // If parsing fails, treat the whole thing as a text response
-            modelResponseText = response;
-        }
-
-        // Process tool calls
-        if (toolCalls.length > 0) {
-            for (const toolCall of toolCalls) {
-                if (toolCall.name === 'updateWorld') {
-                    applyWorldModifications(toolCall.input);
+        
+        for (const part of content.parts) {
+            if (part.text) {
+                modelResponseText += part.text;
+            }
+            if (part.toolRequest) {
+                if (part.toolRequest.name === 'updateWorld') {
+                    applyWorldModifications(part.toolRequest.input);
                 }
             }
         }
     
-        // If there's any conversational text from the model, add it to the chat
         if (modelResponseText.trim()) {
             const modelMessage: ChatMessage = {
                 id: uuidv4(),

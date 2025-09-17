@@ -70,6 +70,7 @@ const continueConversationFlow = ai.defineFlow(
             system: systemPrompt,
         });
 
-        return llmResponse.text;
+        // Return the full response as a string, including tool calls
+        return JSON.stringify(llmResponse.toJSON());
     }
 );
