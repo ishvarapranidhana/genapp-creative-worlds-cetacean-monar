@@ -52,8 +52,10 @@ function App() {
   );
 
   useEffect(() => {
-    generateNewWorld();
-  }, [generateNewWorld]);
+    if (!isLoaded && !isGenerating) {
+        generateNewWorld();
+    }
+  }, [isLoaded, isGenerating, generateNewWorld]);
 
 
   if (!isLoaded) {
