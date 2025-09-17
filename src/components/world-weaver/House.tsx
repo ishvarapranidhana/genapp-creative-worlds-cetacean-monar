@@ -28,7 +28,7 @@ export const House: React.FC<HouseProps> = ({ uuid, buildingGeometry, roofGeomet
     if (texture) {
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set(2, 2);
+        texture.repeat.set(0.5, 0.5);
         texture.needsUpdate = true;
     }
   }, [texture]);
