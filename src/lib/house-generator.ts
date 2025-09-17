@@ -26,11 +26,13 @@ const buildHouse = (
   width: number,
   depth: number,
   height: number
-): { objects: InkexObject[] } => {
+): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
   const objects: InkexObject[] = [];
 
   const wallColor: [number, number, number, number] = [0.85, 0.78, 0.7, 1.0];
-  const roofColor: [number, number, number, number] = [0.4, 0.25, 0.2, 1.0];
+  const roofColor: [number, number, number, number] = Math.random() > 0.5 
+    ? [0.7, 0.2, 0.2, 1.0] // Red-ish
+    : [0.2, 0.3, 0.7, 1.0]; // Blue-ish
 
   // Build walls with non-uniform blocks
   for (let y = 0; y < height; y++) {
@@ -65,13 +67,14 @@ const buildHouse = (
     }
   }
 
-  return { objects };
+  const dimensions = { width, depth, height: height + roofHeight };
+  return { objects, dimensions };
 };
 
 const buildTree = (
   trunkHeight: number,
   canopyRadius: number
-): { objects: InkexObject[] } => {
+): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
   const objects: InkexObject[] = [];
 
   const trunkColor: [number, number, number, number] = [0.4, 0.25, 0.15, 1.0];
@@ -92,14 +95,15 @@ const buildTree = (
       }
     }
   }
-  return { objects };
+  const dimensions = { width: canopyRadius * 2, depth: canopyRadius * 2, height: trunkHeight + canopyRadius * 2 };
+  return { objects, dimensions };
 };
 
 const buildCar = (
   baseWidth: number,
   baseDepth: number,
   baseHeight: number
-): { objects: InkexObject[] } => {
+): { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } } => {
     const objects: InkexObject[] = [];
     const scale: [number, number, number] = [0.5, 0.5, 0.5];
     const s = scale[0]; // Cube size
@@ -182,100 +186,153 @@ const buildCar = (
     // Brake lights
     objects.push(createBlock([(width/2-1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
     objects.push(createBlock([(-width/2+1)*s, s, (-depth/2 - 1)*s], brakeLightColor, scale));
+    
+    const dimensions = { width: (width + 2 * wheelDepth) * s, depth: depth * s, height: (height + cabinHeight) * s };
+    return { objects, dimensions };
+};
 
+type PlacedObject = {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+};
 
-    return { objects };
+// AABB collision check
+const checkCollision = (a: PlacedObject, b: PlacedObject): boolean => {
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.z < b.z + b.depth &&
+        a.z + a.depth > b.z
+    );
 };
 
 // Generates a city scene using a grid layout.
 const generateScene = (): Cluster[] => {
   const clusters: Cluster[] = [];
-  const gridSize = 10;
-  const lotSize = 30;
+  const gridSize = 30; // Expanded grid
+  const lotSize = 35;  // Slightly larger lots
 
   const numTrees = randomIntInRange(30, 42);
   const numHouses = randomIntInRange(9, 24);
   const numCars = randomIntInRange(12, 24);
 
-  const availableHouseLots: {x: number, z: number}[] = [];
-  for (let i = 0; i < gridSize; i++) {
-    for (let j = 0; j < gridSize; j++) {
-      if (Math.random() > 0.4) { // 60% chance of being a house lot
-        availableHouseLots.push({x: i, z: j});
+  const placedObjects: PlacedObject[] = [];
+  const maxPlacementAttempts = 20;
+
+  const placeObject = (
+    builder: () => { objects: InkexObject[], dimensions: { width: number, depth: number, height: number } },
+    type: 'house' | 'car' | 'tree'
+  ) => {
+    let attempts = 0;
+    while (attempts < maxPlacementAttempts) {
+      attempts++;
+      const { objects, dimensions } = builder();
+      const rotation = (type === 'house' || type === 'car') ? [0, [0, Math.PI/2, Math.PI, 3*Math.PI/2][randomIntInRange(0,3)], 0] : [0,0,0];
+      
+      const w = rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width;
+      const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
+
+      const positionX = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize;
+      const positionZ = (randomIntInRange(0, gridSize - 1) - gridSize / 2) * lotSize;
+
+      const newObject: PlacedObject = {
+        x: positionX - w / 2,
+        z: positionZ - d / 2,
+        width: w,
+        depth: d,
+      };
+
+      let hasCollision = false;
+      for (const placed of placedObjects) {
+        if (checkCollision(newObject, placed)) {
+          hasCollision = true;
+          break;
+        }
+      }
+
+      if (!hasCollision) {
+        placedObjects.push(newObject);
+        const cluster: Cluster = {
+          uuid: uuidv4(),
+          position: [positionX, 0, positionZ],
+          rotation: rotation as [number, number, number],
+          scale: [1, 1, 1],
+          clusterParameters: {} as any,
+          objects,
+          clusters: [],
+        };
+        clusters.push(cluster);
+        return cluster; // Return the placed cluster
       }
     }
-  }
+    return null; // Failed to place
+  };
 
-  // Generate Houses on the grid
+  // Place Houses
   for (let i = 0; i < numHouses; i++) {
-    if (availableHouseLots.length === 0) break;
-    
-    const lotIndex = randomIntInRange(0, availableHouseLots.length - 1);
-    const lot = availableHouseLots.splice(lotIndex, 1)[0];
+    const houseCluster = placeObject(() => {
+      const width = randomIntInRange(8, 14);
+      const depth = randomIntInRange(10, 16);
+      const height = randomIntInRange(5, 8);
+      return buildHouse(width, depth, height);
+    }, 'house');
 
-    const width = randomIntInRange(8, 14);
-    const depth = randomIntInRange(10, 16);
-    const height = randomIntInRange(5, 8);
-    const houseData = buildHouse(width, depth, height);
+    // Try to place a car near the house
+    if (houseCluster && i < numCars) {
+        let carAttempts = 0;
+        while(carAttempts < 5) {
+            const angle = randomInRange(0, Math.PI * 2);
+            const dist = randomInRange(20, 30);
+            const carX = houseCluster.position[0] + Math.cos(angle) * dist;
+            const carZ = houseCluster.position[2] + Math.sin(angle) * dist;
+            
+            const { objects, dimensions } = buildCar(4, 8, 2);
+            const rotation = [0, randomInRange(0, Math.PI * 2), 0];
+            const w = rotation[1] % Math.PI !== 0 ? dimensions.depth : dimensions.width;
+            const d = rotation[1] % Math.PI !== 0 ? dimensions.width : dimensions.depth;
 
-    const houseCluster: Cluster = {
-      uuid: uuidv4(),
-      position: [
-        (lot.x - gridSize / 2) * lotSize + randomInRange(-5, 5), 
-        0, 
-        (lot.z - gridSize / 2) * lotSize + randomInRange(-5, 5)
-      ],
-      rotation: [0, randomInRange(0, Math.PI * 2), 0],
-      scale: [1, 1, 1],
-      clusterParameters: {} as any,
-      objects: houseData.objects,
-      clusters: [],
-    };
-    clusters.push(houseCluster);
+            const newCar: PlacedObject = { x: carX - w/2, z: carZ - d/2, width: w, depth: d };
+            
+            let hasCollision = false;
+            for (const placed of placedObjects) {
+                if (checkCollision(newCar, placed)) {
+                    hasCollision = true;
+                    break;
+                }
+            }
 
-    // Place a car near the house
-    if (i < numCars) {
-      const carData = buildCar(4, 8, 2);
-      const carCluster: Cluster = {
-        uuid: uuidv4(),
-        position: [
-          houseCluster.position[0] + randomInRange(-15, 15),
-          0.5, 
-          houseCluster.position[2] + randomInRange(-15, 15)
-        ],
-        rotation: [0, randomInRange(0, Math.PI * 2), 0],
-        scale: [1, 1, 1],
-        clusterParameters: {} as any,
-        objects: carData.objects,
-        clusters: [],
-      };
-      clusters.push(carCluster);
+            if(!hasCollision) {
+                placedObjects.push(newCar);
+                clusters.push({
+                    uuid: uuidv4(),
+                    position: [carX, 0.5, carZ],
+                    rotation: rotation as [number, number, number],
+                    scale: [1, 1, 1],
+                    clusterParameters: {} as any,
+                    objects,
+                    clusters: [],
+                });
+                break; // Car placed
+            }
+            carAttempts++;
+        }
     }
   }
-  
-  // Generate Trees along the grid lanes
-  for (let i = 0; i < numTrees; i++) {
-    const trunkHeight = randomIntInRange(4, 10);
-    const canopyRadius = randomIntInRange(3, 6);
-    const treeData = buildTree(trunkHeight, canopyRadius);
-    
-    const x = (randomIntInRange(0, gridSize) - gridSize / 2) * lotSize - (lotSize/2);
-    const z = (randomIntInRange(0, gridSize) - gridSize / 2) * lotSize + randomInRange(-gridSize*lotSize/2, gridSize*lotSize/2);
 
-    const treeCluster: Cluster = {
-      uuid: uuidv4(),
-      position: Math.random() > 0.5 ? [x, 0, z] : [z, 0, x], // Place along X or Z grid lines
-      rotation: [0, 0, 0],
-      scale: [1, 1, 1],
-      clusterParameters: {} as any,
-      objects: treeData.objects,
-      clusters: [],
-    };
-    clusters.push(treeCluster);
+  // Place Trees
+  for (let i = 0; i < numTrees; i++) {
+    placeObject(() => {
+      const trunkHeight = randomIntInRange(4, 10);
+      const canopyRadius = randomIntInRange(3, 6);
+      return buildTree(trunkHeight, canopyRadius);
+    }, 'tree');
   }
 
   return clusters;
 };
+
 
 export const houseGenerator = {
   generateScene,
