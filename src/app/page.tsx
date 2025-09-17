@@ -39,23 +39,24 @@ function LoadingScreen({ message, counter }: { message: string, counter?: string
 
 
 function App() {
-  const { isConfigPanelOpen, toggleConfigPanel, isLoaded, isGenerating, generationProgress, generateNewWorld } = useWorldState();
+  const [clientLoaded, setClientLoaded] = useState(false);
+  const { isConfigPanelOpen, toggleConfigPanel, isGenerating, generationProgress, generateNewWorld } = useWorldState();
 
   useEffect(() => {
-    // This effect runs only once on mount to initialize the world.
     generateNewWorld();
+    setClientLoaded(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
-  if (!isLoaded) {
+  if (!clientLoaded) {
     const message = isGenerating 
       ? 'Generating World...' 
       : 'Initializing Scene...';
     return (
       <LoadingScreen 
           message={message} 
-          counter={generationProgress || undefined}
+          counter={isGenerating ? generationProgress || undefined : undefined}
       />
     );
   }

@@ -341,8 +341,9 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
 
   generateNewWorld: () => {
-    if (get().isLoaded) return; // Prevent re-generation if already loaded
-
+    if (get().isLoaded) {
+      return;
+    }
     set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], trails: {} });
 
     setTimeout(() => {
