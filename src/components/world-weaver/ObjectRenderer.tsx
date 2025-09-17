@@ -21,7 +21,6 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
 
   useFrame((state) => {
     if (meshRef.current && worldMode === 'abstract') {
-      // Ensure wireframe materials don't get animated rotation
       const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
       if(surfaceType !== 'wireframe') {
         meshRef.current.rotation.y += 0.01;
@@ -55,7 +54,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
         return new THREE.ShapeGeometry(triShape);
       }
       default:
-        return new THREE.SphereGeometry(1, 32, 32); // Default to sphere
+        return new THREE.SphereGeometry(1, 32, 32);
     }
   }, [shape.shapeType]);
 
@@ -64,39 +63,49 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
   const surfaceType = level?.levelParameters.surfaceType || 'liquidPlastic';
 
   const material = useMemo(() => {
-    const mat = new THREE.MeshPhysicalMaterial({
+    const commonProps = {
       color: color,
       side: THREE.DoubleSide,
-    });
-    return mat;
-  }, [color]);
+    };
+    if (worldMode === 'builder') {
+      return new THREE.MeshStandardMaterial(commonProps);
+    }
+    return new THREE.MeshPhysicalMaterial(commonProps);
+  }, [color, worldMode]);
 
   useEffect(() => {
     if (meshRef.current) {
-      const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
+      const mat = meshRef.current.material as THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
       
       mat.wireframe = surfaceType === 'wireframe';
-
-      if (surfaceType === 'mirror') {
-        mat.metalness = 1.0;
-        mat.roughness = 0.05;
-        mat.clearcoat = 1.0;
-        mat.clearcoatRoughness = 0.1;
-        mat.transmission = 0.0;
-        mat.reflectivity = 0.9;
-      } else if (surfaceType === 'liquidPlastic') {
-        mat.metalness = 0.0;
-        mat.roughness = 0.1;
-        mat.clearcoat = 1.0;
-        mat.clearcoatRoughness = 0.1;
-        mat.transmission = 0.5;
-        mat.thickness = 0.5;
-        mat.ior = 1.4;
-        mat.reflectivity = 0.8;
-      } else { // Wireframe and other cases
-        mat.metalness = 0.0;
-        mat.roughness = 0.5;
-        mat.transmission = 0.0;
+      
+      if (worldMode === 'abstract' && mat instanceof THREE.MeshPhysicalMaterial) {
+        if (surfaceType === 'mirror') {
+          mat.metalness = 1.0;
+          mat.roughness = 0.05;
+          mat.clearcoat = 1.0;
+          mat.clearcoatRoughness = 0.1;
+          mat.transmission = 0.0;
+          mat.reflectivity = 0.9;
+        } else if (surfaceType === 'liquidPlastic') {
+          mat.metalness = 0.0;
+          mat.roughness = 0.1;
+          mat.clearcoat = 1.0;
+          mat.clearcoatRoughness = 0.1;
+          mat.transmission = 0.5;
+          mat.thickness = 0.5;
+          mat.ior = 1.4;
+          mat.reflectivity = 0.8;
+        } else { 
+          mat.metalness = 0.0;
+          mat.roughness = 0.5;
+          mat.transmission = 0.0;
+        }
+      } else if (worldMode === 'builder') {
+        // For builder mode, ensure standard material properties
+        const standardMat = mat as THREE.MeshStandardMaterial;
+        standardMat.metalness = 0.0;
+        standardMat.roughness = 0.8;
       }
       
       mat.emissive = isSelected ? new THREE.Color(0xffffff) : new THREE.Color(0x000000);
@@ -104,7 +113,7 @@ const ShapeRenderer: React.FC<{ shape: Shape; onClick?: (event: any) => void; le
       
       mat.needsUpdate = true;
     }
-  }, [surfaceType, isSelected, material]);
+  }, [surfaceType, isSelected, material, worldMode]);
 
 
   return (
