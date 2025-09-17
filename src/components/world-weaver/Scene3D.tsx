@@ -13,6 +13,7 @@ import { GLBModel } from '@/lib/world-types';
 import { TravellingCamera } from './TravellingCamera';
 import { Button } from '../ui/button';
 import { Car, Box } from 'lucide-react';
+import { MountainCylinder } from './MountainCylinder';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -203,6 +204,10 @@ const Scene: React.FC = () => {
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={groundMaterial}>
         <planeGeometry args={[300, 300]} />
       </mesh>
+
+      <Suspense fallback={null}>
+        <MountainCylinder />
+      </Suspense>
     </>
   );
 };
