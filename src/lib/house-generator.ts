@@ -2,6 +2,10 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Cluster, InkexObject, Shape } from './world-types';
 
+// Helper function to get random number in a range
+const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+const randomIntInRange = (min: number, max: number) => Math.floor(randomInRange(min, max + 1));
+
 const createBlock = (
   position: [number, number, number],
   color?: [number, number, number, number],
@@ -64,6 +68,7 @@ const buildHouse = (
       objects.push(createBlock([leftX, height + y, z], roofColor));
       blockCount++;
       if (leftX !== rightX) {
+        if (!canPlaceBlock()) break;
         objects.push(createBlock([rightX, height + y, z], roofColor));
         blockCount++;
       }
@@ -230,52 +235,63 @@ const buildCar = (
     return { objects, blockCount };
 };
 
-// Generates a scene with a house, tree, and car.
-const generateScene = (maxBlocks: number): Cluster[] => {
+// Generates a cloud of houses, trees, and cars.
+const generateScene = (): Cluster[] => {
   const clusters: Cluster[] = [];
-  let remainingBlocks = maxBlocks;
 
-  // Generate House
-  const houseData = buildHouse(10, 12, 6, Math.floor(remainingBlocks * 0.6));
-  const houseCluster: Cluster = {
-    uuid: uuidv4(),
-    position: [0, houseData.objects.reduce((min, o) => Math.min(min, o.position[1]), 0) * -1, 0],
-    rotation: [0, 0, 0],
-    scale: [1, 1, 1],
-    clusterParameters: { rotationMode: 'object' } as any,
-    objects: houseData.objects,
-    clusters: [],
-  };
-  clusters.push(houseCluster);
-  remainingBlocks -= houseData.blockCount;
+  const numTrees = randomIntInRange(10, 14);
+  const numHouses = randomIntInRange(3, 8);
+  const numCars = randomIntInRange(4, 8);
 
-  // Generate Tree
-  const treeData = buildTree(5, 4, Math.floor(remainingBlocks * 0.5));
-  const treeCluster: Cluster = {
-    uuid: uuidv4(),
-    position: [20, treeData.objects.reduce((min, o) => Math.min(min, o.position[1]), 0) * -1, 0],
-    rotation: [0, 0, 0],
-    scale: [1, 1, 1],
-    clusterParameters: { rotationMode: 'object' } as any,
-    objects: treeData.objects,
-    clusters: [],
-  };
-  clusters.push(treeCluster);
-  remainingBlocks -= treeData.blockCount;
+  // Generate Houses
+  for (let i = 0; i < numHouses; i++) {
+    const width = randomIntInRange(8, 14);
+    const depth = randomIntInRange(10, 16);
+    const height = randomIntInRange(5, 8);
+    const houseData = buildHouse(width, depth, height, 1000);
+    const houseCluster: Cluster = {
+      uuid: uuidv4(),
+      position: [0, 0, 0], // Position will be set by useWorldState
+      rotation: [0, randomInRange(0, Math.PI * 2), 0],
+      scale: [1, 1, 1],
+      clusterParameters: {} as any,
+      objects: houseData.objects,
+      clusters: [],
+    };
+    clusters.push(houseCluster);
+  }
+
+  // Generate Trees
+  for (let i = 0; i < numTrees; i++) {
+    const trunkHeight = randomIntInRange(4, 10);
+    const canopyRadius = randomIntInRange(3, 6);
+    const treeData = buildTree(trunkHeight, canopyRadius, 500);
+    const treeCluster: Cluster = {
+      uuid: uuidv4(),
+      position: [0, 0, 0], // Position will be set by useWorldState
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      clusterParameters: {} as any,
+      objects: treeData.objects,
+      clusters: [],
+    };
+    clusters.push(treeCluster);
+  }
   
-  // Generate Car
-  const carData = buildCar(4, 8, 2, remainingBlocks);
-   const carCluster: Cluster = {
-    uuid: uuidv4(),
-    position: [-15, 0.5, 5],
-    rotation: [0, Math.PI / 2, 0],
-    scale: [1, 1, 1],
-    clusterParameters: { rotationMode: 'object' } as any,
-    objects: carData.objects,
-    clusters: [],
-  };
-  clusters.push(carCluster);
-
+  // Generate Cars
+  for (let i = 0; i < numCars; i++) {
+    const carData = buildCar(4, 8, 2, 400);
+    const carCluster: Cluster = {
+      uuid: uuidv4(),
+      position: [0, 0.5, 0], // Position will be set by useWorldState
+      rotation: [0, randomInRange(0, Math.PI * 2), 0],
+      scale: [1, 1, 1],
+      clusterParameters: {} as any,
+      objects: carData.objects,
+      clusters: [],
+    };
+    clusters.push(carCluster);
+  }
 
   return clusters;
 };

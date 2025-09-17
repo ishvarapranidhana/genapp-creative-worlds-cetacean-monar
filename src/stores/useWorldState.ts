@@ -40,6 +40,8 @@ interface WorldState {
 }
 
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
+const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+
 
 // Initial default world configuration
 const createDefaultWorld = (activeLayers?: boolean[], worldMode: WorldMode = 'abstract'): WorldConfiguration => {
@@ -240,7 +242,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   }),
 
   generateNewWorld: () => {
-    const { configuration, worldMode } = get();
+    const { configuration, worldMode, clusterSeparation } = get();
     const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
     const newWorld = createDefaultWorld(activeLayers, worldMode);
     set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null, selectedObject: null });
@@ -248,13 +250,27 @@ export const useWorldState = create<WorldState>((set, get) => ({
     if (worldMode === 'abstract') {
       get().regenerateWithCircularClusters();
     } else if (worldMode === 'builder') {
-      const builderClusters = houseGenerator.generateScene(3000);
+      const builderClusters = houseGenerator.generateScene();
+      
+      // Arrange the generated building clusters in a circular pattern
+      const numClusters = builderClusters.length;
+      const angleStep = (2 * Math.PI) / numClusters;
+      const radius = clusterSeparation * 2; // Use more separation for buildings
+
+      builderClusters.forEach((cluster, i) => {
+        const angle = i * angleStep + randomInRange(-0.1, 0.1);
+        const x = radius * Math.cos(angle) * randomInRange(0.8, 1.2);
+        const z = radius * Math.sin(angle) * randomInRange(0.8, 1.2);
+        cluster.position = [x, cluster.position[1], z];
+      });
+
       const newLevels = newWorld.extension.levels.map((level, i) => {
         if (i === 0 && level.levelParameters.enabled) { // Place on first active layer
           return { ...level, clusters: builderClusters };
         }
         return { ...level, clusters: [] };
       });
+
       set(state => ({
         configuration: {
           ...newWorld,
