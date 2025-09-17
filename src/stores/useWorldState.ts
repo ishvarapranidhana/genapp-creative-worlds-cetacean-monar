@@ -26,7 +26,7 @@ interface ChatState {
   isChatOpen: boolean;
   chatMessages: ChatMessage[];
   chatInput: string;
-  isChatProcessing: boolean;
+isChatProcessing: boolean;
   toggleChat: () => void;
   setChatInput: (input: string) => void;
   addChatMessage: (message: ChatMessage) => void;
@@ -447,8 +447,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
     setChatInput: (input) => set({ chatInput: input }),
     addChatMessage: (message) => set(state => ({ chatMessages: [...state.chatMessages, message] })),
     sendChatMessage: async () => {
-      const { chatInput, addChatMessage, applyWorldModifications } = get();
-      if (!chatInput.trim()) return;
+      const { chatInput, addChatMessage, applyWorldModifications, configuration } = get();
+      if (!chatInput.trim() || !configuration) return;
     
       set({ isChatProcessing: true });
     
@@ -458,7 +458,8 @@ export const useWorldState = create<WorldState>((set, get) => ({
     
       try {
         const history = get().chatMessages.map(m => ({ role: m.role, content: [{ text: m.text }] }));
-        const responseString = await continueConversation(history);
+        const worldConfig = JSON.stringify(configuration);
+        const responseString = await continueConversation(history, worldConfig);
         
         const response = JSON.parse(responseString);
         const content = response.candidates[0].message.content;

@@ -19,21 +19,31 @@ When a user asks to make a change, you should use the provided 'updateWorld' too
 The tool call should contain the specific changes to be made.
 After using the tool, you should also provide a conversational confirmation of the action you've taken.
 
+If the user asks a question about the current state of the world, use the provided world configuration JSON to answer them.
 Example:
-User: "Make all the spheres red"
-You (after calling the tool): "Sure, I've made all the spheres red for you."
+User: "How many spheres are there?"
+You: "There are 5 spheres in the current scene."
 
 If the user asks a question that doesn't involve changing the world, answer it conversationally without using the tool.
 
 Keep your responses concise and to the point. The user is in a creative flow.
+
+Current World Configuration:
+{{{worldConfig}}}
 `;
 
-const continueConversationSchema = z.array(z.object({
+const ConversationHistorySchema = z.array(z.object({
   role: z.string(),
   content: z.array(z.object({
     text: z.string()
   }))
 }));
+
+const ConversationInputSchema = z.object({
+  history: ConversationHistorySchema,
+  worldConfig: z.string().describe("A JSON string representing the current state of the 3D world."),
+});
+
 
 const WorldModificationSchema = z.object({
   objectType: z.enum(['all', 'sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square']).optional().describe('The type of object to modify. "all" applies to every object.'),
@@ -51,23 +61,23 @@ const updateWorldTool = ai.defineTool(
 );
 
 
-export async function continueConversation(history: MessageData[]): Promise<string> {
-    return continueConversationFlow(history);
+export async function continueConversation(history: MessageData[], worldConfig: string): Promise<string> {
+    return continueConversationFlow({history, worldConfig});
 }
 
 const continueConversationFlow = ai.defineFlow(
     {
         name: 'continueConversationFlow',
-        inputSchema: continueConversationSchema,
+        inputSchema: ConversationInputSchema,
         outputSchema: z.string(),
     },
-    async (history) => {
+    async ({history, worldConfig}) => {
         const llmResponse = await ai.generate({
             model: 'googleai/gemini-2.5-flash',
             history,
             prompt: history[history.length - 1].content[0].text!,
             tools: [updateWorldTool],
-            system: systemPrompt,
+            system: systemPrompt.replace('{{{worldConfig}}}', worldConfig),
         });
 
         // Return the full response as a string, including tool calls
