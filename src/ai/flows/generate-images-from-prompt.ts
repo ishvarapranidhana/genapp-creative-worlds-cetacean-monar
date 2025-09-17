@@ -12,7 +12,6 @@ import {z} from 'genkit';
 
 const GenerateImageFromPromptInputSchema = z.object({
   prompt: z.string().describe('The text prompt to use for generating the image.'),
-  apiKey: z.string().optional().describe('The API key for accessing the image generation service.'),
 });
 export type GenerateImageFromPromptInput = z.infer<typeof GenerateImageFromPromptInputSchema>;
 
@@ -43,7 +42,7 @@ const generateImageFromPromptFlow = ai.defineFlow(
       model: 'googleai/imagen-4.0-fast-generate-001',
       prompt: input.prompt,
       config: {
-        apiKey: input.apiKey
+        apiKey: process.env.WORLD_WEAVER_API_TOKEN,
       }
     });
     return {imageUrl: media.url!};

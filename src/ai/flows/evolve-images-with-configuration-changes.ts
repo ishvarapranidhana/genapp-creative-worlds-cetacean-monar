@@ -15,7 +15,6 @@ const EvolveImagesInputSchema = z.object({
   worldConfiguration: z.string().describe('The current configuration of the world, as a JSON string.'),
   llmPrompt: z.string().describe('The prompt to use when generating images, loaded from /src/ai/prompts.'),
   model: z.string().describe('The model to use for image generation, such as googleai/gemini-2.5-flash-image-preview.'),
-  apiKey: z.string().optional().describe('The API key to use for image generation if required by the model.'),
   existingImageDataUri: z.string().optional().describe('The existing image data URI to evolve, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.'),
 });
 export type EvolveImagesInput = z.infer<typeof EvolveImagesInputSchema>;
@@ -60,7 +59,6 @@ const evolveImagesFlow = ai.defineFlow(
       worldConfiguration,
       llmPrompt,
       model,
-      apiKey,
       existingImageDataUri,
     } = input;
 
@@ -80,13 +78,9 @@ const evolveImagesFlow = ai.defineFlow(
       ].filter(Boolean) as any,
       config: {
         responseModalities: ['TEXT', 'IMAGE'],
+        apiKey: process.env.WORLD_WEAVER_API_TOKEN,
       },
     };
-
-    if (apiKey) {
-      // @ts-expect-error: apiKey is not a valid config option, but we need to pass it to the model
-      generateArgs.config.apiKey = apiKey;
-    }
 
     const {media} = await ai.generate(generateArgs as any);
 
