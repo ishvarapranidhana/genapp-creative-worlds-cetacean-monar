@@ -3,8 +3,13 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
-import { houseGenerator, HouseLayout, TreeLayout, CarLayout } from '../lib/house-generator';
+import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator';
 import * as THREE from 'three';
+
+interface TrailData {
+    points: THREE.Vector3[];
+    color: THREE.Color;
+}
 
 interface TravellingCameraState {
     travellingCameraActive: boolean;
@@ -17,6 +22,7 @@ interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
   treeLayouts: TreeLayout[];
+  trails: { [carId: string]: TrailData };
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
@@ -50,6 +56,9 @@ interface WorldState extends TravellingCameraState {
 
   toggleTravellingCamera: () => void;
   setTravellingCameraState: (state: Partial<Omit<TravellingCameraState, 'targetCarId'>>) => void;
+  
+  addTrailPoint: (carId: string, point: THREE.Vector3, color: THREE.Color) => void;
+
 
   freezeWorld: () => void;
   unfreezeWorld: () => void;
@@ -101,6 +110,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
   treeLayouts: [],
+  trails: {},
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -153,6 +163,23 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
   
   setTravellingCameraState: (newState) => set(state => ({...newState})),
+  
+  addTrailPoint: (carId, point, color) => {
+    set(state => {
+      const trails = { ...state.trails };
+      if (!trails[carId]) {
+        trails[carId] = { points: [], color: color };
+      }
+      // Add point but keep trail length manageable
+      const newPoints = [...trails[carId].points, point.clone()];
+      if (newPoints.length > 500) {
+        newPoints.shift();
+      }
+      trails[carId].points = newPoints;
+      return { trails };
+    });
+  },
+
 
   updateGeneralParameters: (params) => {
     set((state) => {
@@ -321,7 +348,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
       return; 
     }
 
-    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [] });
+    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], trails: {} });
 
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();

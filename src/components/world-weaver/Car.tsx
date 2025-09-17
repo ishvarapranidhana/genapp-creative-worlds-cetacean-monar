@@ -8,25 +8,27 @@ import { useWorldState } from '@/stores/useWorldState';
 const bodyGeometry = new THREE.BoxGeometry(0.7 * 0.7, 0.35 * 0.7, 1.4 * 0.7);
 const cabinGeometry = new THREE.BoxGeometry(0.63 * 0.7, 0.28 * 0.7, 0.875 * 0.7);
 const wheelGeometry = new THREE.CylinderGeometry(0.14 * 0.7, 0.14 * 0.7, 0.07 * 0.7, 16);
-const carColors = ['#DC2626', '#2563EB', '#FBBF24', '#EC4899', '#F9FAFB'];
 const wheelMaterial = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5 });
 const cabinMaterial = new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.8 });
 
 interface CarProps {
+  carId: string;
   initialPosition: [number, number, number];
 }
 
 const worldBoundary = 150;
 
-export const Car: React.FC<CarProps> = ({ initialPosition }) => {
+export const Car: React.FC<CarProps> = ({ carId, initialPosition }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const { clusterSeparation, houseLayouts, treeLayouts } = useWorldState();
+  const { clusterSeparation, houseLayouts, treeLayouts, addTrailPoint } = useWorldState();
+
+  const carColor = useMemo(() => new THREE.Color(Math.random(), Math.random(), Math.random()), []);
 
   const carMaterial = useMemo(() => new THREE.MeshStandardMaterial({
-    color: carColors[Math.floor(Math.random() * carColors.length)],
+    color: carColor,
     roughness: 0.3,
     metalness: 0.4
-  }), []);
+  }), [carColor]);
 
   const speed = useMemo(() => Math.random() * 5 + 5, []);
   const direction = useRef(new THREE.Vector3(0, 0, 1));
@@ -145,6 +147,8 @@ export const Car: React.FC<CarProps> = ({ initialPosition }) => {
     }
 
     groupRef.current.position.copy(nextPosition);
+    addTrailPoint(carId, groupRef.current.position, carColor);
+
 
     const gridCell = clusterSeparation;
     const distSinceLastTurn = groupRef.current.position.distanceTo(lastTurnPosition.current);

@@ -1,5 +1,4 @@
 
-
 // Base type for all 3D objects in the world
 export interface InkexObject {
     uuid: string;

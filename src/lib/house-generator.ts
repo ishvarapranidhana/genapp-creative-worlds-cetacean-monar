@@ -22,12 +22,6 @@ export interface TreeLayout {
   scale: number;
 }
 
-export interface CarLayout {
-  uuid: string;
-  position: [number, number, number];
-  rotation: [number, number, number];
-}
-
 type PlacedObject = {
   x: number;
   z: number;

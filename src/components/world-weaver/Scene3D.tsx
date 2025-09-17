@@ -17,6 +17,7 @@ import { House } from './House';
 import { Tree } from './Tree';
 import { Car } from './Car';
 import { houseGenerator } from '@/lib/house-generator';
+import { Trail } from './Trail';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -87,6 +88,19 @@ const LiquidPlasticLighting: React.FC = () => {
   );
 };
 
+const TrailManager: React.FC = () => {
+  const trails = useWorldState(state => state.trails);
+
+  return (
+    <group>
+      {Object.entries(trails).map(([carId, trailData]) => (
+        <Trail key={carId} points={trailData.points} color={trailData.color} />
+      ))}
+    </group>
+  );
+};
+
+
 const Scene: React.FC = () => {
   const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts } = useWorldState();
 
@@ -111,7 +125,7 @@ const Scene: React.FC = () => {
   
   const cars = useMemo(() => {
     if (worldMode !== 'builder') return [];
-    const numCars = 200;
+    const numCars = 600;
     const carSize = new THREE.Vector3(1.4 * 0.7, 0.7 * 0.7, 2.8 * 0.7);
     const placedCars: THREE.Box3[] = [];
 
@@ -154,7 +168,7 @@ const Scene: React.FC = () => {
       }
 
       if (position) {
-        return <Car key={i} initialPosition={position} />;
+        return <Car key={i} carId={`car-${i}`} initialPosition={position} />;
       }
       return null;
     }).filter(Boolean);
@@ -201,19 +215,22 @@ const Scene: React.FC = () => {
       />
       
       {worldMode === 'builder' && (
-        <Grid
-          infiniteGrid
-          position={[0, 0.01, 0]}
-          cellSize={clusterSeparation / 2}
-          cellThickness={0.6}
-          cellColor="#666666"
-          sectionSize={clusterSeparation}
-          sectionThickness={1.2}
-          sectionColor="#00ffff"
-          fadeDistance={clusterSeparation * 12}
-          fadeStrength={1.5}
-          followCamera={false}
-        />
+        <>
+          <Grid
+            infiniteGrid
+            position={[0, 0.01, 0]}
+            cellSize={clusterSeparation / 2}
+            cellThickness={0.6}
+            cellColor="#666666"
+            sectionSize={clusterSeparation}
+            sectionThickness={1.2}
+            sectionColor="#00ffff"
+            fadeDistance={clusterSeparation * 12}
+            fadeStrength={1.5}
+            followCamera={false}
+          />
+          <TrailManager />
+        </>
       )}
       
       {/* Render centerpiece GLB model if enabled */}
