@@ -35,7 +35,7 @@ interface WorldState {
 
   freezeWorld: () => void;
   unfreezeWorld: () => void;
-  generateNewWorld: () => void;
+  generateNewWorld: (initialLoad?: boolean) => void;
   regenerateWithCircularClusters: () => void;
 }
 
@@ -58,7 +58,7 @@ const createDefaultWorld = (activeLayers?: boolean[], worldMode: WorldMode = 'ab
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
     },
-    clusters: [],
+    clusters: [], // Start with no clusters for a fast initial load
   }));
 
   return {
@@ -241,10 +241,18 @@ export const useWorldState = create<WorldState>((set, get) => ({
     };
   }),
 
-  generateNewWorld: () => {
+  generateNewWorld: (initialLoad = false) => {
     const { configuration, worldMode, clusterSeparation } = get();
-    set({ isGenerating: true });
+    
+    // For the very first load, just set up an empty world quickly.
+    if (initialLoad) {
+        const newWorld = createDefaultWorld([], worldMode);
+        set({ configuration: newWorld, isGenerating: false });
+        return;
+    }
 
+    set({ isGenerating: true });
+    
     // Use setTimeout to allow UI to update and show loading state
     setTimeout(() => {
         const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
@@ -252,7 +260,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
         
         if (worldMode === 'abstract') {
             const regeneratedState = get().regenerateWithCircularClusters();
-            // Since regenerate is sync, we can just set the state from it
             set(regeneratedState);
         } else if (worldMode === 'builder') {
             const builderClusters = houseGenerator.generateScene();
@@ -264,7 +271,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
                 return { ...level, clusters: [] };
             });
       
-            set(state => ({
+            set({
               configuration: {
                 ...newWorld,
                 extension: {
@@ -273,10 +280,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
                 },
                 timestamp: new Date().toISOString(),
               }
-            }));
+            });
         }
         set({ isGenerating: false, selectedLevel: 0, selectedCluster: null, selectedObject: null });
-    }, 0);
+    }, 50);
   },
 
   regenerateWithCircularClusters: () => {

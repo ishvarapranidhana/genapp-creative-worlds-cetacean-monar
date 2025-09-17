@@ -41,10 +41,13 @@ function App() {
   const { isConfigPanelOpen, toggleConfigPanel, configuration, isGenerating } = useWorldState();
 
   if (!configuration || isGenerating) {
+    const message = isGenerating 
+      ? 'Generating World...' 
+      : 'Initializing Scene...';
     return (
       <>
         <WorldInitializer />
-        <LoadingScreen message={isGenerating ? 'Generating World...' : 'Loading World...'} />
+        <LoadingScreen message={message} />
       </>
     );
   }

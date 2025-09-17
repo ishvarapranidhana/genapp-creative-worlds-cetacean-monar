@@ -11,7 +11,7 @@ export const WorldInitializer = () => {
   useEffect(() => {
     if (!configuration && !initialized.current) {
       initialized.current = true;
-      generateNewWorld();
+      generateNewWorld(true); // Pass true for initial load
     }
   }, [configuration, generateNewWorld]);
 
