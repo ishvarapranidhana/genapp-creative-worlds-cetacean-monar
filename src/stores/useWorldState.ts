@@ -1,8 +1,9 @@
 
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece } from '../lib/world-types';
+import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, ShapeType, SurfaceType, RotationMode, Centerpiece, WorldMode } from '../lib/world-types';
 import { clusterGenerator } from '../lib/cluster-generator';
+import { houseGenerator } from '../lib/house-generator';
 
 interface WorldState {
   configuration: WorldConfiguration | null;
@@ -13,6 +14,7 @@ interface WorldState {
   isGenerating: boolean;
   clusterSeparation: number;
   animationSpeed: number;
+  worldMode: WorldMode;
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
@@ -23,6 +25,7 @@ interface WorldState {
   setIsGenerating: (isGenerating: boolean) => void;
   setClusterSeparation: (separation: number) => void;
   setAnimationSpeed: (speed: number) => void;
+  setWorldMode: (mode: WorldMode) => void;
   
   updateGeneralParameters: (params: Partial<GeneralParameters>) => void;
   updateLevelParameters: (levelIndex: number, params: Partial<Level['levelParameters']>) => void;
@@ -39,7 +42,7 @@ interface WorldState {
 const shapeTypes: ShapeType[] = ['sphere', 'box', 'cylinder', 'icosahedron', 'torus', 'triangle', 'circle', 'square'];
 
 // Initial default world configuration
-const createDefaultWorld = (activeLayers?: boolean[]): WorldConfiguration => {
+const createDefaultWorld = (activeLayers?: boolean[], worldMode: WorldMode = 'abstract'): WorldConfiguration => {
   const levels: Level[] = Array.from({ length: 5 }, (_, i) => ({
     uuid: uuidv4(),
     levelParameters: {
@@ -48,7 +51,7 @@ const createDefaultWorld = (activeLayers?: boolean[]): WorldConfiguration => {
       apiRequestKeywords: `abstract,art,level${i+1}`,
       apiKey: '',
       verticalScatter: 4.0,
-      shapeType: shapeTypes[Math.floor(Math.random() * shapeTypes.length)],
+      shapeType: worldMode === 'builder' ? 'box' : shapeTypes[Math.floor(Math.random() * shapeTypes.length)],
       surfaceType: 'liquidPlastic',
       minObjectScale: 0.5,
       maxObjectScale: 1.5,
@@ -86,6 +89,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   isGenerating: false,
   clusterSeparation: 20,
   animationSpeed: 1,
+  worldMode: 'abstract',
 
   setConfiguration: (config) => set({ configuration: config }),
   toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
@@ -95,6 +99,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
   setIsGenerating: (isGenerating) => set({ isGenerating }),
   setClusterSeparation: (separation) => set({ clusterSeparation: separation }),
   setAnimationSpeed: (speed) => set({ animationSpeed: speed }),
+  setWorldMode: (mode) => {
+    set({ worldMode: mode });
+    get().generateNewWorld();
+  },
 
   updateGeneralParameters: (params) => {
     set((state) => {
@@ -232,15 +240,36 @@ export const useWorldState = create<WorldState>((set, get) => ({
   }),
 
   generateNewWorld: () => {
-    const currentState = get().configuration;
-    const activeLayers = currentState?.extension.levels.map(l => l.levelParameters.enabled);
-    const newWorld = createDefaultWorld(activeLayers);
+    const { configuration, worldMode } = get();
+    const activeLayers = configuration?.extension.levels.map(l => l.levelParameters.enabled);
+    const newWorld = createDefaultWorld(activeLayers, worldMode);
     set({ configuration: newWorld, selectedLevel: 0, selectedCluster: null, selectedObject: null });
-    get().regenerateWithCircularClusters();
+    
+    if (worldMode === 'abstract') {
+      get().regenerateWithCircularClusters();
+    } else if (worldMode === 'builder') {
+      const houseClusters = houseGenerator.generateHouse(555);
+      const newLevels = newWorld.extension.levels.map((level, i) => {
+        if (i === 0 && level.levelParameters.enabled) { // Place house on first active layer
+          return { ...level, clusters: houseClusters };
+        }
+        return { ...level, clusters: [] };
+      });
+      set(state => ({
+        configuration: {
+          ...newWorld,
+          extension: {
+            ...newWorld.extension,
+            levels: newLevels,
+          },
+          timestamp: new Date().toISOString(),
+        }
+      }));
+    }
   },
 
   regenerateWithCircularClusters: () => set((state) => {
-    if (!state.configuration || state.configuration.frozen) return {};
+    if (!state.configuration || state.configuration.frozen || state.worldMode !== 'abstract') return {};
     
     const { clusterSeparation } = state;
     const newLevels = state.configuration.extension.levels.map((level, levelIndex) => {

@@ -1,4 +1,5 @@
 
+
 // Base type for all 3D objects in the world
 export interface InkexObject {
     uuid: string;
@@ -11,6 +12,7 @@ export interface InkexObject {
 export type ShapeType = 'sphere' | 'box' | 'cylinder' | 'icosahedron' | 'torus' | 'triangle' | 'circle' | 'square';
 export type SurfaceType = 'liquidPlastic' | 'mirror' | 'wireframe';
 export type RotationMode = 'layer' | 'subcluster' | 'object';
+export type WorldMode = 'abstract' | 'builder';
 
 // Specific object types
 export interface Shape extends InkexObject {

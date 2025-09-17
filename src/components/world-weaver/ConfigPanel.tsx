@@ -6,12 +6,21 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Accordion,
   AccordionContent,
@@ -36,6 +45,9 @@ import {
   Layers,
   Palette,
   Diamond,
+  Building,
+  Atom,
+  AlertTriangle,
 } from 'lucide-react';
 import { useWorldState } from '../../stores/useWorldState';
 import { clusterGenerator } from '../../lib/cluster-generator';
@@ -49,6 +61,7 @@ export const ConfigPanel: React.FC = () => {
     isGenerating,
     clusterSeparation,
     animationSpeed,
+    worldMode,
     updateGeneralParameters,
     updateLevelParameters,
     updateClusterParameters,
@@ -63,7 +76,9 @@ export const ConfigPanel: React.FC = () => {
     regenerateWithCircularClusters,
     updateCenterpiece,
     toggleCenterpiece,
+    setWorldMode,
   } = useWorldState();
+  const [errorModalOpen, setErrorModalOpen] = React.useState(false);
 
   if (!configuration) return null;
 
@@ -144,8 +159,18 @@ export const ConfigPanel: React.FC = () => {
     link.click();
     URL.revokeObjectURL(link.href);
   };
+  
+  const handleShapeChange = (levelIndex: number, newShape: ShapeType) => {
+    if (worldMode === 'builder' && newShape !== 'box') {
+      setErrorModalOpen(true);
+    } else {
+      updateLevelParameters(levelIndex, { shapeType: newShape });
+    }
+  };
+
 
   return (
+    <>
     <div
       className={`fixed top-4 left-4 z-50 transition-all duration-300 ${
         isConfigPanelOpen ? 'translate-x-0' : '-translate-x-full w-96'
@@ -174,6 +199,17 @@ export const ConfigPanel: React.FC = () => {
         </CardHeader>
 
         <CardContent className="space-y-4">
+          {/* World Mode Toggle */}
+          <div className="space-y-2">
+             <Label>World Mode</Label>
+             <Tabs defaultValue={worldMode} onValueChange={(value) => setWorldMode(value as 'abstract' | 'builder')} className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="abstract" className="flex gap-2"><Atom className="w-4 h-4"/>Abstract</TabsTrigger>
+                    <TabsTrigger value="builder" className="flex gap-2"><Building className="w-4 h-4"/>Builder</TabsTrigger>
+                </TabsList>
+             </Tabs>
+          </div>
+          
           {/* Main Actions */}
           <div className="grid grid-cols-2 gap-2">
             <Button
@@ -408,7 +444,7 @@ export const ConfigPanel: React.FC = () => {
                               <Select
                                 value={level.levelParameters.shapeType}
                                 onValueChange={(value: ShapeType) =>
-                                  updateLevelParameters(index, { shapeType: value })
+                                  handleShapeChange(index, value)
                                 }
                               >
                                 <SelectTrigger className="mt-1 bg-white/10 border-white/20 text-white">
@@ -490,7 +526,7 @@ export const ConfigPanel: React.FC = () => {
                               placeholder="Describe the visual style for this level..."
                             />
                           </div>
-                          {clusterParams && (
+                          {clusterParams && worldMode === 'abstract' && (
                             <div className="space-y-6 pt-2">
                               <Label className="flex items-center gap-2">
                                 <Sparkles className="w-4 h-4 text-amber-400" />
@@ -594,15 +630,17 @@ export const ConfigPanel: React.FC = () => {
                               </div>
                             </div>
                           )}
-                          <Button
-                            onClick={() => handleGenerateClustersForLevel(index)}
-                            disabled={isGenerating || !level.levelParameters.enabled}
-                            className="w-full bg-green-600 hover:bg-green-700 mt-2"
-                          >
-                            {isGenerating
-                              ? 'Generating...'
-                              : 'Regenerate Layer'}
-                          </Button>
+                          {worldMode === 'abstract' && (
+                            <Button
+                                onClick={() => handleGenerateClustersForLevel(index)}
+                                disabled={isGenerating || !level.levelParameters.enabled}
+                                className="w-full bg-green-600 hover:bg-green-700 mt-2"
+                            >
+                                {isGenerating
+                                ? 'Generating...'
+                                : 'Regenerate Layer'}
+                            </Button>
+                          )}
                         </AccordionContent>
                       </AccordionItem>
                     );
@@ -632,5 +670,28 @@ export const ConfigPanel: React.FC = () => {
         </CardContent>
       </Card>
     </div>
+    
+    <Dialog open={errorModalOpen} onOpenChange={setErrorModalOpen}>
+        <DialogContent className="bg-gray-900 border-amber-500 text-white">
+            <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+                <AlertTriangle className="text-amber-400" />
+                Builder Mode Restriction
+            </DialogTitle>
+            <DialogDescription className="pt-4 text-gray-300">
+                Currently, Builder Mode only supports the 'Box' object type to ensure structural integrity. Support for other object types is planned for a future update.
+                <br /><br />
+                Please select 'Box' to continue building.
+            </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+                <Button onClick={() => setErrorModalOpen(false)} className="bg-amber-500 hover:bg-amber-600 text-black">
+                    Understood
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    </>
   );
 };
