@@ -47,7 +47,7 @@ function App() {
         generateNewWorld();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isLoaded, isGenerating]);
 
 
   if (!isLoaded) {
@@ -107,3 +107,5 @@ function App() {
 }
 
 export default App;
+
+    

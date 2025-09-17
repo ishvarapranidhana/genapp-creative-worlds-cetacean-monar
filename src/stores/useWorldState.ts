@@ -377,10 +377,10 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
 
   generateNewWorld: () => {
-    const { isGenerating, isLoaded, worldMode, clusterSeparation } = get();
-    if (isGenerating || isLoaded) return;
+    const { isGenerating, worldMode, clusterSeparation } = get();
+    if (isGenerating) return;
     
-    set({ isGenerating: true, isLoaded: false, generationProgress: null });
+    set({ isGenerating: true, generationProgress: null });
 
     const newConfig = createDefaultWorld(worldMode);
 
@@ -436,3 +436,5 @@ export const useWorldState = create<WorldState>((set, get) => ({
     }
   },
 }));
+
+    
