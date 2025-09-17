@@ -5,11 +5,8 @@ import { WorldConfiguration, Level, Cluster, InkexObject, GeneralParameters, Sha
 import { clusterGenerator } from '../lib/cluster-generator';
 import { houseGenerator, HouseLayout, TreeLayout } from '../lib/house-generator';
 import * as THREE from 'three';
+import { CarData, CarState } from '@/components/world-weaver/Car';
 
-interface TrailData {
-    points: THREE.Vector3[];
-    color: THREE.Color;
-}
 
 interface TravellingCameraState {
     travellingCameraActive: boolean;
@@ -22,7 +19,7 @@ interface WorldState extends TravellingCameraState {
   configuration: WorldConfiguration | null;
   houseLayouts: HouseLayout[];
   treeLayouts: TreeLayout[];
-  trails: { [carId: string]: TrailData };
+  cars: { [id: string]: CarState };
   isConfigPanelOpen: boolean;
   selectedLevel: number;
   selectedCluster: string | null;
@@ -37,6 +34,7 @@ interface WorldState extends TravellingCameraState {
 
   // Actions
   setConfiguration: (config: WorldConfiguration) => void;
+  setCars: (id: string, state: CarState) => void;
   toggleConfigPanel: () => void;
   setSelectedLevel: (level: number) => void;
   setSelectedCluster: (clusterId: string | null) => void;
@@ -58,9 +56,6 @@ interface WorldState extends TravellingCameraState {
   toggleTravellingCamera: () => void;
   setTravellingCameraState: (state: Partial<Omit<TravellingCameraState, 'targetCarId'>>) => void;
   
-  addTrailPoint: (carId: string, point: THREE.Vector3, color: THREE.Color) => void;
-
-
   freezeWorld: () => void;
   unfreezeWorld: () => void;
   generateNewWorld: () => void;
@@ -111,7 +106,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   configuration: null, // Start with null to avoid hydration errors
   houseLayouts: [],
   treeLayouts: [],
-  trails: {},
+  cars: {},
   isConfigPanelOpen: true,
   selectedLevel: 0,
   selectedCluster: null,
@@ -131,6 +126,14 @@ export const useWorldState = create<WorldState>((set, get) => ({
 
 
   setConfiguration: (config) => set({ configuration: config }),
+  setCars: (id, carState) => {
+    set(state => ({
+      cars: {
+        ...state.cars,
+        [id]: carState
+      }
+    }));
+  },
   toggleConfigPanel: () => set((state) => ({ isConfigPanelOpen: !state.isConfigPanelOpen })),
   setSelectedLevel: (level) => set({ selectedLevel: level, selectedCluster: null }),
   setSelectedCluster: (clusterId) => set({ selectedCluster: clusterId, selectedObject: null }),
@@ -165,19 +168,6 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
   
   setTravellingCameraState: (newState) => set(state => ({...newState})),
-  
-  addTrailPoint: (carId, point, color) => {
-    set(state => ({
-      trails: {
-        ...state.trails,
-        [carId]: {
-          points: [...(state.trails[carId]?.points || []), point.clone()].slice(-500),
-          color: state.trails[carId]?.color || color,
-        }
-      }
-    }));
-  },
-
 
   updateGeneralParameters: (params) => {
     set((state) => {
@@ -341,7 +331,7 @@ export const useWorldState = create<WorldState>((set, get) => ({
   },
 
   generateNewWorld: () => {
-    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], trails: {}, isLoaded: false });
+    set({ isGenerating: true, generationProgress: null, houseLayouts: [], treeLayouts: [], cars: {}, isLoaded: false });
 
     setTimeout(() => {
       const { worldMode, clusterSeparation } = get();

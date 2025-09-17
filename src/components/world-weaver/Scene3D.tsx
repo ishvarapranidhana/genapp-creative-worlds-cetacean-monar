@@ -15,9 +15,9 @@ import { Car as CarIcon, Box } from 'lucide-react';
 import { MountainCylinder } from './MountainCylinder';
 import { House } from './House';
 import { Tree } from './Tree';
-import { Car } from './Car';
+import { Car, CarData } from './Car';
 import { houseGenerator } from '@/lib/house-generator';
-import { Trail } from './Trail';
+import { ScratchPad } from './ScratchPad';
 
 // WebGL capability detection for sandboxed environments
 const isWebGLAvailable = () => {
@@ -88,41 +88,9 @@ const LiquidPlasticLighting: React.FC = () => {
   );
 };
 
-const TrailManager: React.FC = () => {
-  const trails = useWorldState(state => state.trails);
+const CarManager: React.FC = () => {
+  const { worldMode, clusterSeparation, houseLayouts, treeLayouts, setCars } = useWorldState();
 
-  return (
-    <group>
-      {Object.entries(trails).map(([carId, trailData]) => (
-        <Trail key={carId} points={trailData.points} color={trailData.color} />
-      ))}
-    </group>
-  );
-};
-
-
-const Scene: React.FC = () => {
-  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts } = useWorldState();
-
-  if (!configuration) return null;
-
-  const centerpiece = configuration.extension.centerpiece;
-  
-  const houseGeometries = useMemo(() => {
-    if (worldMode !== 'builder') return [];
-    return houseLayouts.map(layout => {
-        const { buildingGeometry, roofGeometry } = houseGenerator.generateHouseGeometries(layout);
-        return {
-            uuid: layout.uuid,
-            position: layout.position,
-            rotation: layout.rotation,
-            scale: layout.scale,
-            buildingGeometry,
-            roofGeometry
-        };
-    });
-  }, [houseLayouts, worldMode]);
-  
   const cars = useMemo(() => {
     if (worldMode !== 'builder') return [];
     const numCars = 600;
@@ -168,13 +136,48 @@ const Scene: React.FC = () => {
       }
 
       if (position) {
-        return <Car key={i} carId={`car-${i}`} initialPosition={position} />;
+        return {
+          id: `car-${i}`,
+          initialPosition: position,
+          color: new THREE.Color(Math.random(), Math.random(), Math.random()),
+        }
       }
       return null;
-    }).filter(Boolean);
+    }).filter((c): c is CarData => c !== null);
   }, [worldMode, clusterSeparation, houseLayouts, treeLayouts]);
 
+  return (
+    <>
+      {cars.map((carData) => (
+        <Car key={carData.id} carData={carData} onUpdate={setCars} />
+      ))}
+    </>
+  );
+};
 
+
+const Scene: React.FC = () => {
+  const { configuration, clusterSeparation, worldMode, houseLayouts, treeLayouts, cars } = useWorldState();
+
+  if (!configuration) return null;
+
+  const centerpiece = configuration.extension.centerpiece;
+  
+  const houseGeometries = useMemo(() => {
+    if (worldMode !== 'builder') return [];
+    return houseLayouts.map(layout => {
+        const { buildingGeometry, roofGeometry } = houseGenerator.generateHouseGeometries(layout);
+        return {
+            uuid: layout.uuid,
+            position: layout.position,
+            rotation: layout.rotation,
+            scale: layout.scale,
+            buildingGeometry,
+            roofGeometry
+        };
+    });
+  }, [houseLayouts, worldMode]);
+  
   const groundMaterial = useMemo(() => {
     if (worldMode === 'builder') {
       return new THREE.MeshStandardMaterial({
@@ -229,7 +232,7 @@ const Scene: React.FC = () => {
             fadeStrength={1.5}
             followCamera={false}
           />
-          <TrailManager />
+          <ScratchPad carPositions={Object.values(cars).map(c => c.position)} />
         </>
       )}
       
@@ -254,7 +257,7 @@ const Scene: React.FC = () => {
               />
             )}
             {treeLayouts.map(layout => <Tree key={layout.uuid} position={layout.position} scale={layout.scale} />)}
-            {cars}
+            <CarManager />
             </>
         ) 
         : (
